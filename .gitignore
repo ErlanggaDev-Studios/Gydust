@@ -3,3 +3,7 @@ dist/
 artifacts/
 *.local
 .DS_Store
+
+# Android signing (jangan pernah di-commit)
+*.jks
+keystore.properties

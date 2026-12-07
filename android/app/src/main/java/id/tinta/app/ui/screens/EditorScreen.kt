@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -17,8 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,7 +36,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -53,25 +51,36 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import id.tinta.app.data.Chapter
 import id.tinta.app.data.TintaStore
 import id.tinta.app.ui.components.ConfirmDialog
 import id.tinta.app.ui.components.IconAction
 import id.tinta.app.ui.components.MarkdownPreview
 import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
+import id.tinta.app.ui.editor.BlockKind
+import id.tinta.app.ui.editor.InlineFormat
+import id.tinta.app.ui.editor.MarkdownVisualTransformation
+import id.tinta.app.ui.editor.parseMarkdown
+import id.tinta.app.ui.editor.toggleBlock
+import id.tinta.app.ui.editor.toggleInline
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.util.Text
 import kotlinx.coroutines.delay
@@ -165,9 +174,20 @@ fun EditorScreen(
         }
     }
 
-    val words = Text.wordCount(value.text)
+    val words = remember(value.text) { Text.wordCount(value.text) }
     val saved = value.text == chapter.body
     val status = if (saved) "Tersimpan" else "Menyimpan…"
+
+    val document = remember(value.text) { parseMarkdown(value.text) }
+    val markdownVisual = remember(document, colors, data.settings.fontSize) {
+        MarkdownVisualTransformation(document, colors, data.settings.fontSize.toFloat())
+    }
+    val boldActive = chapter.markdown && document.isInlineActive(value.selection, InlineFormat.BOLD)
+    val italicActive = chapter.markdown && document.isInlineActive(value.selection, InlineFormat.ITALIC)
+    val blockKind = if (chapter.markdown) document.blockAt(value.selection) else BlockKind.NONE
+    val headingActive = blockKind == BlockKind.H2
+    val bulletActive = blockKind == BlockKind.BULLET
+    val quoteActive = blockKind == BlockKind.QUOTE
 
     Scaffold(
         containerColor = colors.editor,
@@ -276,22 +296,48 @@ fun EditorScreen(
         },
         bottomBar = {
             if (!focusMode) {
-                EditorBottomBar(
-                    markdown = chapter.markdown,
-                    preview = preview,
-                    onTogglePreview = { preview = !preview },
-                    onPhrase = { showPhraseDialog = true },
-                    words = words,
-                    chars = value.text.length,
-                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colors.surface)
+                        .imePadding(),
+                ) {
+                    if (chapter.markdown && !preview) {
+                        FormatBar(
+                            boldActive = boldActive,
+                            italicActive = italicActive,
+                            headingActive = headingActive,
+                            bulletActive = bulletActive,
+                            quoteActive = quoteActive,
+                            onToggleBold = { value = toggleInline(value, InlineFormat.BOLD, document) },
+                            onToggleItalic = { value = toggleInline(value, InlineFormat.ITALIC, document) },
+                            onToggleHeading = { value = toggleBlock(value, BlockKind.H2, document) },
+                            onToggleBullet = { value = toggleBlock(value, BlockKind.BULLET, document) },
+                            onToggleQuote = { value = toggleBlock(value, BlockKind.QUOTE, document) },
+                            onInsert = { text -> value = insertAtCursor(value, text) },
+                        )
+                        QuickPhraseBar(
+                            phrases = data.settings.phrases,
+                            onInsert = { phrase -> value = insertAtCursor(value, phrase) },
+                            onAdd = { showPhraseDialog = true },
+                        )
+                    }
+                    EditorBottomBar(
+                        markdown = chapter.markdown,
+                        preview = preview,
+                        onTogglePreview = { preview = !preview },
+                        onPhrase = { showPhraseDialog = true },
+                        words = words,
+                        chars = value.text.length,
+                    )
+                }
             }
         },
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .imePadding(),
+                .padding(padding),
         ) {
             if (!focusMode) {
                 BasicTextField(
@@ -365,6 +411,7 @@ fun EditorScreen(
                 BasicTextField(
                     value = value,
                     onValueChange = { value = it },
+                    visualTransformation = if (chapter.markdown) markdownVisual else VisualTransformation.None,
                     textStyle = TextStyle(
                         fontFamily = when (data.settings.font) {
                             "sans" -> FontFamily.SansSerif
@@ -399,22 +446,6 @@ fun EditorScreen(
                 )
             }
 
-            if (!focusMode && !preview) {
-                FormatBar(
-                    markdown = chapter.markdown,
-                    onWrap = { before, after ->
-                        value = wrapSelection(value, before, after)
-                    },
-                    onInsert = { text ->
-                        value = insertAtCursor(value, text)
-                    },
-                )
-                QuickPhraseBar(
-                    phrases = data.settings.phrases,
-                    onInsert = { phrase -> value = insertAtCursor(value, phrase) },
-                    onAdd = { showPhraseDialog = true },
-                )
-            }
         }
     }
 
@@ -534,8 +565,16 @@ private fun EditorBottomBar(
 
 @Composable
 private fun FormatBar(
-    markdown: Boolean,
-    onWrap: (String, String) -> Unit,
+    boldActive: Boolean,
+    italicActive: Boolean,
+    headingActive: Boolean,
+    bulletActive: Boolean,
+    quoteActive: Boolean,
+    onToggleBold: () -> Unit,
+    onToggleItalic: () -> Unit,
+    onToggleHeading: () -> Unit,
+    onToggleBullet: () -> Unit,
+    onToggleQuote: () -> Unit,
     onInsert: (String) -> Unit,
 ) {
     val colors = LocalTintaColors.current
@@ -545,24 +584,18 @@ private fun FormatBar(
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = 14.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        FormatChip("B", bold = true) { onWrap("**", "**") }
-        FormatChip("I", italic = true) { onWrap("*", "*") }
-        FormatChip("H2") { onInsert("\n## ") }
-        FormatChip("•") { onInsert("\n- ") }
+        FormatChip("B", active = boldActive, bold = true, onClick = onToggleBold)
+        FormatChip("I", active = italicActive, italic = true, onClick = onToggleItalic)
+        FormatChip("H2", active = headingActive, serif = true, onClick = onToggleHeading)
+        FormatChip("•", active = bulletActive, onClick = onToggleBullet)
+        FormatChip("Kutip", active = quoteActive, onClick = onToggleQuote)
         FormatChip("“”") { onInsert("“”") }
         FormatChip("—") { onInsert("—") }
         FormatChip("…") { onInsert("…") }
         FormatChip("Tanggal") {
             onInsert(SimpleDateFormat("d MMMM yyyy", Locale("id", "ID")).format(Date()))
-        }
-        if (!markdown) {
-            Text(
-                "Markdown mati · format tetap tersimpan sebagai teks",
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.muted,
-                modifier = Modifier.padding(start = 6.dp, top = 8.dp),
-            )
         }
     }
 }
@@ -570,23 +603,31 @@ private fun FormatBar(
 @Composable
 private fun FormatChip(
     label: String,
+    active: Boolean = false,
     bold: Boolean = false,
     italic: Boolean = false,
+    serif: Boolean = false,
     onClick: () -> Unit,
 ) {
     val colors = LocalTintaColors.current
+    val shape = RoundedCornerShape(8.dp)
     Text(
         label,
         style = MaterialTheme.typography.labelLarge.copy(
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium,
-            fontStyle = if (italic) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal,
-            fontFamily = if (label == "B" || label == "I" || label == "H2") FontFamily.Serif else FontFamily.SansSerif,
+            fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
+            fontFamily = if (serif) FontFamily.Serif else FontFamily.SansSerif,
         ),
-        color = colors.ink,
+        color = if (active) colors.accent else colors.ink,
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(colors.bg)
+            .clip(shape)
+            .background(if (active) colors.accentSoft else colors.bg)
+            .border(1.dp, if (active) colors.accent else Color.Transparent, shape)
             .clickable(onClick = onClick)
+            .semantics {
+                selected = active
+                role = Role.Button
+            }
             .padding(horizontal = 12.dp, vertical = 8.dp),
     )
 }
@@ -636,22 +677,12 @@ private fun QuickPhraseBar(
     }
 }
 
-private fun wrapSelection(value: TextFieldValue, before: String, after: String): TextFieldValue {
-    val start = min(value.selection.start, value.selection.end).coerceAtLeast(0)
-    val end = max(value.selection.start, value.selection.end).coerceAtMost(value.text.length)
-    val selected = value.text.substring(start, end)
-    val next = value.text.replaceRange(start, end, before + selected + after)
-    return value.copy(
-        text = next,
-        selection = TextRange(start + before.length, start + before.length + selected.length),
-    )
-}
-
 private fun insertAtCursor(value: TextFieldValue, insert: String): TextFieldValue {
     val start = min(value.selection.start, value.selection.end).coerceAtLeast(0)
     val end = max(value.selection.start, value.selection.end).coerceAtMost(value.text.length)
     val next = value.text.replaceRange(start, end, insert)
-    return value.copy(text = next, selection = TextRange(start + insert.length))
+    // Komposisi IME menunjuk teks lama; buang setelah penyisipan programatik.
+    return value.copy(text = next, selection = TextRange(start + insert.length), composition = null)
 }
 
 private fun shareText(context: android.content.Context, title: String, body: String) {
