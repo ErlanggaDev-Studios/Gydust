@@ -11,16 +11,22 @@ milik aplikasi lain yang dipakai.
 
 ## Unduh APK dari GitHub Actions
 
-Setiap push ke `main` yang menyentuh proyek Android membangun APK debug, menjalankan lint,
-dan mengunggah hasilnya sebagai artefak Actions (disimpan 30 hari):
+Setiap push ke `main` yang menyentuh proyek Android membangun **APK release bertanda tangan**,
+menjalankan unit test dan lint, lalu mengunggahnya sebagai artefak Actions (disimpan 30 hari):
 
 1. Buka [Actions → Android build](https://github.com/ErlanggaDev-Studios/Pure-writer/actions/workflows/android.yml).
 2. Pilih run terbaru yang hijau.
-3. Di bagian **Artifacts**, unduh `tinta-android-debug` (zip berisi APK + `SHA256SUMS.txt`)
-   atau `tinta-source` (arsip sumber).
+3. Di bagian **Artifacts**, unduh `tinta-android-release` (zip berisi APK release +
+   `SHA256SUMS.txt`) atau `tinta-source` (arsip sumber).
 
-Tidak ada APK biner di git. APK ditandatangani dengan debug key; untuk distribusi publik,
-buat keystore rilis sendiri.
+APK release ditandatangani dengan keystore Anda sendiri. Keystore **tidak pernah** masuk git;
+workflow membacanya dari empat repository secret: `TINTA_KEYSTORE_BASE64` (keystore yang
+sudah di-base64), `TINTA_STORE_PASSWORD`, `TINTA_KEY_ALIAS`, dan `TINTA_KEY_PASSWORD`.
+Selama secret belum diisi, workflow tetap hijau tetapi hanya menghasilkan APK unsigned yang
+tidak diunggah, dan menampilkan peringatan di ringkasan run.
+
+Tidak ada APK biner di git. Debug build tidak diunggah lagi karena hanya berguna untuk
+diagnostik dan tidak sebagus build release saat dipasang di perangkat.
 
 ## Build native
 

@@ -17,9 +17,9 @@ concurrency:
 
 jobs:
   build:
-    name: Build debug APK
+    name: Build release APK
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
@@ -51,38 +51,83 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Build and lint
+      - name: Siapkan keystore rilis
+        working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.TINTA_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.TINTA_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.TINTA_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.TINTA_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_BASE64:-}" ]; then
+            echo "::warning::Secret TINTA_KEYSTORE_BASE64 belum diisi; APK release akan unsigned dan tidak diunggah."
+            echo "SIGNED=0" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > tinta-release.jks
+          {
+            printf 'storeFile=tinta-release.jks\n'
+            printf 'storePassword=%s\n' "$STORE_PASSWORD"
+            printf 'keyAlias=%s\n' "$KEY_ALIAS"
+            printf 'keyPassword=%s\n' "$KEY_PASSWORD"
+          } > keystore.properties
+          echo "SIGNED=1" >> "$GITHUB_ENV"
+          echo "Keystore rilis siap; nilai secret tidak dicetak."
+
+      - name: Build release dan lint
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleDebug :app:lintDebug --no-daemon --stacktrace
+          ./gradlew :app:assembleRelease :app:testReleaseUnitTest :app:lintDebug --no-daemon --stacktrace
+
+      - name: Verifikasi tanda tangan
+        if: env.SIGNED == '1'
+        working-directory: android
+        run: |
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk
 
       - name: Prepare artifacts
+        if: env.SIGNED == '1'
         run: |
+          set -euo pipefail
           mkdir -p "$RUNNER_TEMP/out"
-          cp android/app/build/outputs/apk/debug/app-debug.apk \
-            "$RUNNER_TEMP/out/tinta-android-1.0.0-debug.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk \
+            "$RUNNER_TEMP/out/tinta-android-1.0.0-release.apk"
           cd "$RUNNER_TEMP/out"
-          sha256sum tinta-android-1.0.0-debug.apk > SHA256SUMS.txt
-          git -C "$GITHUB_WORKSPACE" archive \
-            --format=zip \
-            --output="$RUNNER_TEMP/out/tinta-1.0.0-source.zip" \
-            HEAD
+          sha256sum tinta-android-1.0.0-release.apk > SHA256SUMS.txt
 
-      - name: Upload APK
+      - name: Upload release APK
+        if: env.SIGNED == '1'
         uses: actions/upload-artifact@v7
         with:
-          name: tinta-android-debug
+          name: tinta-android-release
           path: |
-            ${{ runner.temp }}/out/tinta-android-1.0.0-debug.apk
+            ${{ runner.temp }}/out/tinta-android-1.0.0-release.apk
             ${{ runner.temp }}/out/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
 
       - name: Upload source archive
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          git -C "$GITHUB_WORKSPACE" archive \
+            --format=zip \
+            --output="$RUNNER_TEMP/out/tinta-1.0.0-source.zip" \
+            HEAD
+        # Arsip sumber berguna untuk audit, tidak mengandung keystore.
+
+      - name: Upload source archive artifact
         uses: actions/upload-artifact@v7
         with:
           name: tinta-source
           path: ${{ runner.temp }}/out/tinta-1.0.0-source.zip
           if-no-files-found: error
           retention-days: 30
+
+      - name: Hapus keystore dan password
+        if: always()
+        working-directory: android
+        run: rm -f tinta-release.jks keystore.properties
