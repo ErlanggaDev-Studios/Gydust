@@ -6,7 +6,13 @@ set -euo pipefail
 
 REPO="${1:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}"
 ALIAS="tinta"
-OUT="${TMPDIR:-/tmp}/tinta-release.jks"
+# Di Codespaces, taruh keystore di folder repo agar muncul di file explorer dan
+# bisa diunduh. Pola *.jks sudah masuk .gitignore sehingga tidak ikut ter-commit.
+if [ -n "${CODESPACES:-}" ]; then
+  OUT="$PWD/tinta-release.jks"
+else
+  OUT="${TMPDIR:-/tmp}/tinta-release.jks"
+fi
 
 command -v keytool >/dev/null 2>&1 || {
   echo "keytool tidak ditemukan. Di Codespaces jalankan:"
@@ -38,7 +44,8 @@ SIMPAN SEKARANG — nilai ini tidak ditampilkan lagi:
   keystore : $OUT
 
 Langkah berikutnya:
-  1. Unduh $OUT lewat file explorer Codespaces, simpan di Drive/password manager.
+  1. Di file explorer Codespaces, klik kanan "$(basename "$OUT")" lalu Download,
+     simpan di Drive atau password manager bersama password di atas.
   2. Hapus dari mesin: rm -f "$OUT"
-  3. Jangan pernah commit file keystore ke repo.
+  3. Jangan pernah commit file keystore; file ini hanya untuk cadangan.
 MSG
