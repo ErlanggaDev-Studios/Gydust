@@ -393,7 +393,11 @@ fun EditorScreen(
                 MarkdownPreview(
                     body = value.text,
                     paragraphSpacing = data.settings.paragraphSpacing,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .widthIn(max = data.settings.widthDp.dp)
+                        .fillMaxWidth()
+                        .align(Alignment.CenterHorizontally),
                 )
             } else {
                 BasicTextField(

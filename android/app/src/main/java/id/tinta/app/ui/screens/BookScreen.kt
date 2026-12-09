@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DriveFileMove
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.MoreVert
@@ -111,14 +112,16 @@ fun BookScreen(
         volume to chapters.filter { it.volumeId == volume.id }
     } + (null to chapters.filter { it.volumeId == null || book.volumes.none { volume -> volume.id == it.volumeId } })
 
-    fun shiftChapter(chapter: Chapter, delta: Int) {
+    // Tukar posisi dengan tetangga di bagian yang sama, lalu simpan urutan seluruh buku.
+    fun shiftChapter(chapter: Chapter, delta: Int, group: List<Chapter>) {
+        val local = group.indexOfFirst { it.id == chapter.id }
+        val neighbour = group.getOrNull(local + delta) ?: return
         val ids = chapters.map { it.id }.toMutableList()
-        val index = ids.indexOf(chapter.id)
-        val target = index + delta
-        if (index < 0 || target !in ids.indices) return
-        val moved = ids[index]
-        ids[index] = ids[target]
-        ids[target] = moved
+        val from = ids.indexOf(chapter.id)
+        val to = ids.indexOf(neighbour.id)
+        if (from < 0 || to < 0) return
+        ids[from] = neighbour.id
+        ids[to] = chapter.id
         store.reorderChapters(book.id, ids)
     }
 
@@ -281,7 +284,7 @@ fun BookScreen(
                                             )
                                             DropdownMenuItem(
                                                 text = { Text("Ganti nama bagian", color = colors.ink) },
-                                                leadingIcon = { Icon(Icons.Default.ContentCopy, null, tint = colors.muted) },
+                                                leadingIcon = { Icon(Icons.Default.Edit, null, tint = colors.muted) },
                                                 onClick = {
                                                     volumeMenu = false
                                                     renameVolume = volume
@@ -301,14 +304,14 @@ fun BookScreen(
                             }
                         }
                         items(docs, key = { it.id }) { chapter ->
-                            val chapterIndex = chapters.indexOfFirst { it.id == chapter.id }
+                            val indexInGroup = docs.indexOfFirst { it.id == chapter.id }
                             ChapterRow(
                                 chapter = chapter,
-                                canUp = chapterIndex > 0,
-                                canDown = chapterIndex in 0 until chapters.lastIndex,
+                                canUp = indexInGroup > 0,
+                                canDown = indexInGroup in 0 until docs.lastIndex,
                                 onClick = { onOpenChapter(chapter.id) },
-                                onUp = { shiftChapter(chapter, -1) },
-                                onDown = { shiftChapter(chapter, 1) },
+                                onUp = { shiftChapter(chapter, -1, docs) },
+                                onDown = { shiftChapter(chapter, 1, docs) },
                                 onMove = { moveChapter = chapter },
                                 onMoveBook = { moveToBook = chapter },
                                 onDuplicate = {
