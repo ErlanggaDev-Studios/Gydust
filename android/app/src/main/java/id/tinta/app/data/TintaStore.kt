@@ -253,6 +253,97 @@ class TintaStore(context: Context) {
         }
     }
 
+    /** Urutan bab per buku. Id yang tidak disebut tetap di belakang, urut lama. */
+    fun reorderChapters(bookId: String, orderedIds: List<String>) {
+        if (orderedIds.isEmpty()) return
+        update { data ->
+            val index = orderedIds.withIndex().associate { (position, id) -> id to position }
+            val live = data.chapters
+                .filter { it.bookId == bookId && it.deletedAt == null }
+                .sortedBy { it.order }
+            var next = orderedIds.size
+            val fallback = live
+                .filterNot { it.id in index }
+                .associate { chapter -> chapter.id to next++ }
+            data.copy(
+                chapters = data.chapters.map { chapter ->
+                    if (chapter.bookId != bookId || chapter.deletedAt != null) chapter
+                    else chapter.copy(order = index[chapter.id] ?: fallback[chapter.id] ?: chapter.order)
+                }
+            )
+        }
+    }
+
+    fun reorderVolumes(bookId: String, orderedIds: List<String>) {
+        update { data ->
+            data.copy(
+                books = data.books.map { book ->
+                    if (book.id != bookId) book
+                    else {
+                        val byId = book.volumes.associateBy { it.id }
+                        val ordered = orderedIds.mapNotNull { byId[it] } +
+                            book.volumes.filterNot { it.id in orderedIds }
+                        book.copy(volumes = ordered, updatedAt = now())
+                    }
+                }
+            )
+        }
+    }
+
+    fun renameVolume(bookId: String, volumeId: String, title: String) {
+        update { data ->
+            data.copy(
+                books = data.books.map { book ->
+                    if (book.id != bookId) book
+                    else book.copy(
+                        volumes = book.volumes.map { volume ->
+                            if (volume.id == volumeId) volume.copy(title = title.ifBlank { "Bagian baru" })
+                            else volume
+                        },
+                        updatedAt = now(),
+                    )
+                }
+            )
+        }
+    }
+
+    /** Pindah bab ke buku lain, ke urutan paling akhir di buku itu. */
+    fun moveChapterToBook(id: String, bookId: String, volumeId: String?) {
+        val chapter = chapterOf(_state.value, id) ?: return
+        if (chapter.bookId == bookId) {
+            moveChapter(id, volumeId)
+            return
+        }
+        val stamp = now()
+        update { data ->
+            val order = (data.chapters.filter { it.bookId == bookId }.maxOfOrNull { it.order } ?: -1) + 1
+            data.copy(
+                chapters = data.chapters.map {
+                    if (it.id == id) it.copy(bookId = bookId, volumeId = volumeId, order = order, updatedAt = stamp)
+                    else it
+                },
+                books = data.books.map {
+                    if (it.id == bookId) it.copy(updatedAt = stamp) else it
+                },
+            )
+        }
+    }
+
+    /** Hapus permanen semua naskah di sampah beserta riwayatnya. */
+    fun emptyTrash() {
+        val deletedIds = _state.value.chapters.filter { it.deletedAt != null }.map { it.id }.toSet()
+        if (deletedIds.isEmpty()) return
+        update { data ->
+            data.copy(
+                chapters = data.chapters.filterNot { it.id in deletedIds },
+                snapshots = data.snapshots.filterNot { it.chapterId in deletedIds },
+                settings = data.settings.copy(
+                    lastDocId = data.settings.lastDocId?.takeIf { it !in deletedIds }
+                ),
+            )
+        }
+    }
+
     fun duplicateChapter(id: String): String? {
         val data = _state.value
         val source = chapterOf(data, id) ?: return null
@@ -320,6 +411,7 @@ class TintaStore(context: Context) {
             body = chapter.body,
             kind = kind,
             createdAt = now(),
+            title = chapter.title,
         )
         val others = data.snapshots.filterNot { it.chapterId == chapter.id }
         val kept = (listOf(snapshot) + data.snapshots.filter { it.chapterId == chapter.id })
@@ -350,7 +442,11 @@ class TintaStore(context: Context) {
             val safe = withSnapshot(current, chapter, "sebelum-pulih")
             safe.copy(
                 chapters = safe.chapters.map {
-                    if (it.id == chapter.id) it.copy(body = snapshot.body, updatedAt = now()) else it
+                    if (it.id == chapter.id) it.copy(
+                        body = snapshot.body,
+                        title = snapshot.title.ifBlank { it.title },
+                        updatedAt = now(),
+                    ) else it
                 },
             )
         }
@@ -370,6 +466,7 @@ class TintaStore(context: Context) {
         } catch (_: Exception) {
             return -1
         }
+        if (pattern.matches("")) return -1
         var count = 0
         update { data ->
             val changed = mutableListOf<Chapter>()

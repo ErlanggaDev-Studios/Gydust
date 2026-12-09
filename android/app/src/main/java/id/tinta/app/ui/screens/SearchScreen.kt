@@ -37,6 +37,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,11 +51,20 @@ import id.tinta.app.ui.components.EmptyPanel
 import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
 import id.tinta.app.ui.theme.LocalTintaColors
+import id.tinta.app.ui.theme.TintaColors
 import id.tinta.app.util.Text
 import kotlin.math.max
 import kotlin.math.min
 
-private data class SearchHit(val chapter: Chapter, val count: Int, val snippet: String)
+private const val MAX_PER_CHAPTER = 500
+private const val MAX_HITS = 200
+
+private data class SearchHit(
+    val chapter: Chapter,
+    val count: Int,
+    val snippet: String,
+    val capped: Boolean = false,
+)
 
 @Composable
 fun SearchScreen(
@@ -79,14 +91,16 @@ fun SearchScreen(
             )
         }.getOrNull()
     }
-    val invalid = query.isNotBlank() && pattern == null
+    // Pola yang cocok dengan teks kosong membuat pencarian tidak berguna dan lambat.
+    val zeroWidth = pattern?.matches("") == true
+    val invalid = query.isNotBlank() && (pattern == null || zeroWidth)
 
     val hits = remember(pattern, data.chapters, bookFilter) {
-        if (pattern == null) emptyList()
+        if (pattern == null || zeroWidth) emptyList()
         else data.chapters
             .filter { it.deletedAt == null && (bookFilter == null || it.bookId == bookFilter) }
             .mapNotNull { chapter ->
-                val matches = pattern.findAll(chapter.body).toList()
+                val matches = pattern.findAll(chapter.body).take(MAX_PER_CHAPTER + 1).toList()
                 if (matches.isEmpty()) null
                 else {
                     val first = matches.first().range.first
@@ -94,12 +108,14 @@ fun SearchScreen(
                     val end = min(chapter.body.length, first + 130)
                     SearchHit(
                         chapter = chapter,
-                        count = matches.size,
+                        count = min(matches.size, MAX_PER_CHAPTER),
                         snippet = chapter.body.substring(start, end).replace(Regex("\\s+"), " ").trim(),
+                        capped = matches.size > MAX_PER_CHAPTER,
                     )
                 }
             }
             .sortedByDescending { it.count }
+            .take(MAX_HITS)
     }
     val total = hits.sumOf { it.count }
 
@@ -158,7 +174,8 @@ fun SearchScreen(
             if (invalid) {
                 item {
                     Text(
-                        "Pola regex tidak valid. Periksa tanda kurung dan garis miring.",
+                        if (zeroWidth) "Pola tidak boleh cocok dengan teks kosong, misalnya .*"
+                        else "Pola regex tidak valid. Periksa tanda kurung dan garis miring.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.danger,
                     )
@@ -228,7 +245,7 @@ fun SearchScreen(
                             modifier = Modifier.weight(1f),
                         )
                         Text(
-                            "${hit.count}",
+                            if (hit.capped) "${hit.count}+" else "${hit.count}",
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.accent,
                             modifier = Modifier
@@ -244,7 +261,7 @@ fun SearchScreen(
                     )
                     Spacer(Modifier.height(5.dp))
                     Text(
-                        "…${hit.snippet}…",
+                        snippetText(hit.snippet, pattern, colors),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.muted,
                         maxLines = 3,
@@ -277,6 +294,27 @@ fun SearchScreen(
                     Toast.makeText(context, "$changed kecocokan diganti.", Toast.LENGTH_SHORT).show()
                 }
             },
+        )
+    }
+}
+
+private fun snippetText(snippet: String, pattern: Regex?, colors: TintaColors): AnnotatedString {
+    val text = "…$snippet…"
+    if (pattern == null) return AnnotatedString(text)
+    val match = runCatching { pattern.find(snippet) }.getOrNull() ?: return AnnotatedString(text)
+    if (match.range.isEmpty()) return AnnotatedString(text)
+    val start = match.range.first + 1
+    val end = match.range.last + 2
+    return buildAnnotatedString {
+        append(text)
+        addStyle(
+            SpanStyle(
+                background = colors.accentSoft,
+                color = colors.ink,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            start,
+            end,
         )
     }
 }

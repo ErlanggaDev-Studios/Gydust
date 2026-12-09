@@ -1,0 +1,70 @@
+package id.tinta.app.export
+
+import android.content.Context
+import android.net.Uri
+import id.tinta.app.util.Text
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+/** Satu tempat untuk nama berkas, MIME, pembuatan byte, dan penulisan ke SAF. */
+object ExportWriter {
+    fun suggestedName(title: String, format: ExportFormat, archive: Boolean = false): String {
+        val base = Text.slugify(title.ifBlank { "tinta" })
+        return if (archive) "$base-gambar.zip" else "$base.${format.extension}"
+    }
+
+    fun mime(format: ExportFormat, archive: Boolean = false): String =
+        if (archive) "application/zip" else format.mime
+
+    fun build(
+        document: ExportDocument,
+        format: ExportFormat,
+        theme: ExportTheme,
+        archive: Boolean = false,
+    ): ByteArray {
+        if (format == ExportFormat.PNG) {
+            val pages = ImageExport.pages(document, theme)
+            return if (archive || pages.size > 1) zipImages(pages) else pages.first()
+        }
+        return when (format) {
+            ExportFormat.PDF -> PdfExport.bytes(document, theme)
+            ExportFormat.HTML -> MarkdownHtml.document(document).toByteArray(Charsets.UTF_8)
+            ExportFormat.DOCX -> DocxExport.bytes(document)
+            ExportFormat.EPUB -> EpubExport.bytes(document)
+            ExportFormat.MARKDOWN -> TextExport.markdown(document).toByteArray(Charsets.UTF_8)
+            ExportFormat.TEXT -> TextExport.plain(document).toByteArray(Charsets.UTF_8)
+            ExportFormat.PNG -> error("Format gambar ditangani di atas.")
+        }
+    }
+
+    suspend fun save(
+        context: Context,
+        uri: Uri,
+        document: ExportDocument,
+        format: ExportFormat,
+        theme: ExportTheme,
+        archive: Boolean = false,
+    ): Result<Unit> = runCatching {
+        val bytes = withContext(Dispatchers.Default) { build(document, format, theme, archive) }
+        withContext(Dispatchers.IO) {
+            val stream = context.contentResolver.openOutputStream(uri)
+                ?: error("Berkas tujuan tidak bisa dibuka.")
+            stream.use { it.write(bytes) }
+        }
+    }
+
+    private fun zipImages(pages: List<ByteArray>): ByteArray {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            pages.forEachIndexed { index, bytes ->
+                zip.putNextEntry(ZipEntry("gambar-${index + 1}.png"))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+        }
+        return out.toByteArray()
+    }
+}

@@ -18,10 +18,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DriveFileMove
+import androidx.compose.material.icons.filled.IosShare
+import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -47,10 +51,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.tinta.app.data.Book
 import id.tinta.app.data.Chapter
+import id.tinta.app.data.Volume
 import id.tinta.app.data.TintaStore
+import id.tinta.app.export.BookExport
 import id.tinta.app.ui.components.BookCover
 import id.tinta.app.ui.components.ConfirmDialog
 import id.tinta.app.ui.components.EmptyPanel
+import id.tinta.app.ui.components.ExportSheet
 import id.tinta.app.ui.components.IconAction
 import id.tinta.app.ui.components.PrimaryButton
 import id.tinta.app.ui.components.TagPill
@@ -76,6 +83,9 @@ fun BookScreen(
     var deleteVolume by remember { mutableStateOf<String?>(null) }
     var deleteChapter by remember { mutableStateOf<Chapter?>(null) }
     var moveChapter by remember { mutableStateOf<Chapter?>(null) }
+    var moveToBook by remember { mutableStateOf<Chapter?>(null) }
+    var renameVolume by remember { mutableStateOf<Volume?>(null) }
+    var showExport by remember { mutableStateOf(false) }
 
     if (book == null) {
         Scaffold(
@@ -101,6 +111,28 @@ fun BookScreen(
         volume to chapters.filter { it.volumeId == volume.id }
     } + (null to chapters.filter { it.volumeId == null || book.volumes.none { volume -> volume.id == it.volumeId } })
 
+    fun shiftChapter(chapter: Chapter, delta: Int) {
+        val ids = chapters.map { it.id }.toMutableList()
+        val index = ids.indexOf(chapter.id)
+        val target = index + delta
+        if (index < 0 || target !in ids.indices) return
+        val moved = ids[index]
+        ids[index] = ids[target]
+        ids[target] = moved
+        store.reorderChapters(book.id, ids)
+    }
+
+    fun shiftVolume(volumeId: String, delta: Int) {
+        val ids = book.volumes.map { it.id }.toMutableList()
+        val index = ids.indexOf(volumeId)
+        val target = index + delta
+        if (index < 0 || target !in ids.indices) return
+        val moved = ids[index]
+        ids[index] = ids[target]
+        ids[target] = moved
+        store.reorderVolumes(book.id, ids)
+    }
+
     Scaffold(
         containerColor = colors.bg,
         topBar = {
@@ -122,6 +154,14 @@ fun BookScreen(
                                 onClick = {
                                     showMenu = false
                                     showAddVolume = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Ekspor buku…", color = colors.ink) },
+                                leadingIcon = { Icon(Icons.Default.IosShare, null, tint = colors.muted) },
+                                onClick = {
+                                    showMenu = false
+                                    showExport = true
                                 },
                             )
                             DropdownMenuItem(
@@ -206,21 +246,71 @@ fun BookScreen(
                                     color = colors.muted,
                                 )
                                 if (volume != null) {
-                                    IconButton(onClick = { deleteVolume = volume.id }) {
-                                        Icon(
-                                            Icons.Default.Delete,
-                                            contentDescription = "Hapus bagian",
-                                            tint = colors.muted,
-                                        )
+                                    val volumeIndex = book.volumes.indexOfFirst { it.id == volume.id }
+                                    Box {
+                                        var volumeMenu by remember(volume.id) { mutableStateOf(false) }
+                                        IconButton(onClick = { volumeMenu = true }) {
+                                            Icon(
+                                                Icons.Default.MoreVert,
+                                                contentDescription = "Menu bagian",
+                                                tint = colors.muted,
+                                            )
+                                        }
+                                        DropdownMenu(
+                                            expanded = volumeMenu,
+                                            onDismissRequest = { volumeMenu = false },
+                                            containerColor = colors.surface,
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text("Naikkan bagian", color = colors.ink) },
+                                                leadingIcon = { Icon(Icons.Default.ArrowUpward, null, tint = colors.muted) },
+                                                enabled = volumeIndex > 0,
+                                                onClick = {
+                                                    volumeMenu = false
+                                                    shiftVolume(volume.id, -1)
+                                                },
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Turunkan bagian", color = colors.ink) },
+                                                leadingIcon = { Icon(Icons.Default.ArrowDownward, null, tint = colors.muted) },
+                                                enabled = volumeIndex in 0 until book.volumes.lastIndex,
+                                                onClick = {
+                                                    volumeMenu = false
+                                                    shiftVolume(volume.id, 1)
+                                                },
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Ganti nama bagian", color = colors.ink) },
+                                                leadingIcon = { Icon(Icons.Default.ContentCopy, null, tint = colors.muted) },
+                                                onClick = {
+                                                    volumeMenu = false
+                                                    renameVolume = volume
+                                                },
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Hapus bagian", color = colors.danger) },
+                                                leadingIcon = { Icon(Icons.Default.Delete, null, tint = colors.danger) },
+                                                onClick = {
+                                                    volumeMenu = false
+                                                    deleteVolume = volume.id
+                                                },
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                         items(docs, key = { it.id }) { chapter ->
+                            val chapterIndex = chapters.indexOfFirst { it.id == chapter.id }
                             ChapterRow(
                                 chapter = chapter,
+                                canUp = chapterIndex > 0,
+                                canDown = chapterIndex in 0 until chapters.lastIndex,
                                 onClick = { onOpenChapter(chapter.id) },
+                                onUp = { shiftChapter(chapter, -1) },
+                                onDown = { shiftChapter(chapter, 1) },
                                 onMove = { moveChapter = chapter },
+                                onMoveBook = { moveToBook = chapter },
                                 onDuplicate = {
                                     store.duplicateChapter(chapter.id)?.let(onOpenChapter)
                                 },
@@ -238,6 +328,13 @@ fun BookScreen(
                 )
             }
         }
+    }
+
+    if (showExport) {
+        ExportSheet(
+            document = BookExport.book(book, data.chapters),
+            onDismiss = { showExport = false },
+        )
     }
 
     if (showAddChapter) {
@@ -317,6 +414,29 @@ fun BookScreen(
             },
         )
     }
+
+    moveToBook?.let { chapter ->
+        MoveToBookDialog(
+            books = data.books,
+            currentBookId = book.id,
+            onDismiss = { moveToBook = null },
+            onSubmit = { bookId, volumeId ->
+                store.moveChapterToBook(chapter.id, bookId, volumeId)
+                moveToBook = null
+            },
+        )
+    }
+
+    renameVolume?.let { volume ->
+        RenameVolumeDialog(
+            initial = volume.title,
+            onDismiss = { renameVolume = null },
+            onSubmit = { title ->
+                store.renameVolume(book.id, volume.id, title)
+                renameVolume = null
+            },
+        )
+    }
 }
 
 @Composable
@@ -338,8 +458,13 @@ private fun SecondaryAddButton(text: String, onClick: () -> Unit) {
 @Composable
 private fun ChapterRow(
     chapter: Chapter,
+    canUp: Boolean,
+    canDown: Boolean,
     onClick: () -> Unit,
+    onUp: () -> Unit,
+    onDown: () -> Unit,
     onMove: () -> Unit,
+    onMoveBook: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -380,11 +505,37 @@ private fun ChapterRow(
                 containerColor = colors.surface,
             ) {
                 DropdownMenuItem(
+                    text = { Text("Naikkan", color = if (canUp) colors.ink else colors.muted) },
+                    leadingIcon = { Icon(Icons.Default.ArrowUpward, null, tint = colors.muted) },
+                    enabled = canUp,
+                    onClick = {
+                        menu = false
+                        onUp()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Turunkan", color = if (canDown) colors.ink else colors.muted) },
+                    leadingIcon = { Icon(Icons.Default.ArrowDownward, null, tint = colors.muted) },
+                    enabled = canDown,
+                    onClick = {
+                        menu = false
+                        onDown()
+                    },
+                )
+                DropdownMenuItem(
                     text = { Text("Pindah bagian", color = colors.ink) },
                     leadingIcon = { Icon(Icons.Default.DriveFileMove, null, tint = colors.muted) },
                     onClick = {
                         menu = false
                         onMove()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Pindah ke buku lain…", color = colors.ink) },
+                    leadingIcon = { Icon(Icons.Default.LibraryBooks, null, tint = colors.muted) },
+                    onClick = {
+                        menu = false
+                        onMoveBook()
                     },
                 )
                 DropdownMenuItem(
@@ -504,6 +655,130 @@ private fun AddVolumeDialog(onDismiss: () -> Unit, onSubmit: (String) -> Unit) {
                 enabled = title.isNotBlank(),
             ) {
                 Text("Tambah", color = if (title.isNotBlank()) colors.accent else colors.muted)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Batal", color = colors.muted) }
+        },
+    )
+}
+
+@Composable
+private fun RenameVolumeDialog(
+    initial: String,
+    onDismiss: () -> Unit,
+    onSubmit: (String) -> Unit,
+) {
+    val colors = LocalTintaColors.current
+    var title by remember(initial) { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        titleContentColor = colors.ink,
+        title = { Text("Ganti nama bagian", style = MaterialTheme.typography.titleLarge) },
+        text = {
+            TintaTextField(
+                value = title,
+                onValueChange = { title = it },
+                label = "Nama bagian",
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onSubmit(title) }, enabled = title.isNotBlank()) {
+                Text("Simpan", color = if (title.isNotBlank()) colors.accent else colors.muted)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Batal", color = colors.muted) }
+        },
+    )
+}
+
+@Composable
+private fun MoveToBookDialog(
+    books: List<Book>,
+    currentBookId: String,
+    onDismiss: () -> Unit,
+    onSubmit: (String, String?) -> Unit,
+) {
+    val colors = LocalTintaColors.current
+    val targets = books.filter { it.id != currentBookId }
+    var selectedBook by remember(targets) { mutableStateOf(targets.firstOrNull()?.id) }
+    var selectedVolume by remember(selectedBook) { mutableStateOf<String?>(null) }
+    val volumes = targets.firstOrNull { it.id == selectedBook }?.volumes.orEmpty()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        titleContentColor = colors.ink,
+        title = { Text("Pindah ke buku lain", style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column {
+                if (targets.isEmpty()) {
+                    Text(
+                        "Belum ada buku lain. Buat buku baru dulu di rak buku.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.muted,
+                    )
+                }
+                targets.forEach { book ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { selectedBook = book.id }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = selectedBook == book.id,
+                            onClick = { selectedBook = book.id },
+                            colors = RadioButtonDefaults.colors(selectedColor = colors.accent),
+                        )
+                        Text(book.title, style = MaterialTheme.typography.bodyLarge, color = colors.ink)
+                    }
+                }
+                if (volumes.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    Text("Bagian di buku tujuan", style = MaterialTheme.typography.labelLarge, color = colors.ink)
+                    Row(
+                        Modifier.fillMaxWidth().clickable { selectedVolume = null }.padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = selectedVolume == null,
+                            onClick = { selectedVolume = null },
+                            colors = RadioButtonDefaults.colors(selectedColor = colors.accent),
+                        )
+                        Text("Tanpa bagian", style = MaterialTheme.typography.bodyLarge, color = colors.ink)
+                    }
+                    volumes.forEach { volume ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { selectedVolume = volume.id }
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = selectedVolume == volume.id,
+                                onClick = { selectedVolume = volume.id },
+                                colors = RadioButtonDefaults.colors(selectedColor = colors.accent),
+                            )
+                            Text(volume.title, style = MaterialTheme.typography.bodyLarge, color = colors.ink)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { selectedBook?.let { onSubmit(it, selectedVolume) } },
+                enabled = selectedBook != null,
+            ) {
+                Text(
+                    "Pindahkan",
+                    color = if (selectedBook != null) colors.accent else colors.muted,
+                )
             }
         },
         dismissButton = {

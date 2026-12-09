@@ -22,12 +22,12 @@ prototype and must not be read as native evidence.
 | Cross-chapter search | yes | all books, book filter, case, regex |
 | Replace all | yes | confirm, snapshots before replace |
 | Markdown | partial | safe subset + preview + format bar |
-| Export / backup | partial | share text, save Markdown, full JSON backup |
+| Export / backup | yes (batch 1) | PDF, PNG, HTML, DOCX, EPUB, Markdown, TXT per chapter, per book, and whole library; share text; JSON backup |
 | Themes / typography | yes | four palettes, 3 fonts, size/line height |
 | Statistics | yes | goal, streak, 12-week heatmap, recent |
 | Trash | yes | restore, permanent delete confirm |
 | Premium removal | yes | no account, paywall, ads, trial, or locked feature |
-| Cloud sync / TTS / PDF / DOCX / EPUB | no | documented, not faked |
+| Cloud sync / TTS | no | documented, not faked |
 | App lock | no | would be misleading on local JSON |
 
 ## Checks actually run
@@ -39,9 +39,20 @@ prototype and must not be read as native evidence.
   label Tinta.
 - `apksigner verify --print-certs` → debug certificate `CN=Android Debug`.
 - APK contains `classes.dex`, `AndroidManifest.xml`, `resources.arsc`.
-- Not run: emulator/device install, launch, UI flow, rotation, process death, export/share,
-  import, or accessibility. `/dev/kvm` exists but the build user has no access, so no
-  emulator was started. This is the main risk.
+- `./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug` → **BUILD
+  SUCCESSFUL**, 0 lint errors (batch 1 export work). Unit tests check the Markdown parser, TXT output, and the DOCX/EPUB zip
+  parts; the PDF and PNG renderers are not unit-tested.
+- Exports use no new dependency: `PdfDocument`, `Bitmap`/`StaticLayout`, and
+  `java.util.zip` for DOCX/EPUB. Files are written through SAF, so no storage permission.
+- `./gradlew :app:assembleRelease` → **BUILD SUCCESSFUL**; APK release unsigned di mesin
+  ini karena keystore hanya ada di secret CI. Workflow `android.yml` menandatangani APK
+  pada push ke `main`.
+- Batch 2 menambah setelan tampilan, editor frasa, urut ulang bab/bagian, ganti nama
+  bagian, pindah bab antar buku, kosongkan sampah, judul di riwayat, batas dan sorotan
+  cari, grafik 7 hari, serta kartu hari aktif.
+- Not run: emulator/device install, launch, UI flow, rotation, process death, SAF dialogs,
+  opening exported files in other apps, import, or accessibility. `/dev/kvm` exists but the
+  build user has no access, so no emulator was started. This is the main risk.
 
 ## Clean-room / brand
 
@@ -66,5 +77,6 @@ checks listed in `brand.md` before any store release.
 1. Physical-device smoke matrix (API 26, 33, 35; portrait/landscape; 200% font).
 2. Instrumented Compose tests for create → write → reload → history restore → search replace.
 3. Room + migration, then JSON import compatibility fixtures.
-4. Undo/redo and PDF export.
+4. Undo/redo, cover illustration in PDF/PNG export, and batch 2 (display settings,
+   reorder, trash cleanup, search and stats polish).
 5. Release signing, privacy statement, and store listing assets (only after brand checks).

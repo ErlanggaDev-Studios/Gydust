@@ -41,8 +41,14 @@ build tidak disimpan di git.
 - Cari lintas buku: filter buku, beda huruf besar/kecil, regex, dan ganti semua dengan
   konfirmasi + snapshot.
 - Statistik: target harian, runtutan, total kata, peta panas 12 minggu, naskah terakhir.
-- Ekspor: bagikan teks, simpan Markdown, cadangkan/pulihkan JSON penuh; sampah dengan
-  pemulihan.
+- Ekspor: PDF, DOCX, EPUB, HTML, PNG, Markdown, dan TXT per bab, per buku, dan seluruh
+  pustaka; bagikan teks; cadangkan/pulihkan JSON penuh.
+- Setelan tampilan: lebar naskah, jarak paragraf pratinjau, garis bantu baris, dan editor
+  frasa cepat.
+- Struktur: naik/turunkan bab dan bagian, ganti nama bagian, pindah bab ke buku lain, dan
+  kosongkan sampah sekaligus.
+- Cari: batas kecocokan per naskah, tolak pola nol-lebar, dan sorot kecocokan pertama.
+- Statistik: grafik 7 hari dan kartu hari aktif.
 - Penyimpanan lokal JSON atomik di `filesDir/tinta.json`; cadangan otomatis saat aplikasi
   dihentikan.
 
