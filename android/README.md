@@ -17,14 +17,19 @@ cd android
 Atau buka folder `android/` di Android Studio. `gradle.properties` membatasi memori Gradle
 (1,5 GB) supaya bisa dibangun di mesin kecil.
 
-APK yang dihasilkan adalah **debug build**, ditandatangani dengan debug keystore. Untuk
-rilis publik, buat keystore sendiri dan konfigurasi `signingConfigs`; jangan pakai debug key.
+Perintah di atas membuat **debug build**, ditandatangani dengan debug key. Untuk APK release
+bertanda tangan, siapkan `android/keystore.properties` (`storeFile`, `storePassword`,
+`keyAlias`, `keyPassword`) lalu jalankan `./gradlew :app:assembleRelease`. Tanpa berkas itu,
+release build hanya menghasilkan APK **unsigned**.
 
 ## CI / unduh APK
 
 Workflow [`.github/workflows/android.yml`](../.github/workflows/android.yml) berjalan pada
-push ke `main` (atau manual lewat **Run workflow**): build APK debug, lint, lalu unggah
-`tinta-android-debug` (APK + checksum) dan `tinta-source` (arsip sumber). Unduh dari tab
+push ke `main` (atau manual lewat **Run workflow**): build dan lint APK **release**,
+verifikasi tanda tangan, lalu unggah `tinta-android-release` (APK + checksum) dan
+`tinta-source` (arsip sumber). Keystore diambil dari secret `TINTA_KEYSTORE_BASE64`,
+`TINTA_STORE_PASSWORD`, `TINTA_KEY_ALIAS`, dan `TINTA_KEY_PASSWORD`. Tanpa secret itu build
+tetap jalan, tetapi APK tidak diunggah. Unduh dari tab
 **Actions → Android build → run terbaru → Artifacts**. Artefak disimpan 30 hari; binary
 build tidak disimpan di git.
 
