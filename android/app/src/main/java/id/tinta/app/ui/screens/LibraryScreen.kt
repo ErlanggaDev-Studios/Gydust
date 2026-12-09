@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -53,9 +54,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.tinta.app.data.Book
 import id.tinta.app.data.TintaStore
+import id.tinta.app.export.BookExport
 import id.tinta.app.ui.components.BookCover
 import id.tinta.app.ui.components.ConfirmDialog
 import id.tinta.app.ui.components.EmptyPanel
+import id.tinta.app.ui.components.ExportSheet
 import id.tinta.app.ui.components.IconAction
 import id.tinta.app.ui.components.TagPill
 import id.tinta.app.ui.components.TintaTextField
@@ -78,6 +81,7 @@ fun LibraryScreen(
     var showCreate by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Book?>(null) }
     var deleting by remember { mutableStateOf<Book?>(null) }
+    var exporting by remember { mutableStateOf<Book?>(null) }
 
     val lastChapter = data.settings.lastDocId?.let { id ->
         data.chapters.firstOrNull { it.id == id && it.deletedAt == null }
@@ -150,6 +154,7 @@ fun LibraryScreen(
                         wordCount = chapters.sumOf { Text.wordCount(it.body) },
                         onClick = { onOpenBook(book.id) },
                         onEdit = { editing = book },
+                        onExport = { exporting = book },
                         onDelete = { deleting = book },
                     )
                 }
@@ -180,6 +185,13 @@ fun LibraryScreen(
                 }
             }
         }
+    }
+
+    exporting?.let { book ->
+        ExportSheet(
+            document = BookExport.book(book, data.chapters),
+            onDismiss = { exporting = null },
+        )
     }
 
     if (showCreate || editing != null) {
@@ -265,6 +277,7 @@ private fun BookRow(
     wordCount: Int,
     onClick: () -> Unit,
     onEdit: () -> Unit,
+    onExport: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val colors = LocalTintaColors.current
@@ -316,6 +329,14 @@ private fun BookRow(
                     onClick = {
                         menu = false
                         onEdit()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Ekspor buku…", color = colors.ink) },
+                    leadingIcon = { Icon(Icons.Default.IosShare, null, tint = colors.muted) },
+                    onClick = {
+                        menu = false
+                        onExport()
                     },
                 )
                 DropdownMenuItem(

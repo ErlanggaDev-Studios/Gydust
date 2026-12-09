@@ -1,0 +1,190 @@
+package id.tinta.app.export
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.text.StaticLayout
+import android.text.TextPaint
+import java.io.ByteArrayOutputStream
+
+/**
+ * Gambar panjang bertema aplikasi.
+ *
+ * Tidak diperkecil. Bila isi lebih tinggi dari satu gambar aman, isi dipecah menjadi
+ * beberapa gambar (pemanggil menyimpannya sebagai satu ZIP). Lebar 900 px dan tinggi
+ * maksimum 9.000 px menjaga memori perangkat tetap aman.
+ */
+object ImageExport {
+    private const val WIDTH = 900
+    private const val PAD = 72
+    private const val FOOTER = 64
+    private const val MAX_PAGE = 9000
+    private const val BODY = 30f
+    private const val LINE = 1.55f
+
+    private data class Item(
+        val layout: StaticLayout?,
+        val before: Int,
+        val after: Int,
+        val indent: Int,
+        val rule: Boolean = false,
+    )
+
+    private data class Placed(val layout: StaticLayout?, val y: Int, val indent: Int, val rule: Boolean)
+
+    private data class Page(val pieces: List<Placed>, val height: Int)
+
+    fun pageCount(document: ExportDocument, theme: ExportTheme): Int = plan(document, theme).size
+
+    fun pages(document: ExportDocument, theme: ExportTheme): List<ByteArray> {
+        val planned = plan(document, theme)
+        return planned.mapIndexed { index, page -> render(page, index + 1, planned.size, theme) }
+    }
+
+    private fun plan(document: ExportDocument, theme: ExportTheme): List<Page> {
+        val contentWidth = WIDTH - PAD * 2
+        val pageHeight = MAX_PAGE - PAD - FOOTER
+        val items = mutableListOf<Item>()
+
+        fun add(
+            text: CharSequence,
+            paint: TextPaint,
+            before: Int,
+            after: Int,
+            indent: Int = 0,
+        ) {
+            if (text.isEmpty()) return
+            val layouts = TextLayouts.splitToFit(text, paint, contentWidth - indent, LINE, 0f, pageHeight)
+            layouts.forEachIndexed { index, layout ->
+                items += Item(
+                    layout = layout,
+                    before = if (index == 0) before else 0,
+                    after = if (index == layouts.lastIndex) after else 0,
+                    indent = indent,
+                )
+            }
+        }
+
+        add(document.title.ifBlank { "Tanpa judul" }, paint(52f, theme.ink, bold = true), 0, 12)
+        add(document.author, paint(22f, theme.muted), 0, 44)
+
+        document.sections.forEachIndexed { index, section ->
+            val repeated = document.sections.size == 1 && section.title == document.title
+            if (!repeated && section.title.isNotBlank()) {
+                add(section.title, paint(40f, theme.ink, bold = true), if (index == 0) 8 else 72, 20)
+            }
+            for (block in MarkdownHtml.blocks(section)) {
+                when (block) {
+                    is MdBlock.Heading -> {
+                        val size = when (block.level) {
+                            1 -> 36f
+                            2 -> 33f
+                            else -> 31f
+                        }
+                        add(SpanText.blockText(block, theme), paint(size, theme.ink, bold = true), 26, 10)
+                    }
+                    is MdBlock.Paragraph -> add(
+                        SpanText.blockText(block, theme),
+                        paint(BODY, theme.ink),
+                        0,
+                        26,
+                    )
+                    is MdBlock.Quote -> add(
+                        SpanText.blockText(block, theme, muted = true),
+                        paint(BODY, theme.muted, italic = true),
+                        10,
+                        26,
+                        indent = 28,
+                    )
+                    is MdBlock.Bullet -> add(
+                        SpanText.blockText(block, theme),
+                        paint(BODY, theme.ink),
+                        6,
+                        14,
+                        indent = 24,
+                    )
+                    MdBlock.Rule -> items += Item(null, 26, 26, 0, rule = true)
+                }
+            }
+        }
+
+        val pages = mutableListOf<Page>()
+        var current = mutableListOf<Placed>()
+        var y = PAD
+
+        fun flush() {
+            if (current.isEmpty()) return
+            pages += Page(current, minOf(MAX_PAGE, y + PAD + FOOTER))
+            current = mutableListOf()
+            y = PAD
+        }
+
+        for (item in items) {
+            val height = item.layout?.height ?: 1
+            if (y + item.before + height + item.after > MAX_PAGE - FOOTER) flush()
+            y += item.before
+            current += Placed(item.layout, y, item.indent, item.rule)
+            y += height + item.after
+        }
+        flush()
+        if (pages.isEmpty()) pages += Page(emptyList(), PAD * 2 + 120)
+        return pages
+    }
+
+    private fun render(page: Page, number: Int, total: Int, theme: ExportTheme): ByteArray {
+        val height = page.height.coerceAtLeast(PAD * 2 + 60)
+        val bitmap = Bitmap.createBitmap(WIDTH, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(theme.bg)
+
+        val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = theme.border
+            strokeWidth = 2f
+        }
+        for (placed in page.pieces) {
+            if (placed.rule) {
+                canvas.drawLine(PAD.toFloat(), placed.y + 10f, (WIDTH - PAD).toFloat(), placed.y + 10f, linePaint)
+                continue
+            }
+            val layout = placed.layout ?: continue
+            canvas.save()
+            canvas.translate((PAD + placed.indent).toFloat(), placed.y.toFloat())
+            layout.draw(canvas)
+            canvas.restore()
+        }
+
+        val footer = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = theme.muted
+            textSize = 20f
+            typeface = Typeface.SANS_SERIF
+        }
+        val label = "$number / $total"
+        canvas.drawText(label, (WIDTH - footer.measureText(label)) / 2f, height - 34f, footer)
+
+        val out = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        bitmap.recycle()
+        return out.toByteArray()
+    }
+
+    private fun paint(
+        size: Float,
+        color: Int,
+        bold: Boolean = false,
+        italic: Boolean = false,
+    ): TextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = size
+        this.color = color
+        typeface = Typeface.create(
+            Typeface.SERIF,
+            when {
+                bold && italic -> Typeface.BOLD_ITALIC
+                bold -> Typeface.BOLD
+                italic -> Typeface.ITALIC
+                else -> Typeface.NORMAL
+            },
+        )
+        isSubpixelText = true
+    }
+}

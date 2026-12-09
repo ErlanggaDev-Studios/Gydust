@@ -96,9 +96,14 @@ fun inlineMarkdown(text: String): AnnotatedString = buildAnnotatedString {
 }
 
 @Composable
-fun MarkdownPreview(body: String, modifier: Modifier = Modifier) {
+fun MarkdownPreview(
+    body: String,
+    modifier: Modifier = Modifier,
+    paragraphSpacing: Float = 0.6f,
+) {
     val colors = LocalTintaColors.current
     val scroll = rememberScrollState()
+    val gap = (paragraphSpacing.coerceIn(0f, 1.5f) * 22f).dp
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -111,7 +116,7 @@ fun MarkdownPreview(body: String, modifier: Modifier = Modifier) {
         body.lines().forEach { raw ->
             val line = raw.trimEnd()
             when {
-                line.isBlank() -> Spacer(Modifier.height(10.dp))
+                line.isBlank() -> Spacer(Modifier.height(gap))
                 line.startsWith("# ") -> {
                     Text(
                         inlineMarkdown(line.removePrefix("# ")),

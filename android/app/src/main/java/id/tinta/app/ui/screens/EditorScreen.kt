@@ -1,9 +1,6 @@
 package id.tinta.app.ui.screens
 
 import android.content.Intent
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,16 +15,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Visibility
@@ -51,6 +49,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -70,7 +70,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.tinta.app.data.TintaStore
+import id.tinta.app.export.BookExport
 import id.tinta.app.ui.components.ConfirmDialog
+import id.tinta.app.ui.components.ExportSheet
 import id.tinta.app.ui.components.IconAction
 import id.tinta.app.ui.components.MarkdownPreview
 import id.tinta.app.ui.components.TintaTextField
@@ -129,7 +131,7 @@ fun EditorScreen(
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var showPhraseDialog by remember { mutableStateOf(false) }
-    var exportBody by remember { mutableStateOf("") }
+    var showExport by remember { mutableStateOf(false) }
 
     val latestText by rememberUpdatedState(value.text)
     val latestTitle by rememberUpdatedState(title)
@@ -156,22 +158,6 @@ fun EditorScreen(
     LaunchedEffect(title) {
         delay(550)
         store.updateChapterTitle(chapterId, title)
-    }
-
-    val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("text/markdown")
-    ) { uri ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.openOutputStream(uri)?.use {
-                    it.write(exportBody.toByteArray(Charsets.UTF_8))
-                }
-            }.onSuccess {
-                Toast.makeText(context, "Markdown tersimpan.", Toast.LENGTH_SHORT).show()
-            }.onFailure {
-                Toast.makeText(context, "Gagal menyimpan berkas.", Toast.LENGTH_SHORT).show()
-            }
-        }
     }
 
     val words = remember(value.text) { Text.wordCount(value.text) }
@@ -206,6 +192,10 @@ fun EditorScreen(
                         store.updateChapterBody(chapterId, value.text)
                         store.updateChapterTitle(chapterId, title)
                         onHistory()
+                    }
+                    IconAction(Icons.Default.IosShare, "Ekspor") {
+                        store.updateChapterBody(chapterId, value.text)
+                        showExport = true
                     }
                     Box {
                         IconAction(Icons.Default.MoreVert, "Menu naskah") { menu = true }
@@ -270,15 +260,12 @@ fun EditorScreen(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Ekspor Markdown", color = colors.ink) },
-                                leadingIcon = { Icon(Icons.Default.Check, null, tint = colors.muted) },
+                                text = { Text("Ekspor…", color = colors.ink) },
+                                leadingIcon = { Icon(Icons.Default.IosShare, null, tint = colors.muted) },
                                 onClick = {
                                     menu = false
-                                    exportBody = buildString {
-                                        append("# ").append(title.ifBlank { "Tanpa judul" }).append("\n\n")
-                                        append(value.text)
-                                    }
-                                    exportLauncher.launch("${Text.slugify(title)}.md")
+                                    store.updateChapterBody(chapterId, value.text)
+                                    showExport = true
                                 },
                             )
                             DropdownMenuItem(
@@ -405,6 +392,7 @@ fun EditorScreen(
             if (preview && chapter.markdown) {
                 MarkdownPreview(
                     body = value.text,
+                    paragraphSpacing = data.settings.paragraphSpacing,
                     modifier = Modifier.weight(1f),
                 )
             } else {
@@ -440,13 +428,39 @@ fun EditorScreen(
                         }
                     },
                     modifier = Modifier
-                        .fillMaxWidth()
                         .weight(1f)
+                        .widthIn(max = data.settings.widthDp.dp)
+                        .fillMaxWidth()
+                        .align(Alignment.CenterHorizontally)
+                        .drawBehind {
+                            if (!data.settings.rulings) return@drawBehind
+                            val step = (data.settings.fontSize * data.settings.lineHeight).sp.toPx()
+                            if (step < 2f) return@drawBehind
+                            val stroke = 1.dp.toPx()
+                            var y = step
+                            var guard = 0
+                            while (y < size.height && guard++ < 600) {
+                                drawLine(
+                                    color = colors.border.copy(alpha = 0.45f),
+                                    start = Offset(0f, y),
+                                    end = Offset(size.width, y),
+                                    strokeWidth = stroke,
+                                )
+                                y += step
+                            }
+                        }
                         .padding(horizontal = 22.dp, vertical = 16.dp),
                 )
             }
 
         }
+    }
+
+    if (showExport) {
+        ExportSheet(
+            document = BookExport.chapter(chapter.copy(title = title, body = value.text)),
+            onDismiss = { showExport = false },
+        )
     }
 
     if (confirmDelete) {

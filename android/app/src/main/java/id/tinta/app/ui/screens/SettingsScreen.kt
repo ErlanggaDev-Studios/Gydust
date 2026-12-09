@@ -25,16 +25,22 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,9 +54,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.tinta.app.data.TintaStore
+import id.tinta.app.export.BookExport
 import id.tinta.app.ui.components.ConfirmDialog
+import id.tinta.app.ui.components.ExportSheet
 import id.tinta.app.ui.components.PrimaryButton
 import id.tinta.app.ui.components.SecondaryButton
+import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.ui.theme.TintaPalettes
@@ -69,6 +78,7 @@ fun SettingsScreen(
     var confirmReset by remember { mutableStateOf(false) }
     var importText by remember { mutableStateOf<String?>(null) }
     var backupText by remember { mutableStateOf("") }
+    var showExport by remember { mutableStateOf(false) }
     val trashCount = data.chapters.count { it.deletedAt != null }
 
     val backupLauncher = rememberLauncherForActivityResult(
@@ -204,6 +214,24 @@ fun SettingsScreen(
                         onChange = { value -> store.updateSettings { it.copy(lineHeight = value) } },
                     )
                     SettingSlider(
+                        label = "Lebar naskah",
+                        value = "${settings.widthDp} dp",
+                        valueFloat = settings.widthDp.toFloat(),
+                        range = 480f..960f,
+                        onChange = { value ->
+                            store.updateSettings { it.copy(widthDp = (value / 40).toInt() * 40) }
+                        },
+                    )
+                    SettingSlider(
+                        label = "Jarak antarparagraf (pratinjau)",
+                        value = String.format(Locale("id", "ID"), "%.1f", settings.paragraphSpacing),
+                        valueFloat = settings.paragraphSpacing,
+                        range = 0f..1.5f,
+                        onChange = { value ->
+                            store.updateSettings { it.copy(paragraphSpacing = (value * 10).toInt() / 10f) }
+                        },
+                    )
+                    SettingSlider(
                         label = "Target kata harian",
                         value = "${settings.dailyGoal} kata",
                         valueFloat = settings.dailyGoal.toFloat(),
@@ -212,6 +240,59 @@ fun SettingsScreen(
                             store.updateSettings { it.copy(dailyGoal = (value / 50).toInt() * 50) }
                         },
                     )
+                    SettingSwitch(
+                        label = "Garis bantu baris",
+                        detail = "Garis tipis di bawah tiap baris naskah.",
+                        checked = settings.rulings,
+                        onChange = { value -> store.updateSettings { it.copy(rulings = value) } },
+                    )
+
+                    Spacer(Modifier.height(18.dp))
+                    Text("Frasa cepat", style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        "Frasa tampil di bilah editor. Ketuk × untuk menghapus.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.muted,
+                    )
+                    settings.phrases.forEach { phrase ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                phrase,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colors.ink,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(onClick = { store.removePhrase(phrase) }) {
+                                Icon(Icons.Default.Close, contentDescription = "Hapus frasa", tint = colors.muted)
+                            }
+                        }
+                    }
+                    var newPhrase by remember { mutableStateOf("") }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) {
+                            TintaTextField(
+                                value = newPhrase,
+                                onValueChange = { newPhrase = it },
+                                label = "Frasa baru",
+                            )
+                        }
+                        TextButton(
+                            onClick = {
+                                store.addPhrase(newPhrase)
+                                newPhrase = ""
+                            },
+                            enabled = newPhrase.isNotBlank(),
+                        ) {
+                            Text(
+                                "Tambah",
+                                color = if (newPhrase.isNotBlank()) colors.accent else colors.muted,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -241,6 +322,12 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f),
                         )
                     }
+                    Spacer(Modifier.height(8.dp))
+                    SecondaryButton(
+                        "Ekspor pustaka",
+                        onClick = { showExport = true },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     Spacer(Modifier.height(8.dp))
                     Row(
                         Modifier
@@ -292,6 +379,13 @@ fun SettingsScreen(
                 )
             }
         }
+    }
+
+    if (showExport) {
+        ExportSheet(
+            document = BookExport.library(data),
+            onDismiss = { showExport = false },
+        )
     }
 
     if (confirmReset) {
@@ -377,6 +471,35 @@ private fun SettingSlider(
             inactiveTrackColor = colors.border.copy(alpha = 0.45f),
         ),
     )
+}
+
+@Composable
+private fun SettingSwitch(
+    label: String,
+    detail: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    val colors = LocalTintaColors.current
+    Row(
+        Modifier.fillMaxWidth().padding(top = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, color = colors.ink)
+            Text(detail, style = MaterialTheme.typography.labelSmall, color = colors.muted)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = colors.onAccent,
+                checkedTrackColor = colors.accent,
+                uncheckedThumbColor = colors.muted,
+                uncheckedTrackColor = colors.border.copy(alpha = 0.4f),
+            ),
+        )
+    }
 }
 
 @Composable

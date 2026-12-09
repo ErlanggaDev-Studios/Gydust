@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -33,6 +35,7 @@ import id.tinta.app.data.Chapter
 import id.tinta.app.data.TintaStore
 import id.tinta.app.ui.components.ConfirmDialog
 import id.tinta.app.ui.components.EmptyPanel
+import id.tinta.app.ui.components.IconAction
 import id.tinta.app.ui.components.TintaTopBar
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.util.Text
@@ -48,10 +51,22 @@ fun TrashScreen(
         .filter { it.deletedAt != null }
         .sortedByDescending { it.deletedAt }
     var purge by remember { mutableStateOf<Chapter?>(null) }
+    var confirmEmpty by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = colors.bg,
-        topBar = { TintaTopBar("Sampah", subtitle = "Naskah yang dipindahkan", onBack = onBack) },
+        topBar = {
+            TintaTopBar(
+                title = "Sampah",
+                subtitle = "Naskah yang dipindahkan",
+                onBack = onBack,
+                actions = {
+                    if (deleted.isNotEmpty()) {
+                        IconAction(Icons.Default.DeleteSweep, "Kosongkan sampah") { confirmEmpty = true }
+                    }
+                },
+            )
+        },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
@@ -116,6 +131,20 @@ fun TrashScreen(
                 }
             }
         }
+    }
+
+    if (confirmEmpty) {
+        ConfirmDialog(
+            title = "Kosongkan sampah?",
+            message = "${deleted.size} naskah dan riwayatnya akan dihapus permanen. Ini tidak bisa dibatalkan.",
+            confirmLabel = "Kosongkan",
+            destructive = true,
+            onDismiss = { confirmEmpty = false },
+            onConfirm = {
+                store.emptyTrash()
+                confirmEmpty = false
+            },
+        )
     }
 
     purge?.let { chapter ->

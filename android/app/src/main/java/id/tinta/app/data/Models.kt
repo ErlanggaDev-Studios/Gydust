@@ -42,6 +42,7 @@ data class Snapshot(
     val body: String,
     val kind: String = "auto",
     val createdAt: Long,
+    val title: String = "",
 )
 
 @Serializable
@@ -57,6 +58,9 @@ data class Settings(
     val lineHeight: Float = 1.75f,
     val font: String = "serif",
     val dailyGoal: Int = 500,
+    val widthDp: Int = 720,
+    val paragraphSpacing: Float = 0.6f,
+    val rulings: Boolean = false,
     val phrases: List<String> = DEFAULT_PHRASES,
     val lastDocId: String? = null,
 )

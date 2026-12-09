@@ -57,6 +57,9 @@ fun StatsScreen(store: TintaStore, onBack: () -> Unit) {
     }
     val days = (83 downTo 0).map { today.minusDays(it.toLong()) }
     val recent = alive.sortedByDescending { it.updatedAt }.take(5)
+    val activeDays = data.daily.count { it.words > 0 }
+    val week = (6 downTo 0).map { today.minusDays(it.toLong()) }
+    val weekMax = week.maxOf { daily[it.toString()] ?: 0 }.coerceAtLeast(1)
 
     Scaffold(
         containerColor = colors.bg,
@@ -112,13 +115,76 @@ fun StatsScreen(store: TintaStore, onBack: () -> Unit) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StatCard("Runtutan", "$streak hari", "hari berisi tulisan", Modifier.weight(1f))
-                    StatCard("Total kata", "$totalWords", "di seluruh pustaka", Modifier.weight(1f))
+                    StatCard("Hari aktif", "$activeDays", "hari ada tulisan", Modifier.weight(1f))
                 }
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StatCard("Naskah", "${alive.size}", "naskah aktif", Modifier.weight(1f))
-                    StatCard("Buku", "${data.books.size}", "buku di rak", Modifier.weight(1f))
+                    StatCard("Total kata", "$totalWords", "seluruh pustaka", Modifier.weight(1f))
+                    StatCard("Naskah", "${alive.size}", "aktif", Modifier.weight(1f))
+                    StatCard("Buku", "${data.books.size}", "di rak", Modifier.weight(1f))
+                }
+            }
+
+            item {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(colors.surface)
+                        .padding(16.dp)
+                ) {
+                    Text("7 hari terakhir", style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        "Jumlah kata per hari. Batang kosong berarti belum menulis.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.muted,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        week.forEach { day ->
+                            val words = daily[day.toString()] ?: 0
+                            val barHeight = (10 + 70 * (words.toFloat() / weekMax)).dp
+                            Column(
+                                Modifier.weight(1f),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(
+                                    "$words",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.muted,
+                                    maxLines = 1,
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Box(
+                                    Modifier.fillMaxWidth().height(80.dp),
+                                    contentAlignment = Alignment.BottomCenter,
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .height(barHeight)
+                                            .clip(RoundedCornerShape(5.dp))
+                                            .background(
+                                                if (words > 0) colors.accent
+                                                else colors.border.copy(alpha = 0.30f)
+                                            )
+                                    )
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    dayLabel(day),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.muted,
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -221,6 +287,9 @@ fun StatsScreen(store: TintaStore, onBack: () -> Unit) {
         }
     }
 }
+
+private fun dayLabel(day: LocalDate): String =
+    listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min")[day.dayOfWeek.value - 1]
 
 @Composable
 private fun StatCard(label: String, value: String, sub: String, modifier: Modifier = Modifier) {
