@@ -33,6 +33,17 @@ tetap jalan, tetapi APK tidak diunggah. Unduh dari tab
 **Actions → Android build → run terbaru → Artifacts**. Artefak disimpan 30 hari; binary
 build tidak disimpan di git.
 
+### Jika build release gagal di tahap tanda tangan
+
+Galat Gradle `Failed to read key ... Given final block not properly padded` berarti kata
+sandi kunci tidak cocok dengan keystore. Keystore PKCS12 hanya menyimpan satu kata sandi,
+jadi `TINTA_KEY_PASSWORD` harus sama dengan `TINTA_STORE_PASSWORD`. Workflow memeriksa
+keystore lebih dulu dengan cara yang sama seperti Gradle: bila `TINTA_KEY_PASSWORD` tidak
+membuka kunci, kata sandi store dipakai dan job mencetak peringatan. Bila pesan menyebut
+kata sandi store salah atau alias tidak ada, keystore dan secret berasal dari pasangan
+berbeda: buat ulang keempat secret sekaligus dari satu keystore dengan
+`scripts/setup-signing.sh`.
+
 ## Fitur
 
 - Pustaka buku dengan sampul gradien generatif, tag, dan kartu "Lanjutkan".

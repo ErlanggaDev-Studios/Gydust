@@ -12,6 +12,19 @@ val signingProperties = Properties().apply {
     if (file.exists()) file.inputStream().use { load(it) }
 }
 
+val signingStoreFile = signingProperties.getProperty("storeFile")?.takeIf { it.isNotBlank() }
+
+if (signingStoreFile != null) {
+    val file = rootProject.file(signingStoreFile)
+    require(file.isFile) { "keystore.properties menunjuk $file, tetapi berkasnya tidak ada." }
+    require(signingProperties.getProperty("storePassword").isNullOrBlank().not()) {
+        "keystore.properties harus memuat storePassword."
+    }
+    require(signingProperties.getProperty("keyAlias").isNullOrBlank().not()) {
+        "keystore.properties harus memuat keyAlias."
+    }
+}
+
 android {
     namespace = "id.tinta.app"
     compileSdk = 35
@@ -26,12 +39,15 @@ android {
     }
 
     signingConfigs {
-        if (signingProperties.getProperty("storeFile") != null) {
+        // PKCS12 memakai satu kata sandi untuk store dan kunci, jadi keyPassword
+        // jatuh ke storePassword bila tidak diisi.
+        if (signingStoreFile != null) {
             create("release") {
-                storeFile = rootProject.file(signingProperties.getProperty("storeFile"))
+                storeFile = rootProject.file(signingStoreFile)
                 storePassword = signingProperties.getProperty("storePassword")
                 keyAlias = signingProperties.getProperty("keyAlias")
-                keyPassword = signingProperties.getProperty("keyPassword")
+                keyPassword = signingProperties.getProperty("keyPassword")?.takeIf { it.isNotBlank() }
+                    ?: signingProperties.getProperty("storePassword")
             }
         }
     }

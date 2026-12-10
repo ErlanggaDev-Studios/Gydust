@@ -65,15 +65,128 @@ jobs:
             echo "SIGNED=0" >> "$GITHUB_ENV"
             exit 0
           fi
+          if [ -z "${STORE_PASSWORD:-}" ] || [ -z "${KEY_ALIAS:-}" ]; then
+            echo "::error::Secret TINTA_STORE_PASSWORD dan TINTA_KEY_ALIAS harus diisi bersama TINTA_KEYSTORE_BASE64."
+            exit 1
+          fi
+
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > tinta-release.jks
+          if [ ! -s tinta-release.jks ]; then
+            echo "::error::TINTA_KEYSTORE_BASE64 tidak bisa didekode. Simpan ulang isi berkas .jks yang utuh (base64 satu baris)."
+            exit 1
+          fi
+          KEYSTORE="$PWD/tinta-release.jks"
+
+          # Pemeriksa ini membaca keystore dengan cara yang sama seperti Gradle.
+          # keytool tidak dipakai untuk membuka kunci karena PKCS12 mengabaikan
+          # -keypass, sehingga kata sandi kunci yang salah lolos di keytool.
+          cat > "$RUNNER_TEMP/KeyCheck.java" <<'JAVA'
+          import java.io.File;
+          import java.io.FileInputStream;
+          import java.io.InputStream;
+          import java.security.KeyStore;
+
+          public final class KeyCheck {
+              // Tipe dicoba berurutan: nama berkas .jks tidak selalu berarti JKS.
+              private static KeyStore load(File file, char[] password) throws Exception {
+                  Exception last = new Exception("keystore tidak dikenal");
+                  for (String type : new String[] {"PKCS12", "JKS"}) {
+                      try (InputStream in = new FileInputStream(file)) {
+                          KeyStore ks = KeyStore.getInstance(type);
+                          ks.load(in, password);
+                          return ks;
+                      } catch (Exception e) {
+                          last = e;
+                      }
+                  }
+                  throw last;
+              }
+
+              public static void main(String[] args) throws Exception {
+                  String store = System.getenv("KCHECK_KEYSTORE");
+                  String storePass = System.getenv("KCHECK_STORE_PASS");
+                  String alias = System.getenv("KCHECK_ALIAS");
+                  String keyPass = System.getenv("KCHECK_KEY_PASS");
+                  KeyStore ks;
+                  try {
+                      ks = load(new File(store), storePass.toCharArray());
+                  } catch (Exception e) {
+                      System.out.println("BAD_STORE " + e);
+                      System.exit(3);
+                      return;
+                  }
+                  if (!ks.containsAlias(alias)) {
+                      System.out.println("NO_ALIAS");
+                      System.exit(2);
+                      return;
+                  }
+                  try {
+                      if (ks.getKey(alias, keyPass.toCharArray()) == null) {
+                          System.out.println("NO_KEY");
+                          System.exit(4);
+                          return;
+                      }
+                  } catch (Exception e) {
+                      System.out.println("BAD_KEY " + e);
+                      System.exit(4);
+                      return;
+                  }
+                  System.out.println("OK");
+              }
+          }
+          JAVA
+
+          # Coba TINTA_KEY_PASSWORD, lalu TINTA_STORE_PASSWORD: PKCS12 hanya
+          # menyimpan satu kata sandi untuk store dan kunci.
+          if [ -n "${KEY_PASSWORD:-}" ]; then
+            CANDIDATES=("$KEY_PASSWORD" "$STORE_PASSWORD")
+          else
+            CANDIDATES=("$STORE_PASSWORD")
+          fi
+          KEY_PASS=""
+          LAST_ERR=""
+          for candidate in "${CANDIDATES[@]}"; do
+            rc=0
+            out="$(KCHECK_KEYSTORE="$KEYSTORE" KCHECK_STORE_PASS="$STORE_PASSWORD" \
+              KCHECK_ALIAS="$KEY_ALIAS" KCHECK_KEY_PASS="$candidate" \
+              java "$RUNNER_TEMP/KeyCheck.java" 2>&1)" || rc=$?
+            if [ "$rc" = "0" ]; then
+              KEY_PASS="$candidate"
+              break
+            fi
+            case "$rc" in
+              2)
+                echo "::error::Alias '$KEY_ALIAS' (TINTA_KEY_ALIAS) tidak ada di keystore. Alias yang ada:"
+                keytool -list -keystore "$KEYSTORE" -storepass "$STORE_PASSWORD" 2>/dev/null \
+                  | grep -i 'PrivateKeyEntry' || true
+                exit 1
+                ;;
+              3)
+                echo "::error::TINTA_STORE_PASSWORD tidak cocok dengan keystore di TINTA_KEYSTORE_BASE64, atau berkas keystore rusak."
+                echo "::error::Buat ulang keempat secret dari satu keystore: android/scripts/setup-signing.sh."
+                exit 1
+                ;;
+              *) LAST_ERR="$out" ;;
+            esac
+          done
+          if [ -z "$KEY_PASS" ]; then
+            echo "::error::Kunci di alias '$KEY_ALIAS' tidak bisa dibuka: $LAST_ERR"
+            echo "::error::Keystore dan secret berasal dari pasangan berbeda; inilah penyebab 'Given final block not properly padded'."
+            echo "::error::Buat ulang keempat secret sekaligus dari satu keystore: android/scripts/setup-signing.sh."
+            exit 1
+          fi
+          if [ "$KEY_PASS" != "${KEY_PASSWORD:-}" ]; then
+            echo "::warning::TINTA_KEY_PASSWORD tidak membuka kunci, jadi TINTA_STORE_PASSWORD dipakai untuk kunci."
+          fi
+
           {
             printf 'storeFile=tinta-release.jks\n'
             printf 'storePassword=%s\n' "$STORE_PASSWORD"
             printf 'keyAlias=%s\n' "$KEY_ALIAS"
-            printf 'keyPassword=%s\n' "$KEY_PASSWORD"
+            printf 'keyPassword=%s\n' "$KEY_PASS"
           } > keystore.properties
           echo "SIGNED=1" >> "$GITHUB_ENV"
-          echo "Keystore rilis siap; nilai secret tidak dicetak."
+          echo "Keystore rilis siap dan cocok dengan secret; nilai secret tidak dicetak."
 
       - name: Build release dan lint
         working-directory: android
