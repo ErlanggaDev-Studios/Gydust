@@ -463,6 +463,7 @@ fun EditorScreen(
     if (showExport) {
         ExportSheet(
             document = BookExport.chapter(chapter.copy(title = title, body = value.text)),
+            store = store,
             onDismiss = { showExport = false },
         )
     }

@@ -2,7 +2,6 @@ package id.tinta.app.export
 
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.text.TextPaint
 
@@ -18,7 +17,11 @@ object PdfExport {
     private const val BODY = 11.5f
     private const val LINE = 1.5f
 
-    fun bytes(document: ExportDocument, theme: ExportTheme): ByteArray {
+    fun bytes(
+        document: ExportDocument,
+        theme: ExportTheme,
+        faces: ExportTypeface = ExportTypeface.System,
+    ): ByteArray {
         val pdf = PdfDocument()
         val width = (PAGE_W - MARGIN * 2).toInt()
         val bottom = PAGE_H - MARGIN - FOOTER
@@ -39,7 +42,7 @@ object PdfExport {
         fun endPage() {
             val current = page ?: return
             canvas?.let { c ->
-                val footerPaint = paint(8.5f, theme.muted)
+                val footerPaint = paint(8.5f, theme.muted, faces)
                 val label = pageNo.toString()
                 c.drawText(label, (PAGE_W - footerPaint.measureText(label)) / 2f, PAGE_H - 26f, footerPaint)
             }
@@ -90,8 +93,8 @@ object PdfExport {
         }
 
         startPage()
-        drawBlock(document.title.ifBlank { "Tanpa judul" }, paint(24f, theme.ink, bold = true), 0f, 4f)
-        drawBlock(document.author, paint(10f, theme.muted), 0f, 18f)
+        drawBlock(document.title.ifBlank { "Tanpa judul" }, paint(24f, theme.ink, faces, bold = true), 0f, 4f)
+        drawBlock(document.author, paint(10f, theme.muted, faces), 0f, 18f)
 
         document.sections.forEachIndexed { index, section ->
             if (index > 0) {
@@ -100,7 +103,7 @@ object PdfExport {
             }
             val repeated = document.sections.size == 1 && section.title == document.title
             if (!repeated && section.title.isNotBlank()) {
-                drawBlock(section.title, paint(17f, theme.ink, bold = true), if (index == 0) 10f else 0f, 8f)
+                drawBlock(section.title, paint(17f, theme.ink, faces, bold = true), if (index == 0) 10f else 0f, 8f)
             }
             for (block in MarkdownHtml.blocks(section)) {
                 when (block) {
@@ -110,24 +113,29 @@ object PdfExport {
                             2 -> 13.5f
                             else -> 12.5f
                         }
-                        drawBlock(SpanText.blockText(block, theme), paint(size, theme.ink, bold = true), 12f, 4f)
+                        drawBlock(
+                            SpanText.blockText(block, theme),
+                            paint(size, theme.ink, faces, bold = true),
+                            12f,
+                            4f,
+                        )
                     }
                     is MdBlock.Paragraph -> drawBlock(
                         SpanText.blockText(block, theme),
-                        paint(BODY, theme.ink),
+                        paint(BODY, theme.ink, faces),
                         0f,
                         8f,
                     )
                     is MdBlock.Quote -> drawBlock(
                         SpanText.blockText(block, theme, muted = true),
-                        paint(BODY, theme.muted, italic = true),
+                        paint(BODY, theme.muted, faces, italic = true),
                         4f,
                         8f,
                         indent = 16f,
                     )
                     is MdBlock.Bullet -> drawBlock(
                         SpanText.blockText(block, theme),
-                        paint(BODY, theme.ink),
+                        paint(BODY, theme.ink, faces),
                         2f,
                         4f,
                         indent = 14f,
@@ -147,20 +155,13 @@ object PdfExport {
     private fun paint(
         size: Float,
         color: Int,
+        faces: ExportTypeface,
         bold: Boolean = false,
         italic: Boolean = false,
     ): TextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = size
         this.color = color
-        typeface = Typeface.create(
-            Typeface.SERIF,
-            when {
-                bold && italic -> Typeface.BOLD_ITALIC
-                bold -> Typeface.BOLD
-                italic -> Typeface.ITALIC
-                else -> Typeface.NORMAL
-            },
-        )
+        typeface = faces.face(bold, italic)
         isSubpixelText = true
     }
 }

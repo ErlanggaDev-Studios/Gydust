@@ -48,6 +48,9 @@ build tidak disimpan di git.
 - Statistik: target harian, runtutan, total kata, peta panas 12 minggu, naskah terakhir.
 - Ekspor: PDF, DOCX, EPUB, HTML, PNG, Markdown, dan TXT per bab, per buku, dan seluruh
   pustaka; bagikan teks; cadangkan/pulihkan JSON penuh.
+- Huruf ekspor: lima huruf buku bawaan (Literata, EB Garamond, Lora, Merriweather, Crimson
+  Pro) dan impor font TTF/OTF. Pilihan hanya dipakai di PDF, EPUB, dan gambar; naskah tidak
+  berubah, dan karakter yang hilang diberitahukan sebelum menyimpan.
 - Setelan tampilan: lebar naskah, jarak paragraf pratinjau, garis bantu baris, dan editor
   frasa cepat.
 - Struktur: naik/turunkan bab dan bagian, ganti nama bagian, pindah bab ke buku lain, dan

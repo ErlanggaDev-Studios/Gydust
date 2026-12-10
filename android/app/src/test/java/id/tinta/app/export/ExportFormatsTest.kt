@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
+import java.io.File
 import java.util.zip.ZipInputStream
 
 class ExportFormatsTest {
@@ -29,6 +30,14 @@ class ExportFormatsTest {
             }
         }
         return out
+    }
+
+    @Test
+    fun readsFamilyNameFromFontFile() {
+        val literata = File("src/main/assets/fonts/literata-regular.ttf").readBytes()
+        assertEquals("Literata", ExportFonts.familyName(literata))
+        val garamond = File("src/main/assets/fonts/garamond-italic.ttf").readBytes()
+        assertEquals("EB Garamond", ExportFonts.familyName(garamond))
     }
 
     @Test
@@ -116,6 +125,24 @@ class ExportFormatsTest {
         val nav = parts["OEBPS/nav.xhtml"].orEmpty()
         assertTrue(opf.contains("<itemref idref=\"ch1\"/>"))
         assertTrue(nav.contains("<li>"))
+    }
+
+    @Test
+    fun epubEmbedsFontWhenChosen() {
+        val font = ByteArray(2048) { 1 }
+        val parts = entries(EpubExport.bytes(document, font))
+        assertTrue(parts.containsKey("OEBPS/fonts/tinta.ttf"))
+        assertTrue(parts["OEBPS/content.opf"].orEmpty().contains("fonts/tinta.ttf"))
+        val css = parts["OEBPS/style.css"].orEmpty()
+        assertTrue(css.contains("@font-face"))
+        assertTrue(css.contains("TintaFont"))
+    }
+
+    @Test
+    fun epubWithoutFontKeepsDefaultStack() {
+        val parts = entries(EpubExport.bytes(document))
+        assertFalse(parts.containsKey("OEBPS/fonts/tinta.ttf"))
+        assertFalse(parts["OEBPS/style.css"].orEmpty().contains("@font-face"))
     }
 
     @Test

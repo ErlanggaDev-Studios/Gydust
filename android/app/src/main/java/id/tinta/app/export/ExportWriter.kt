@@ -20,20 +20,22 @@ object ExportWriter {
         if (archive) "application/zip" else format.mime
 
     fun build(
+        context: Context,
         document: ExportDocument,
         format: ExportFormat,
         theme: ExportTheme,
         archive: Boolean = false,
+        fontKey: String = ExportFonts.defaultKey(),
     ): ByteArray {
         if (format == ExportFormat.PNG) {
-            val pages = ImageExport.pages(document, theme)
+            val pages = ImageExport.pages(document, theme, ExportTypeface.of(context, fontKey))
             return if (archive || pages.size > 1) zipImages(pages) else pages.first()
         }
         return when (format) {
-            ExportFormat.PDF -> PdfExport.bytes(document, theme)
+            ExportFormat.PDF -> PdfExport.bytes(document, theme, ExportTypeface.of(context, fontKey))
             ExportFormat.HTML -> MarkdownHtml.document(document).toByteArray(Charsets.UTF_8)
             ExportFormat.DOCX -> DocxExport.bytes(document)
-            ExportFormat.EPUB -> EpubExport.bytes(document)
+            ExportFormat.EPUB -> EpubExport.bytes(document, ExportFonts.embed(context, fontKey))
             ExportFormat.MARKDOWN -> TextExport.markdown(document).toByteArray(Charsets.UTF_8)
             ExportFormat.TEXT -> TextExport.plain(document).toByteArray(Charsets.UTF_8)
             ExportFormat.PNG -> error("Format gambar ditangani di atas.")
@@ -47,8 +49,11 @@ object ExportWriter {
         format: ExportFormat,
         theme: ExportTheme,
         archive: Boolean = false,
+        fontKey: String = ExportFonts.defaultKey(),
     ): Result<Unit> = runCatching {
-        val bytes = withContext(Dispatchers.Default) { build(document, format, theme, archive) }
+        val bytes = withContext(Dispatchers.Default) {
+            build(context, document, format, theme, archive, fontKey)
+        }
         withContext(Dispatchers.IO) {
             val stream = context.contentResolver.openOutputStream(uri)
                 ?: error("Berkas tujuan tidak bisa dibuka.")
@@ -68,3 +73,7 @@ object ExportWriter {
         return out.toByteArray()
     }
 }
+
+/** Format yang membawa bentuk huruf di dalam berkasnya. */
+fun ExportFormat.usesFont(): Boolean =
+    this == ExportFormat.PDF || this == ExportFormat.EPUB || this == ExportFormat.PNG

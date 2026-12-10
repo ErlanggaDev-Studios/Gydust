@@ -336,6 +336,7 @@ fun BookScreen(
     if (showExport) {
         ExportSheet(
             document = BookExport.book(book, data.chapters),
+            store = store,
             onDismiss = { showExport = false },
         )
     }

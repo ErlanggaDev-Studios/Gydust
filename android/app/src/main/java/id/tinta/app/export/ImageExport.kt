@@ -35,14 +35,26 @@ object ImageExport {
 
     private data class Page(val pieces: List<Placed>, val height: Int)
 
-    fun pageCount(document: ExportDocument, theme: ExportTheme): Int = plan(document, theme).size
+    fun pageCount(
+        document: ExportDocument,
+        theme: ExportTheme,
+        faces: ExportTypeface = ExportTypeface.System,
+    ): Int = plan(document, theme, faces).size
 
-    fun pages(document: ExportDocument, theme: ExportTheme): List<ByteArray> {
-        val planned = plan(document, theme)
+    fun pages(
+        document: ExportDocument,
+        theme: ExportTheme,
+        faces: ExportTypeface = ExportTypeface.System,
+    ): List<ByteArray> {
+        val planned = plan(document, theme, faces)
         return planned.mapIndexed { index, page -> render(page, index + 1, planned.size, theme) }
     }
 
-    private fun plan(document: ExportDocument, theme: ExportTheme): List<Page> {
+    private fun plan(
+        document: ExportDocument,
+        theme: ExportTheme,
+        faces: ExportTypeface,
+    ): List<Page> {
         val contentWidth = WIDTH - PAD * 2
         val pageHeight = MAX_PAGE - PAD - FOOTER
         val items = mutableListOf<Item>()
@@ -66,13 +78,18 @@ object ImageExport {
             }
         }
 
-        add(document.title.ifBlank { "Tanpa judul" }, paint(52f, theme.ink, bold = true), 0, 12)
-        add(document.author, paint(22f, theme.muted), 0, 44)
+        add(document.title.ifBlank { "Tanpa judul" }, paint(52f, theme.ink, faces, bold = true), 0, 12)
+        add(document.author, paint(22f, theme.muted, faces), 0, 44)
 
         document.sections.forEachIndexed { index, section ->
             val repeated = document.sections.size == 1 && section.title == document.title
             if (!repeated && section.title.isNotBlank()) {
-                add(section.title, paint(40f, theme.ink, bold = true), if (index == 0) 8 else 72, 20)
+                add(
+                    section.title,
+                    paint(40f, theme.ink, faces, bold = true),
+                    if (index == 0) 8 else 72,
+                    20,
+                )
             }
             for (block in MarkdownHtml.blocks(section)) {
                 when (block) {
@@ -82,24 +99,29 @@ object ImageExport {
                             2 -> 33f
                             else -> 31f
                         }
-                        add(SpanText.blockText(block, theme), paint(size, theme.ink, bold = true), 26, 10)
+                        add(
+                            SpanText.blockText(block, theme),
+                            paint(size, theme.ink, faces, bold = true),
+                            26,
+                            10,
+                        )
                     }
                     is MdBlock.Paragraph -> add(
                         SpanText.blockText(block, theme),
-                        paint(BODY, theme.ink),
+                        paint(BODY, theme.ink, faces),
                         0,
                         26,
                     )
                     is MdBlock.Quote -> add(
                         SpanText.blockText(block, theme, muted = true),
-                        paint(BODY, theme.muted, italic = true),
+                        paint(BODY, theme.muted, faces, italic = true),
                         10,
                         26,
                         indent = 28,
                     )
                     is MdBlock.Bullet -> add(
                         SpanText.blockText(block, theme),
-                        paint(BODY, theme.ink),
+                        paint(BODY, theme.ink, faces),
                         6,
                         14,
                         indent = 24,
@@ -171,20 +193,13 @@ object ImageExport {
     private fun paint(
         size: Float,
         color: Int,
+        faces: ExportTypeface,
         bold: Boolean = false,
         italic: Boolean = false,
     ): TextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = size
         this.color = color
-        typeface = Typeface.create(
-            Typeface.SERIF,
-            when {
-                bold && italic -> Typeface.BOLD_ITALIC
-                bold -> Typeface.BOLD
-                italic -> Typeface.ITALIC
-                else -> Typeface.NORMAL
-            },
-        )
+        typeface = faces.face(bold, italic)
         isSubpixelText = true
     }
 }

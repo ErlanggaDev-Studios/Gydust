@@ -18,7 +18,7 @@ import java.util.zip.ZipOutputStream
  * OEBPS/content.opf, OEBPS/nav.xhtml, OEBPS/style.css, dan satu xhtml per bab.
  */
 object EpubExport {
-    fun bytes(document: ExportDocument): ByteArray {
+    fun bytes(document: ExportDocument, font: ByteArray? = null): ByteArray {
         // EPUB wajib punya minimal satu bab di spine dan satu butir di daftar isi.
         val sections = document.sections.ifEmpty {
             listOf(ExportSection(document.title.ifBlank { "Tanpa judul" }, ""))
@@ -37,9 +37,10 @@ object EpubExport {
             zip.closeEntry()
 
             put(zip, "META-INF/container.xml", container())
-            put(zip, "OEBPS/content.opf", contentOpf(document, sections))
+            put(zip, "OEBPS/content.opf", contentOpf(document, sections, font != null))
             put(zip, "OEBPS/nav.xhtml", nav(sections))
-            put(zip, "OEBPS/style.css", style())
+            if (font != null) putBytes(zip, "OEBPS/fonts/tinta.ttf", font)
+            put(zip, "OEBPS/style.css", style(font != null))
             sections.forEachIndexed { index, section ->
                 val repeatedTitle = sections.size == 1 && section.title == document.title
                 put(zip, "OEBPS/text/s${index + 1}.xhtml", chapterXhtml(document, section, repeatedTitle))
@@ -48,9 +49,12 @@ object EpubExport {
         return out.toByteArray()
     }
 
-    private fun put(zip: ZipOutputStream, name: String, text: String) {
+    private fun put(zip: ZipOutputStream, name: String, text: String) =
+        putBytes(zip, name, text.toByteArray(Charsets.UTF_8))
+
+    private fun putBytes(zip: ZipOutputStream, name: String, bytes: ByteArray) {
         zip.putNextEntry(ZipEntry(name))
-        zip.write(text.toByteArray(Charsets.UTF_8))
+        zip.write(bytes)
         zip.closeEntry()
     }
 
@@ -63,7 +67,11 @@ object EpubExport {
         </container>
     """.trimIndent()
 
-    private fun contentOpf(document: ExportDocument, sections: List<ExportSection>): String = buildString {
+    private fun contentOpf(
+        document: ExportDocument,
+        sections: List<ExportSection>,
+        hasFont: Boolean,
+    ): String = buildString {
         append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
         append("<package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"pub-id\" xml:lang=\"id\">\n")
         append("<metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\">\n")
@@ -78,6 +86,9 @@ object EpubExport {
         append("<manifest>\n")
         append("<item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/>\n")
         append("<item id=\"css\" href=\"style.css\" media-type=\"text/css\"/>\n")
+        if (hasFont) {
+            append("<item id=\"font\" href=\"fonts/tinta.ttf\" media-type=\"font/ttf\"/>\n")
+        }
         for (index in sections.indices) {
             append("<item id=\"ch").append(index + 1).append("\" href=\"text/s").append(index + 1)
             append(".xhtml\" media-type=\"application/xhtml+xml\"/>\n")
@@ -125,8 +136,15 @@ object EpubExport {
         }
     }
 
-    private fun style(): String = """
-        body{font-family:Georgia,"Times New Roman",serif;line-height:1.7;margin:0;padding:1.4em;color:#241f18;}
+    private fun style(embedded: Boolean): String {
+        val family = if (embedded) "'TintaFont',Georgia,serif" else "Georgia,\"Times New Roman\",serif"
+        val face = if (embedded) {
+            "@font-face{font-family:'TintaFont';src:url('fonts/tinta.ttf');font-weight:normal;font-style:normal;}\n"
+        } else {
+            ""
+        }
+        return face + """
+        body{font-family:$family;line-height:1.7;margin:0;padding:1.4em;color:#241f18;}
         h1{font-size:1.7em;line-height:1.25;margin:0 0 1em;}
         h2{font-size:1.35em;margin:1.6em 0 .6em;}
         h3{font-size:1.15em;margin:1.3em 0 .5em;}
@@ -136,6 +154,7 @@ object EpubExport {
         hr{border:0;border-top:1px solid #cfc4b1;margin:1.5em 0;}
         ul,ol{padding-left:1.3em;}
     """.trimIndent()
+    }
 
     private fun modified(): String {
         val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)

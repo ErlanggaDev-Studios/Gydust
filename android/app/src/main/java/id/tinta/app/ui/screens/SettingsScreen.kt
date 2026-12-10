@@ -45,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.tinta.app.data.TintaStore
 import id.tinta.app.export.BookExport
+import id.tinta.app.export.ExportFonts
 import id.tinta.app.ui.components.ConfirmDialog
 import id.tinta.app.ui.components.ExportSheet
 import id.tinta.app.ui.components.PrimaryButton
@@ -63,6 +65,9 @@ import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.ui.theme.TintaPalettes
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 @Composable
@@ -80,6 +85,11 @@ fun SettingsScreen(
     var backupText by remember { mutableStateOf("") }
     var showExport by remember { mutableStateOf(false) }
     val trashCount = data.chapters.count { it.deletedAt != null }
+    val scope = rememberCoroutineScope()
+    var fontRefresh by remember { mutableStateOf(0) }
+    val customFonts = remember(fontRefresh, settings.exportFont) {
+        ExportFonts.custom(context)
+    }
 
     val backupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -107,6 +117,38 @@ fun SettingsScreen(
                 .onFailure {
                     Toast.makeText(context, "Gagal membaca berkas.", Toast.LENGTH_SHORT).show()
                 }
+        }
+    }
+
+    val fontLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val fallback = "Font ${customFonts.size + 1}"
+            val fontName = ExportFonts.displayName(context, uri) ?: fallback
+            scope.launch {
+                val imported = withContext(Dispatchers.IO) {
+                    ExportFonts.import(context, uri, fontName)
+                }
+                imported.onSuccess { font ->
+                    fontRefresh += 1
+                    Toast.makeText(context, "Font ${font.label} diimpor.", Toast.LENGTH_SHORT).show()
+                }.onFailure { error ->
+                    Toast.makeText(
+                        context,
+                        error.message ?: "Gagal mengimpor font.",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+            }
+        }
+    }
+
+    fun removeFont(key: String) {
+        ExportFonts.remove(context, key)
+        fontRefresh += 1
+        if (settings.exportFont == key) {
+            store.updateSettings { it.copy(exportFont = ExportFonts.ASK) }
         }
     }
 
@@ -296,6 +338,92 @@ fun SettingsScreen(
                 }
             }
 
+            item { SectionLabel("Huruf ekspor") }
+            item {
+                SettingCard {
+                    Text("Huruf untuk berkas ekspor", style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Dipakai di PDF, EPUB, dan gambar. Naskah dan editor tidak berubah.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.muted,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ExportFonts.bundled.forEach { font ->
+                            FilterChip(
+                                selected = settings.exportFont == font.key,
+                                onClick = {
+                                    store.updateSettings { it.copy(exportFont = font.key) }
+                                },
+                                label = { Text(font.label) },
+                                colors = filterChipColors(),
+                            )
+                        }
+                    }
+
+                    if (customFonts.isNotEmpty()) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            "Font milikmu",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.muted,
+                        )
+                        customFonts.forEach { font ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        store.updateSettings { it.copy(exportFont = font.key) }
+                                    }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    font.label,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = if (settings.exportFont == font.key) colors.accent else colors.ink,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                IconButton(onClick = { removeFont(font.key) }) {
+                                    Icon(Icons.Default.Close, contentDescription = "Hapus font", tint = colors.muted)
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+                    SecondaryButton(
+                        "Impor font (TTF/OTF)",
+                        onClick = { fontLauncher.launch(arrayOf("*/*")) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    SettingSwitch(
+                        label = "Tanya setiap ekspor",
+                        detail = "Kalau dimatikan, huruf terpilih langsung dipakai.",
+                        checked = settings.exportFont == ExportFonts.ASK,
+                        onChange = { ask ->
+                            store.updateSettings {
+                                it.copy(
+                                    exportFont = if (ask) ExportFonts.ASK else ExportFonts.defaultKey(),
+                                )
+                            }
+                        },
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Huruf bawaan: Literata, EB Garamond, Lora, Merriweather, Crimson Pro. " +
+                            "Semuanya berlisensi SIL Open Font License.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.muted,
+                    )
+                }
+            }
+
             item { SectionLabel("Data") }
             item {
                 SettingCard {
@@ -384,6 +512,7 @@ fun SettingsScreen(
     if (showExport) {
         ExportSheet(
             document = BookExport.library(data),
+            store = store,
             onDismiss = { showExport = false },
         )
     }

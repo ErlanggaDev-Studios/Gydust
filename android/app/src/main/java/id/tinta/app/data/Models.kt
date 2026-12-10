@@ -63,6 +63,9 @@ data class Settings(
     val rulings: Boolean = false,
     val phrases: List<String> = DEFAULT_PHRASES,
     val lastDocId: String? = null,
+    /** "ask" berarti tanya huruf setiap kali ekspor. */
+    val exportFont: String = "ask",
+    val seenExportFontTip: Boolean = false,
 )
 
 @Serializable

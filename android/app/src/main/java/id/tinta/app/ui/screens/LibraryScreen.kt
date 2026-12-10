@@ -190,6 +190,7 @@ fun LibraryScreen(
     exporting?.let { book ->
         ExportSheet(
             document = BookExport.book(book, data.chapters),
+            store = store,
             onDismiss = { exporting = null },
         )
     }
