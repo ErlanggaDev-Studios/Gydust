@@ -1,4 +1,4 @@
-import type { Book, Doc, ThemeId, Volume } from "./types";
+import type { Book, Doc, Volume } from "./types";
 import { renderMarkdown, escapeHtml } from "./markdown";
 import {
   countWords,
@@ -12,10 +12,6 @@ import {
 
 function docTitle(doc: Doc): string {
   return doc.title.trim() || "Tanpa judul";
-}
-
-export function docPlainText(doc: Doc): string {
-  return `${docTitle(doc)}\n\n${doc.body}`.trimEnd();
 }
 
 function docBodyHtml(doc: Doc): string {
@@ -153,7 +149,6 @@ export function exportLibrary(books: Book[], volumes: Volume[], docs: Doc[]): vo
 interface ImageOptions {
   doc: Doc;
   bookTitle: string;
-  theme: ThemeId;
 }
 
 function readColor(name: string, fallback: string): string {

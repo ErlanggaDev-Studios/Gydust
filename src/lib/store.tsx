@@ -21,6 +21,7 @@ import type {
 import { countWords, dayKey, uid } from "./text";
 import { seedData } from "./seed";
 import { SCHEMA_VERSION, STORAGE_KEY, emptyData } from "./defaults";
+import { androidBackupToWeb, isAndroidBackup } from "./backup";
 import { toast } from "./toast";
 
 const MAX_SNAPSHOTS_PER_DOC = 40;
@@ -665,10 +666,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const importData: Actions["importData"] = (raw) => {
       try {
         const parsed: unknown = JSON.parse(raw);
-        if (!isRecord(parsed) || !Array.isArray(parsed.books) || !Array.isArray(parsed.docs)) {
+        if (!isRecord(parsed)) {
           return { ok: false, error: "Berkas ini bukan cadangan Tinta." };
         }
-        const next = normalize(parsed);
+        // Cadangan Android memakai chapters dan buku bervolume. Ubah dulu ke bentuk web.
+        const source = isAndroidBackup(parsed) ? androidBackupToWeb(parsed) : parsed;
+        if (!isRecord(source) || !Array.isArray(source.books) || !Array.isArray(source.docs)) {
+          return { ok: false, error: "Berkas ini bukan cadangan Tinta." };
+        }
+        const next = normalize(source);
         if (next.books.length === 0 && next.docs.length === 0) {
           return { ok: false, error: "Cadangan tidak berisi buku atau naskah." };
         }

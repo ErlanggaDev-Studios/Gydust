@@ -42,6 +42,7 @@ import {
 } from "../lib/text";
 import { renderMarkdown } from "../lib/markdown";
 import { exportDoc, exportDocImage, openPrintView } from "../lib/export";
+import { typeset } from "../lib/typeset";
 import { toast } from "../lib/toast";
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
 import { ConfirmDialog, Modal } from "../components/Modal";
@@ -50,19 +51,6 @@ import { EmptyState } from "../components/EmptyState";
 
 interface EditorProps {
   docId: string;
-}
-
-function typeset(source: string): string {
-  let text = source.replace(/\r\n/g, "\n");
-  text = text
-    .split("\n")
-    .map((line) => line.replace(/[ \t]+$/g, ""))
-    .join("\n");
-  text = text.replace(/[ \t]{2,}/g, " ");
-  text = text.replace(/\n{3,}/g, "\n\n");
-  text = text.replace(/"([^"\n]{1,400})"/g, "“$1”");
-  text = text.replace(/(^|\s)'([^'\n]{1,200})'(?=\s|[.,!?;:]|$)/g, "$1‘$2’");
-  return text.trim();
 }
 
 export function EditorScreen({ docId }: EditorProps) {
@@ -81,6 +69,8 @@ export function EditorScreen({ docId }: EditorProps) {
   const [exportOpen, setExportOpen] = useState(false);
   const [exportingImage, setExportingImage] = useState(false);
   const [typesetOpen, setTypesetOpen] = useState(false);
+  const [typesetting, setTypesetting] = useState(false);
+  const [tidyExport, setTidyExport] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
@@ -375,23 +365,35 @@ export function EditorScreen({ docId }: EditorProps) {
   };
 
   const runTypeset = () => {
+    if (typesetting) return;
     actions.snapshot(doc.id, "manual");
-    const next = typeset(doc.body);
-    if (next === doc.body) {
-      toast("Naskah sudah rapi. Tidak ada yang diubah.", "info");
-      return;
-    }
-    actions.updateDoc(doc.id, { body: next });
-    toast("Naskah dirapikan. Versi sebelumnya ada di Riwayat.", "success");
+    const before = doc.body;
+    setTypesetting(true);
+    // Jeda singkat supaya prosesnya terlihat, bukan berkedip sekejap.
+    (document.activeElement as HTMLElement | null)?.blur();
+    window.setTimeout(() => {
+      const result = typeset(before);
+      const changed = result.text !== before;
+      if (changed) actions.updateDoc(doc.id, { body: result.text });
+      setTypesetting(false);
+      toast(
+        changed
+          ? `Naskah dirapikan: ${formatNumber(result.fixes)} perubahan. Versi sebelumnya ada di Riwayat.`
+          : "Naskah sudah rapi. Tidak ada yang diubah.",
+        changed ? "success" : "info",
+      );
+    }, 2400);
   };
+
+  // Ekspor memakai salinan, jadi naskah asli tidak ikut berubah.
+  const exportCopy = () => (tidyExport ? { ...doc, body: typeset(doc.body).text } : doc);
 
   const runImageExport = async () => {
     setExportingImage(true);
     try {
       await exportDocImage({
-        doc,
+        doc: exportCopy(),
         bookTitle: book?.title ?? "Tinta",
-        theme: settings.theme,
       });
       toast("Gambar panjang berhasil diekspor.", "success");
       setExportOpen(false);
@@ -782,7 +784,7 @@ export function EditorScreen({ docId }: EditorProps) {
             type="button"
             className="export-option"
             onClick={() => {
-              exportDoc(doc, book?.title ?? "Tinta", "txt");
+              exportDoc(exportCopy(), book?.title ?? "Tinta", "txt");
               setExportOpen(false);
               toast("Teks diekspor.", "success");
             }}
@@ -797,7 +799,7 @@ export function EditorScreen({ docId }: EditorProps) {
             type="button"
             className="export-option"
             onClick={() => {
-              exportDoc(doc, book?.title ?? "Tinta", "md");
+              exportDoc(exportCopy(), book?.title ?? "Tinta", "md");
               setExportOpen(false);
               toast("Markdown diekspor.", "success");
             }}
@@ -812,7 +814,7 @@ export function EditorScreen({ docId }: EditorProps) {
             type="button"
             className="export-option"
             onClick={() => {
-              exportDoc(doc, book?.title ?? "Tinta", "html");
+              exportDoc(exportCopy(), book?.title ?? "Tinta", "html");
               setExportOpen(false);
               toast("HTML diekspor.", "success");
             }}
@@ -834,7 +836,7 @@ export function EditorScreen({ docId }: EditorProps) {
             type="button"
             className="export-option"
             onClick={() => {
-              openPrintView(doc, book?.title ?? "Tinta");
+              openPrintView(exportCopy(), book?.title ?? "Tinta");
               setExportOpen(false);
               toast("Pratinjau cetak dibuka. Pilih “Simpan sebagai PDF”.", "info");
             }}
@@ -846,16 +848,43 @@ export function EditorScreen({ docId }: EditorProps) {
             </span>
           </button>
         </div>
+        <label className="export-tidy">
+          <input
+            type="checkbox"
+            checked={tidyExport}
+            onChange={(event) => setTidyExport(event.target.checked)}
+          />
+          <span>
+            <strong>Rapikan naskah sebelum ekspor</strong>
+            <small>
+              Spasi, tanda kutip, elipsis, tanda pisah, dan kata baku. Naskah di editor tidak
+              berubah.
+            </small>
+          </span>
+        </label>
         <p className="export-note">
           {formatNumber(words)} kata · {formatNumber(chars)} karakter. Ekspor memakai data yang sudah
           tersimpan otomatis.
         </p>
       </Modal>
 
+      {typesetting ? (
+        <div className="typeset-overlay" role="status" aria-live="polite">
+          <div className="typeset-card">
+            <span className="typeset-spinner" aria-hidden="true" />
+            <strong>Merapikan naskah…</strong>
+            <p>Memeriksa spasi, tanda baca, kutipan, dan kata baku.</p>
+            <span className="typeset-bar" aria-hidden="true">
+              <span />
+            </span>
+          </div>
+        </div>
+      ) : null}
+
       <ConfirmDialog
         open={typesetOpen}
         title="Rapikan naskah?"
-        message="Spasi di ujung baris akan dihapus, spasi ganda dirapatkan, baris kosong berlebih dikurangi, dan tanda kutip lurus diubah menjadi kutipan melengkung. Versi sekarang disimpan ke Riwayat lebih dulu."
+        message="Spasi di ujung baris dihapus, spasi ganda dirapatkan, baris kosong berlebih dikurangi, tanda kutip lurus jadi kutipan melengkung, elipsis dan tanda pisah dirapikan, kata baku diperbaiki. Blok kode dan tautan tidak disentuh. Versi sekarang disimpan ke Riwayat lebih dulu."
         confirmLabel="Rapikan"
         danger={false}
         onClose={() => setTypesetOpen(false)}

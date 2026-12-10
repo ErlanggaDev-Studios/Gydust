@@ -149,12 +149,3 @@ export function downloadBlob(filename: string, blob: Blob): void {
 export function downloadFile(filename: string, content: string, mime: string): void {
   downloadBlob(filename, new Blob([content], { type: `${mime};charset=utf-8` }));
 }
-
-export async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}

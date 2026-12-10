@@ -17,6 +17,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
 import java.io.File
 import java.util.UUID
 import java.time.LocalDate
@@ -554,13 +560,150 @@ class TintaStore(context: Context) {
         _state.value.copy(settings = _state.value.settings.copy(lastDocId = null))
     )
 
+    private fun JsonObject.text(key: String): String? =
+        (this[key] as? JsonPrimitive)?.contentOrNull
+
+    private fun JsonObject.number(key: String): Long =
+        (this[key] as? JsonPrimitive)?.longOrNull ?: 0L
+
+    private fun JsonObject.decimal(key: String): Float? =
+        (this[key] as? JsonPrimitive)?.contentOrNull?.toFloatOrNull()
+
+    private fun JsonObject.flag(key: String): Boolean =
+        (this[key] as? JsonPrimitive)?.booleanOrNull ?: false
+
+    private fun JsonObject.items(key: String): List<JsonObject> =
+        (this[key] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList()
+
+    private fun JsonObject.strings(key: String): List<String> =
+        (this[key] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull } ?: emptyList()
+
+    /**
+     * Cadangan web memakai `docs` dan `volumes` terpisah.
+     * Cadangan Android memakai `chapters` dan volume di dalam buku.
+     */
+    private fun fromWebBackup(root: JsonObject): AppData {
+        val volumesByBook = root.items("volumes").groupBy { it.text("bookId") }
+        val books = root.items("books").mapNotNull { item ->
+            val id = item.text("id")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            Book(
+                id = id,
+                title = item.text("title")?.takeIf { it.isNotBlank() } ?: "Tanpa judul",
+                tags = item.strings("tags"),
+                cover = 0,
+                volumes = (volumesByBook[id] ?: emptyList())
+                    .sortedBy { it.number("order") }
+                    .mapNotNull { volume ->
+                        val volumeId = volume.text("id")?.takeIf { it.isNotBlank() }
+                            ?: return@mapNotNull null
+                        Volume(volumeId, volume.text("title") ?: "Bagian baru")
+                    },
+                createdAt = item.number("createdAt").takeIf { it > 0 } ?: now(),
+                updatedAt = item.number("updatedAt").takeIf { it > 0 } ?: now(),
+            )
+        }
+        require(books.isNotEmpty()) { "Cadangan tidak berisi buku." }
+        val bookIds = books.map { it.id }.toSet()
+        val volumeIds = books.flatMap { it.volumes }.map { it.id }.toSet()
+
+        val markdownDocs = root.items("docs")
+            .filter { it.flag("markdown") }
+            .mapNotNull { it.text("id") }
+            .toSet()
+        val chapters = root.items("docs").mapNotNull { item ->
+            val id = item.text("id")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val bookId = item.text("bookId") ?: return@mapNotNull null
+            if (bookId !in bookIds) return@mapNotNull null
+            val body = item.text("body").orEmpty()
+            val (text, spans) = if (id in markdownDocs) markdownToRich(body) else body to emptyList()
+            Chapter(
+                id = id,
+                bookId = bookId,
+                volumeId = item.text("volumeId")?.takeIf { it in volumeIds },
+                title = item.text("title")?.takeIf { it.isNotBlank() } ?: "Tanpa judul",
+                body = text,
+                markdown = false,
+                spans = spans,
+                order = item.number("order").toInt(),
+                createdAt = item.number("createdAt").takeIf { it > 0 } ?: now(),
+                updatedAt = item.number("updatedAt").takeIf { it > 0 } ?: now(),
+                deletedAt = item.number("deletedAt").takeIf { it > 0 },
+            )
+        }
+        val chapterIds = chapters.map { it.id }.toSet()
+
+        val snapshots = root.items("snapshots").mapNotNull { item ->
+            val chapterId = item.text("docId") ?: return@mapNotNull null
+            if (chapterId !in chapterIds) return@mapNotNull null
+            val body = item.text("body").orEmpty()
+            val (text, spans) = if (chapterId in markdownDocs) markdownToRich(body) else body to emptyList()
+            Snapshot(
+                id = item.text("id") ?: "$chapterId-${item.number("createdAt")}",
+                chapterId = chapterId,
+                body = text,
+                title = item.text("title").orEmpty(),
+                spans = spans,
+                kind = when (item.text("reason")) {
+                    "manual" -> "manual"
+                    "before-restore" -> "sebelum-pulih"
+                    else -> "auto"
+                },
+                createdAt = item.number("createdAt").takeIf { it > 0 } ?: now(),
+            )
+        }
+
+        val daily = (root["stats"] as? JsonObject)?.mapNotNull { (date, value) ->
+            val words = (value as? JsonPrimitive)?.longOrNull?.toInt() ?: return@mapNotNull null
+            if (words <= 0) return@mapNotNull null
+            DayStat(date, words)
+        }?.sortedBy { it.date } ?: emptyList()
+
+        val raw = root["settings"] as? JsonObject
+        val settings = Settings(
+            theme = when (raw?.text("theme")) {
+                "sepia" -> "sepia"
+                "night" -> "malam"
+                "graphite" -> "grafit"
+                else -> "kertas"
+            },
+            fontSize = raw?.decimal("fontSize")?.takeIf { it > 0f } ?: 19f,
+            lineHeight = raw?.decimal("lineHeight")?.takeIf { it > 0f } ?: 1.75f,
+            font = raw?.text("font")?.takeIf { it in setOf("serif", "sans", "mono") } ?: "serif",
+            dailyGoal = raw?.number("dailyGoal")?.takeIf { it > 0 }?.toInt() ?: 500,
+            widthDp = raw?.number("pageWidth")?.takeIf { it > 0 }?.toInt() ?: 720,
+            paragraphSpacing = raw?.decimal("paragraphSpacing")?.let { it / 24f } ?: 0.6f,
+            rulings = raw?.flag("rulings") ?: false,
+            phrases = raw?.strings("phrases")?.takeIf { it.isNotEmpty() } ?: DEFAULT_PHRASES,
+            lastDocId = null,
+        )
+
+        return AppData(
+            schema = 2,
+            books = books,
+            chapters = chapters,
+            snapshots = snapshots,
+            daily = daily,
+            settings = settings,
+        )
+    }
+
     fun importJson(text: String): Result<Unit> = runCatching {
-        val parsed = json.decodeFromString(AppData.serializer(), text)
-        require(parsed.schema in 1..2) { "Versi cadangan tidak dikenal." }
-        require(parsed.books.isNotEmpty() || parsed.chapters.isEmpty()) { "Cadangan tidak berisi buku." }
-        val migrated = migrate(parsed)
-        saveNow(migrated)
-        _state.value = migrated
+        val root = json.parseToJsonElement(text) as? JsonObject
+            ?: throw IllegalArgumentException("Berkas cadangan tidak valid.")
+        val data = when {
+            root["chapters"] is JsonArray -> {
+                val parsed = json.decodeFromJsonElement(AppData.serializer(), root)
+                require(parsed.schema in 1..2) { "Versi cadangan tidak dikenal." }
+                require(parsed.books.isNotEmpty() || parsed.chapters.isEmpty()) {
+                    "Cadangan tidak berisi buku."
+                }
+                migrate(parsed)
+            }
+            root["docs"] is JsonArray -> fromWebBackup(root)
+            else -> throw IllegalArgumentException("Berkas ini bukan cadangan Tinta.")
+        }
+        saveNow(data)
+        _state.value = data
     }
 
     fun resetAll() {
