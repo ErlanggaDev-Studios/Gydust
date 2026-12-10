@@ -10,24 +10,14 @@ object BookExport {
         val title = chapter.title.ifBlank { "Tanpa judul" }
         return ExportDocument(
             title = title,
-            sections = listOf(
-                ExportSection(
-                    title = title,
-                    markdown = chapter.body,
-                    markdownEnabled = chapter.markdown,
-                )
-            ),
+            sections = listOf(section(title, chapter)),
         )
     }
 
     fun book(book: Book, chapters: List<Chapter>): ExportDocument {
         val ordered = orderedChapters(book, chapters)
         val sections = ordered.mapIndexed { index, chapter ->
-            ExportSection(
-                title = chapter.title.ifBlank { "Bab ${index + 1}" },
-                markdown = chapter.body,
-                markdownEnabled = chapter.markdown,
-            )
+            section(chapter.title.ifBlank { "Bab ${index + 1}" }, chapter)
         }
         return ExportDocument(
             title = book.title.ifBlank { "Tanpa judul" },
@@ -38,15 +28,19 @@ object BookExport {
     fun library(data: AppData): ExportDocument {
         val sections = data.books.flatMap { book ->
             orderedChapters(book, data.chapters).map { chapter ->
-                ExportSection(
-                    title = "${book.title} — ${chapter.title.ifBlank { "Tanpa judul" }}",
-                    markdown = chapter.body,
-                    markdownEnabled = chapter.markdown,
-                )
+                section("${book.title} — ${chapter.title.ifBlank { "Tanpa judul" }}", chapter)
             }
         }
         return ExportDocument(title = "Pustaka Tinta", sections = sections)
     }
+
+    /** Naskah disimpan sebagai teks murni; Markdown dibentuk hanya untuk ekspor. */
+    private fun section(title: String, chapter: Chapter): ExportSection =
+        ExportSection(
+            title = title,
+            markdown = richToMarkdown(chapter.body, chapter.spans),
+            markdownEnabled = true,
+        )
 
     /** Urut sesuai bagian, lalu bab tanpa bagian. Bab di sampah tidak ikut. */
     fun orderedChapters(book: Book, chapters: List<Chapter>): List<Chapter> {

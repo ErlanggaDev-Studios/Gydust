@@ -21,6 +21,23 @@ data class Book(
     val updatedAt: Long,
 )
 
+/** Gaya yang melekat pada rentang karakter. Tidak ada penanda di dalam teks. */
+@Serializable
+enum class RichStyle { BOLD, ITALIC, CODE, HEADING, BULLET, QUOTE }
+
+/**
+ * Satu rentang gaya pada [Chapter.body].
+ *
+ * [start] dan [end] adalah indeks karakter pada teks murni, [end] tidak ikut.
+ * Gaya baris (HEADING, BULLET, QUOTE) menutupi satu baris tanpa karakter baris baru.
+ */
+@Serializable
+data class StyleSpan(
+    val start: Int,
+    val end: Int,
+    val style: RichStyle,
+)
+
 @Serializable
 data class Chapter(
     val id: String,
@@ -28,7 +45,10 @@ data class Chapter(
     val volumeId: String? = null,
     val title: String,
     val body: String = "",
+    /** Tidak dipakai lagi; disimpan agar cadangan lama tetap terbaca. */
     val markdown: Boolean = true,
+    /** Rentang gaya untuk [body]. Teks tetap murni tanpa penanda Markdown. */
+    val spans: List<StyleSpan> = emptyList(),
     val order: Int = 0,
     val createdAt: Long,
     val updatedAt: Long,
@@ -43,6 +63,7 @@ data class Snapshot(
     val kind: String = "auto",
     val createdAt: Long,
     val title: String = "",
+    val spans: List<StyleSpan> = emptyList(),
 )
 
 @Serializable
@@ -70,7 +91,7 @@ data class Settings(
 
 @Serializable
 data class AppData(
-    val schema: Int = 1,
+    val schema: Int = 2,
     val books: List<Book> = emptyList(),
     val chapters: List<Chapter> = emptyList(),
     val snapshots: List<Snapshot> = emptyList(),

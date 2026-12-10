@@ -2,6 +2,10 @@ package id.tinta.app.data
 
 import android.content.Context
 import android.util.AtomicFile
+import id.tinta.app.ui.editor.ReplaceEdit
+import id.tinta.app.ui.editor.markdownToRich
+import id.tinta.app.ui.editor.normalizeSpans
+import id.tinta.app.ui.editor.spansAfterReplace
 import id.tinta.app.util.Text
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,18 +38,42 @@ class TintaStore(context: Context) {
 
     private fun load(): AppData {
         if (!file.exists()) {
-            val seeded = Seed.create()
+            // Naskah contoh masih memakai penanda Markdown, jadi selalu dimigrasikan.
+            val seeded = migrate(Seed.create().copy(schema = 1))
             saveNow(seeded)
             return seeded
         }
-        return try {
+        val decoded = try {
             json.decodeFromString(AppData.serializer(), file.readText())
         } catch (_: Exception) {
             runCatching { file.copyTo(File(file.parentFile, "tinta-rusak.json"), overwrite = true) }
-            val seeded = Seed.create()
+            val seeded = migrate(Seed.create().copy(schema = 1))
             saveNow(seeded)
-            seeded
+            return seeded
         }
+        if (decoded.schema >= 2) return decoded
+        val migrated = migrate(decoded)
+        saveNow(migrated)
+        return migrated
+    }
+
+    /**
+     * Cadangan versi 1 menyimpan penanda Markdown di [Chapter.body].
+     * Versi ini memindahkannya ke [StyleSpan] supaya teks murni tanpa `**`.
+     */
+    private fun migrate(data: AppData): AppData {
+        if (data.schema >= 2) return data
+        return data.copy(
+            schema = 2,
+            chapters = data.chapters.map { chapter ->
+                val (text, spans) = markdownToRich(chapter.body)
+                chapter.copy(body = text, spans = spans, markdown = true)
+            },
+            snapshots = data.snapshots.map { snapshot ->
+                val (text, spans) = markdownToRich(snapshot.body)
+                snapshot.copy(body = text, spans = spans)
+            },
+        )
     }
 
     private fun encode(data: AppData): String =
@@ -217,16 +245,17 @@ class TintaStore(context: Context) {
         }
     }
 
-    fun updateChapterBody(id: String, body: String) {
+    fun updateChapterBody(id: String, body: String, spans: List<StyleSpan>) {
         val data = _state.value
         val chapter = chapterOf(data, id) ?: return
-        if (chapter.body == body) return
+        val safe = normalizeSpans(spans, body.length)
+        if (chapter.body == body && chapter.spans == safe) return
         val delta = (Text.wordCount(body) - Text.wordCount(chapter.body)).coerceAtLeast(0)
         val stamp = now()
         update { current ->
             current.copy(
                 chapters = current.chapters.map {
-                    if (it.id == id) it.copy(body = body, updatedAt = stamp) else it
+                    if (it.id == id) it.copy(body = body, spans = safe, updatedAt = stamp) else it
                 },
                 daily = addWords(current.daily, delta),
                 books = current.books.map {
@@ -234,14 +263,6 @@ class TintaStore(context: Context) {
                 },
                 settings = current.settings.copy(lastDocId = id),
             )
-        }
-    }
-
-    fun toggleMarkdown(id: String) {
-        update { data ->
-            data.copy(chapters = data.chapters.map {
-                if (it.id == id) it.copy(markdown = !it.markdown) else it
-            })
         }
     }
 
@@ -404,7 +425,9 @@ class TintaStore(context: Context) {
     private fun withSnapshot(data: AppData, chapter: Chapter, kind: String): AppData {
         if (chapter.body.isBlank()) return data
         val latest = data.snapshots.filter { it.chapterId == chapter.id }.maxByOrNull { it.createdAt }
-        if (kind == "auto" && latest?.body == chapter.body) return data
+        if (kind == "auto" && latest != null && latest.body == chapter.body && latest.spans == chapter.spans) {
+            return data
+        }
         val snapshot = Snapshot(
             id = UUID.randomUUID().toString(),
             chapterId = chapter.id,
@@ -412,6 +435,7 @@ class TintaStore(context: Context) {
             kind = kind,
             createdAt = now(),
             title = chapter.title,
+            spans = chapter.spans,
         )
         val others = data.snapshots.filterNot { it.chapterId == chapter.id }
         val kept = (listOf(snapshot) + data.snapshots.filter { it.chapterId == chapter.id })
@@ -444,6 +468,7 @@ class TintaStore(context: Context) {
                 chapters = safe.chapters.map {
                     if (it.id == chapter.id) it.copy(
                         body = snapshot.body,
+                        spans = normalizeSpans(snapshot.spans, snapshot.body.length),
                         title = snapshot.title.ifBlank { it.title },
                         updatedAt = now(),
                     ) else it
@@ -472,11 +497,11 @@ class TintaStore(context: Context) {
             val changed = mutableListOf<Chapter>()
             val kept = data.chapters.map { chapter ->
                 if (chapter.deletedAt != null || (bookId != null && chapter.bookId != bookId)) return@map chapter
-                val matches = pattern.findAll(chapter.body).count()
-                if (matches == 0) return@map chapter
-                count += matches
+                val replaced = replaceWithEdits(pattern, chapter.body, replacement) ?: return@map chapter
+                count += replaced.edits.size
                 val updated = chapter.copy(
-                    body = pattern.replace(chapter.body, replacement),
+                    body = replaced.text,
+                    spans = spansAfterReplace(chapter.body, replaced.text, chapter.spans, replaced.edits),
                     updatedAt = now(),
                 )
                 changed += chapter
@@ -489,6 +514,25 @@ class TintaStore(context: Context) {
         }
         return count
     }
+
+    /** Ganti semua kecocokan dan catat posisi lama/baru tiap bagian. */
+    private fun replaceWithEdits(pattern: Regex, body: String, replacement: String): Replaced? {
+        val matcher = pattern.toPattern().matcher(body)
+        val builder = StringBuilder(body.length)
+        val edits = mutableListOf<ReplaceEdit>()
+        var lastEnd = 0
+        while (matcher.find()) {
+            val newStart = builder.length + (matcher.start() - lastEnd)
+            matcher.appendReplacement(builder, replacement)
+            edits += ReplaceEdit(matcher.start(), matcher.end(), newStart, builder.length)
+            lastEnd = matcher.end()
+        }
+        if (edits.isEmpty()) return null
+        matcher.appendTail(builder)
+        return Replaced(builder.toString(), edits)
+    }
+
+    private data class Replaced(val text: String, val edits: List<ReplaceEdit>)
 
     fun updateSettings(transform: (Settings) -> Settings) {
         update { data -> data.copy(settings = transform(data.settings)) }
@@ -512,10 +556,11 @@ class TintaStore(context: Context) {
 
     fun importJson(text: String): Result<Unit> = runCatching {
         val parsed = json.decodeFromString(AppData.serializer(), text)
-        require(parsed.schema == 1) { "Versi cadangan tidak dikenal." }
+        require(parsed.schema in 1..2) { "Versi cadangan tidak dikenal." }
         require(parsed.books.isNotEmpty() || parsed.chapters.isEmpty()) { "Cadangan tidak berisi buku." }
-        saveNow(parsed)
-        _state.value = parsed
+        val migrated = migrate(parsed)
+        saveNow(migrated)
+        _state.value = migrated
     }
 
     fun resetAll() {

@@ -23,7 +23,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.MoreVert
@@ -65,24 +64,25 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import id.tinta.app.data.RichStyle
 import id.tinta.app.data.TintaStore
 import id.tinta.app.export.BookExport
 import id.tinta.app.ui.components.ConfirmDialog
 import id.tinta.app.ui.components.ExportSheet
 import id.tinta.app.ui.components.IconAction
-import id.tinta.app.ui.components.MarkdownPreview
+import id.tinta.app.ui.components.RichPreview
 import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
-import id.tinta.app.ui.editor.BlockKind
-import id.tinta.app.ui.editor.InlineFormat
-import id.tinta.app.ui.editor.MarkdownVisualTransformation
-import id.tinta.app.ui.editor.parseMarkdown
-import id.tinta.app.ui.editor.toggleBlock
-import id.tinta.app.ui.editor.toggleInline
+import id.tinta.app.ui.editor.RichVisualTransformation
+import id.tinta.app.ui.editor.activeLineStyle
+import id.tinta.app.ui.editor.inlineStylesAt
+import id.tinta.app.ui.editor.normalizeSpans
+import id.tinta.app.ui.editor.spansAfterEdit
+import id.tinta.app.ui.editor.toggleInlineStyle
+import id.tinta.app.ui.editor.toggleLineStyle
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.util.Text
 import kotlinx.coroutines.delay
@@ -125,6 +125,11 @@ fun EditorScreen(
     var value by remember(chapterId) {
         mutableStateOf(TextFieldValue(chapter.body, TextRange(chapter.body.length)))
     }
+    var spans by remember(chapterId) {
+        mutableStateOf(normalizeSpans(chapter.spans, chapter.body.length))
+    }
+    /** Gaya untuk ketikan berikutnya; null berarti mengikuti posisi kursor. */
+    var pen by remember(chapterId) { mutableStateOf<Set<RichStyle>?>(null) }
     var title by remember(chapterId) { mutableStateOf(chapter.title) }
     var preview by remember(chapterId) { mutableStateOf(false) }
     var focusMode by remember(chapterId) { mutableStateOf(false) }
@@ -134,11 +139,17 @@ fun EditorScreen(
     var showExport by remember { mutableStateOf(false) }
 
     val latestText by rememberUpdatedState(value.text)
+    val latestSpans by rememberUpdatedState(spans)
     val latestTitle by rememberUpdatedState(title)
+
+    fun save() {
+        store.updateChapterBody(chapterId, value.text, spans)
+        store.updateChapterTitle(chapterId, title)
+    }
 
     DisposableEffect(chapterId) {
         onDispose {
-            store.updateChapterBody(chapterId, latestText)
+            store.updateChapterBody(chapterId, latestText, latestSpans)
             store.updateChapterTitle(chapterId, latestTitle)
         }
     }
@@ -151,9 +162,9 @@ fun EditorScreen(
         }
     }
 
-    LaunchedEffect(value.text) {
+    LaunchedEffect(value.text, spans) {
         delay(550)
-        store.updateChapterBody(chapterId, value.text)
+        store.updateChapterBody(chapterId, value.text, spans)
     }
     LaunchedEffect(title) {
         delay(550)
@@ -161,19 +172,41 @@ fun EditorScreen(
     }
 
     val words = remember(value.text) { Text.wordCount(value.text) }
-    val saved = value.text == chapter.body
+    val saved = value.text == chapter.body && spans == chapter.spans
     val status = if (saved) "Tersimpan" else "Menyimpan…"
 
-    val document = remember(value.text) { parseMarkdown(value.text) }
-    val markdownVisual = remember(document, colors, data.settings.fontSize) {
-        MarkdownVisualTransformation(document, colors, data.settings.fontSize.toFloat())
+    val effectiveStyles = pen ?: inlineStylesAt(spans, value.selection)
+    val boldActive = RichStyle.BOLD in effectiveStyles
+    val italicActive = RichStyle.ITALIC in effectiveStyles
+    val lineStyle = activeLineStyle(spans, value.text, value.selection)
+    val headingActive = lineStyle == RichStyle.HEADING
+    val bulletActive = lineStyle == RichStyle.BULLET
+    val quoteActive = lineStyle == RichStyle.QUOTE
+
+    fun toggleInline(style: RichStyle) {
+        val selection = value.selection
+        if (selection.collapsed) {
+            val current = pen ?: inlineStylesAt(spans, selection)
+            pen = if (style in current) current - style else current + style
+        } else {
+            spans = toggleInlineStyle(spans, value.text, selection, style)
+            pen = null
+        }
     }
-    val boldActive = chapter.markdown && document.isInlineActive(value.selection, InlineFormat.BOLD)
-    val italicActive = chapter.markdown && document.isInlineActive(value.selection, InlineFormat.ITALIC)
-    val blockKind = if (chapter.markdown) document.blockAt(value.selection) else BlockKind.NONE
-    val headingActive = blockKind == BlockKind.H2
-    val bulletActive = blockKind == BlockKind.BULLET
-    val quoteActive = blockKind == BlockKind.QUOTE
+
+    fun toggleLine(style: RichStyle) {
+        spans = toggleLineStyle(spans, value.text, value.selection, style)
+    }
+
+    fun insert(text: String) {
+        val next = insertAtCursor(value, text)
+        spans = spansAfterEdit(value.text, next.text, spans, emptySet())
+        value = next
+    }
+
+    val richVisual = remember(spans, colors, data.settings.fontSize) {
+        RichVisualTransformation(spans, colors, data.settings.fontSize)
+    }
 
     Scaffold(
         containerColor = colors.editor,
@@ -182,19 +215,17 @@ fun EditorScreen(
                 title = book?.title ?: "Menulis",
                 subtitle = status,
                 onBack = {
-                    store.updateChapterBody(chapterId, value.text)
-                    store.updateChapterTitle(chapterId, title)
+                    save()
                     store.snapshotIfChanged(chapterId)
                     onBack()
                 },
                 actions = {
                     IconAction(Icons.Default.History, "Riwayat") {
-                        store.updateChapterBody(chapterId, value.text)
-                        store.updateChapterTitle(chapterId, title)
+                        save()
                         onHistory()
                     }
                     IconAction(Icons.Default.IosShare, "Ekspor") {
-                        store.updateChapterBody(chapterId, value.text)
+                        store.updateChapterBody(chapterId, value.text, spans)
                         showExport = true
                     }
                     Box {
@@ -209,40 +240,24 @@ fun EditorScreen(
                                 leadingIcon = { Icon(Icons.Default.History, null, tint = colors.muted) },
                                 onClick = {
                                     menu = false
-                                    store.updateChapterBody(chapterId, value.text)
+                                    save()
                                     onHistory()
                                 },
                             )
                             DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        if (chapter.markdown) "Matikan Markdown" else "Nyalakan Markdown",
-                                        color = colors.ink,
+                                text = { Text(if (preview) "Kembali menulis" else "Pratinjau", color = colors.ink) },
+                                leadingIcon = {
+                                    Icon(
+                                        if (preview) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                        null,
+                                        tint = colors.muted,
                                     )
                                 },
-                                leadingIcon = { Icon(Icons.Default.Edit, null, tint = colors.muted) },
                                 onClick = {
                                     menu = false
-                                    store.toggleMarkdown(chapterId)
-                                    if (chapter.markdown) preview = false
+                                    preview = !preview
                                 },
                             )
-                            if (chapter.markdown) {
-                                DropdownMenuItem(
-                                    text = { Text(if (preview) "Kembali menulis" else "Pratinjau Markdown", color = colors.ink) },
-                                    leadingIcon = {
-                                        Icon(
-                                            if (preview) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                            null,
-                                            tint = colors.muted,
-                                        )
-                                    },
-                                    onClick = {
-                                        menu = false
-                                        preview = !preview
-                                    },
-                                )
-                            }
                             DropdownMenuItem(
                                 text = { Text(if (focusMode) "Keluar mode fokus" else "Mode fokus", color = colors.ink) },
                                 leadingIcon = { Icon(Icons.Default.VisibilityOff, null, tint = colors.muted) },
@@ -264,7 +279,7 @@ fun EditorScreen(
                                 leadingIcon = { Icon(Icons.Default.IosShare, null, tint = colors.muted) },
                                 onClick = {
                                     menu = false
-                                    store.updateChapterBody(chapterId, value.text)
+                                    store.updateChapterBody(chapterId, value.text, spans)
                                     showExport = true
                                 },
                             )
@@ -289,28 +304,27 @@ fun EditorScreen(
                         .background(colors.surface)
                         .imePadding(),
                 ) {
-                    if (chapter.markdown && !preview) {
+                    if (!preview) {
                         FormatBar(
                             boldActive = boldActive,
                             italicActive = italicActive,
                             headingActive = headingActive,
                             bulletActive = bulletActive,
                             quoteActive = quoteActive,
-                            onToggleBold = { value = toggleInline(value, InlineFormat.BOLD, document) },
-                            onToggleItalic = { value = toggleInline(value, InlineFormat.ITALIC, document) },
-                            onToggleHeading = { value = toggleBlock(value, BlockKind.H2, document) },
-                            onToggleBullet = { value = toggleBlock(value, BlockKind.BULLET, document) },
-                            onToggleQuote = { value = toggleBlock(value, BlockKind.QUOTE, document) },
-                            onInsert = { text -> value = insertAtCursor(value, text) },
+                            onToggleBold = { toggleInline(RichStyle.BOLD) },
+                            onToggleItalic = { toggleInline(RichStyle.ITALIC) },
+                            onToggleHeading = { toggleLine(RichStyle.HEADING) },
+                            onToggleBullet = { toggleLine(RichStyle.BULLET) },
+                            onToggleQuote = { toggleLine(RichStyle.QUOTE) },
+                            onInsert = { text -> insert(text) },
                         )
                         QuickPhraseBar(
                             phrases = data.settings.phrases,
-                            onInsert = { phrase -> value = insertAtCursor(value, phrase) },
+                            onInsert = { phrase -> insert(phrase) },
                             onAdd = { showPhraseDialog = true },
                         )
                     }
                     EditorBottomBar(
-                        markdown = chapter.markdown,
                         preview = preview,
                         onTogglePreview = { preview = !preview },
                         onPhrase = { showPhraseDialog = true },
@@ -389,9 +403,10 @@ fun EditorScreen(
                 )
             }
 
-            if (preview && chapter.markdown) {
-                MarkdownPreview(
+            if (preview) {
+                RichPreview(
                     body = value.text,
+                    spans = spans,
                     paragraphSpacing = data.settings.paragraphSpacing,
                     modifier = Modifier
                         .weight(1f)
@@ -402,8 +417,15 @@ fun EditorScreen(
             } else {
                 BasicTextField(
                     value = value,
-                    onValueChange = { value = it },
-                    visualTransformation = if (chapter.markdown) markdownVisual else VisualTransformation.None,
+                    onValueChange = { next ->
+                        if (next.text != value.text) {
+                            spans = spansAfterEdit(value.text, next.text, spans, effectiveStyles)
+                        } else if (next.selection != value.selection) {
+                            pen = null
+                        }
+                        value = next
+                    },
+                    visualTransformation = richVisual,
                     textStyle = TextStyle(
                         fontFamily = when (data.settings.font) {
                             "sans" -> FontFamily.SansSerif
@@ -462,7 +484,9 @@ fun EditorScreen(
 
     if (showExport) {
         ExportSheet(
-            document = BookExport.chapter(chapter.copy(title = title, body = value.text)),
+            document = BookExport.chapter(
+                chapter.copy(title = title, body = value.text, spans = spans)
+            ),
             store = store,
             onDismiss = { showExport = false },
         )
@@ -476,7 +500,7 @@ fun EditorScreen(
             destructive = true,
             onDismiss = { confirmDelete = false },
             onConfirm = {
-                store.updateChapterBody(chapterId, value.text)
+                store.updateChapterBody(chapterId, value.text, spans)
                 store.deleteChapter(chapterId)
                 confirmDelete = false
                 onBack()
@@ -529,7 +553,6 @@ fun EditorScreen(
 
 @Composable
 private fun EditorBottomBar(
-    markdown: Boolean,
     preview: Boolean,
     onTogglePreview: () -> Unit,
     onPhrase: () -> Unit,
@@ -563,20 +586,18 @@ private fun EditorBottomBar(
                     .clickable(onClick = onPhrase)
                     .padding(horizontal = 10.dp, vertical = 7.dp),
             )
-            if (markdown) {
-                Box(
-                    Modifier
-                        .clip(CircleShape)
-                        .background(if (preview) colors.accentSoft else colors.bg)
-                        .clickable(onClick = onTogglePreview)
-                        .padding(horizontal = 11.dp, vertical = 7.dp)
-                ) {
-                    Text(
-                        if (preview) "Tulis" else "Pratinjau",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (preview) colors.accent else colors.muted,
-                    )
-                }
+            Box(
+                Modifier
+                    .clip(CircleShape)
+                    .background(if (preview) colors.accentSoft else colors.bg)
+                    .clickable(onClick = onTogglePreview)
+                    .padding(horizontal = 11.dp, vertical = 7.dp)
+            ) {
+                Text(
+                    if (preview) "Tulis" else "Pratinjau",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (preview) colors.accent else colors.muted,
+                )
             }
         }
     }
