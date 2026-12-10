@@ -126,6 +126,7 @@ fun SettingsScreen(
         if (uris.isNotEmpty()) {
             scope.launch {
                 var imported = 0
+                var duplicates = 0
                 var skipped = 0
                 var full = false
                 var failure: String? = null
@@ -143,13 +144,14 @@ fun SettingsScreen(
                         }
                         val fontName = ExportFonts.displayName(context, uri) ?: "Font ${used + 1}"
                         ExportFonts.import(context, uri, fontName)
-                            .onSuccess { imported += 1 }
+                            .onSuccess { if (it.duplicate) duplicates += 1 else imported += 1 }
                             .onFailure { failure = it.message ?: "Gagal mengimpor font." }
                     }
                 }
                 fontRefresh += 1
                 val notes = mutableListOf<String>()
                 if (imported > 0) notes += "$imported font diimpor."
+                if (duplicates > 0) notes += "$duplicates font sudah ada, tidak diimpor lagi."
                 if (skipped > 0) notes += "$skipped berkas bukan OTF/TTF tidak ikut."
                 if (full) notes += "Maksimal ${ExportFonts.MAX_CUSTOM} font. Hapus satu dulu."
                 if (notes.isEmpty()) notes += failure ?: "Tidak ada font yang diimpor."

@@ -49,6 +49,9 @@ class ExportTypeface(private val resolve: (bold: Boolean, italic: Boolean) -> Ty
     }
 }
 
+/** Hasil impor. [duplicate] berarti font yang sama sudah ada, jadi tidak disimpan lagi. */
+class ImportResult(val font: ExportFont, val duplicate: Boolean)
+
 /**
  * Huruf untuk berkas ekspor: lima huruf buku bawaan dan huruf yang diimpor
  * pengguna. Naskah dan editor tidak pernah memakai huruf ini.
@@ -146,7 +149,7 @@ object ExportFonts {
     }
 
     /** Impor font pengguna dari SAF. Nama berkas dipakai sebagai kunci. */
-    fun import(context: Context, uri: Uri, name: String): Result<ExportFont> = runCatching {
+    fun import(context: Context, uri: Uri, name: String): Result<ImportResult> = runCatching {
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: error("Berkas font tidak bisa dibuka.")
         require(bytes.size >= 1_000) { "Berkas font terlalu kecil." }
@@ -154,6 +157,14 @@ object ExportFonts {
         require(looksLikeFont(bytes)) { "Berkas ini bukan font TrueType atau OpenType." }
         // Pakai nama keluarga dari dalam berkas font, bukan nama berkas unduhan.
         val family = familyName(bytes) ?: safeName(name)
+        // Nama sama dengan huruf bawaan: itu font yang sama, tidak perlu disimpan.
+        val bundledSame = bundled.firstOrNull { it.label.equals(family, ignoreCase = true) }
+        if (bundledSame != null) return@runCatching ImportResult(bundledSame, duplicate = true)
+        // Isi berkas yang sama persis sudah ada: jangan simpan salinan kedua.
+        val same = custom(context).firstOrNull { existing ->
+            runCatching { existing.file?.readBytes()?.contentEquals(bytes) }.getOrNull() == true
+        }
+        if (same != null) return@runCatching ImportResult(same, duplicate = true)
         val file = File(folder(context), "$family.ttf")
         file.writeBytes(bytes)
         cache.remove("user:$family:regular")
@@ -162,7 +173,7 @@ object ExportFonts {
             file.delete()
             error("Font tidak bisa dibaca. Coba berkas lain.")
         }
-        ExportFont("user:$family", family, file = file)
+        ImportResult(ExportFont("user:$family", family, file = file), duplicate = false)
     }
 
     fun remove(context: Context, key: String) {
