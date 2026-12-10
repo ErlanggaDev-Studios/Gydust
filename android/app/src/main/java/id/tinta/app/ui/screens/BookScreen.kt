@@ -2,7 +2,9 @@ package id.tinta.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -49,13 +52,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,6 +82,7 @@ import id.tinta.app.ui.components.TintaTopBar
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.util.Text
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 
 @Composable
 fun BookScreen(
@@ -125,40 +129,54 @@ fun BookScreen(
     val listState = rememberLazyListState()
     val haptics = LocalHapticFeedback.current
     val edge = with(LocalDensity.current) { 72.dp.toPx() }
-    var dragKey by remember { mutableStateOf<String?>(null) }
-    var dragCenter by remember { mutableFloatStateOf(0f) }
+    val liftedElevation = with(LocalDensity.current) { 10.dp.toPx() }
+    val tapSlop = with(LocalDensity.current) { 8.dp.toPx() }
+    // Seret untuk urut. Satu entri aktif; gerak jari dan gulir sendiri dicatat terpisah.
+    var dragged by remember { mutableStateOf<StructureEntry?>(null) }
+    var fingerDy by remember { mutableFloatStateOf(0f) }
+    var dragMoved by remember { mutableFloatStateOf(0f) }
+    var scrolledDy by remember { mutableFloatStateOf(0f) }
+    var startCenter by remember { mutableFloatStateOf(0f) }
     var dropAt by remember { mutableStateOf<Int?>(null) }
+    val liveEntries by rememberUpdatedState(entries)
 
     fun volumeKey(chapter: Chapter): String? =
         chapter.volumeId?.takeIf { id -> book.volumes.any { volume -> volume.id == id } }
 
+    fun dragCenter(): Float = startCenter + fingerDy
+
     // Posisi sisip pada daftar yang terlihat. Header bagian hanya menargetkan header lain.
     fun dropTarget(): Int? {
-        val key = dragKey ?: return null
-        val source = entries.firstOrNull { it.key == key } ?: return null
+        val key = dragged?.key ?: return null
+        val list = liveEntries
+        val source = list.firstOrNull { it.key == key } ?: return null
+        val center = dragCenter()
         val visible = listState.layoutInfo.visibleItemsInfo
-            .filter { info -> info.key != key && entries.any { it.key == info.key } }
+            .filter { info -> info.key != key && list.any { it.key == info.key } }
         if (visible.isEmpty()) return null
-        if (dragCenter > visible.last().let { it.offset + it.size }) return entries.size
-        val target = visible.firstOrNull { dragCenter < it.offset + it.size } ?: visible.last()
-        val index = entries.indexOfFirst { it.key == target.key }
+        if (center > visible.last().let { it.offset + it.size }) return list.size
+        val target = visible.firstOrNull { center < it.offset + it.size } ?: visible.last()
+        val index = list.indexOfFirst { it.key == target.key }
         if (source !is StructureEntry.Header) return index.coerceAtLeast(1)
-        val header = entries.subList(0, index + 1).indexOfLast { it is StructureEntry.Header }
+        val header = list.subList(0, index + 1).indexOfLast { it is StructureEntry.Header }
         return header.takeIf { it >= 0 }
     }
 
     fun commitDrop() {
-        val key = dragKey
+        val key = dragged?.key
         val target = dropAt
-        dragKey = null
+        val moved = dragMoved
+        dragged = null
         dropAt = null
-        if (key == null || target == null) return
-        when (entries.firstOrNull { it.key == key }) {
+        // Ketukan biasa pada pegangan tidak boleh memindahkan apa pun.
+        if (key == null || target == null || moved < tapSlop) return
+        val list = liveEntries
+        when (list.firstOrNull { it.key == key }) {
             is StructureEntry.Header -> {
-                val targetKey = entries.getOrNull(target)?.key ?: return
+                val targetKey = list.getOrNull(target)?.key ?: return
                 if (targetKey == key) return
                 val blocks = mutableListOf<MutableList<StructureEntry>>()
-                entries.forEach { entry ->
+                list.forEach { entry ->
                     if (entry is StructureEntry.Header) blocks += mutableListOf(entry)
                     else blocks.lastOrNull()?.add(entry)
                 }
@@ -170,14 +188,14 @@ fun BookScreen(
                 store.reorderVolumes(book.id, blocks.mapNotNull { (it.first() as StructureEntry.Header).volumeId })
             }
             is StructureEntry.Doc -> {
-                val list = entries.toMutableList()
-                val from = list.indexOfFirst { it.key == key }
+                val flat = list.toMutableList()
+                val from = flat.indexOfFirst { it.key == key }
                 if (from < 0) return
-                val moved = list.removeAt(from) as StructureEntry.Doc
-                list.add(if (from < target) target - 1 else target, moved)
+                val moved = flat.removeAt(from) as StructureEntry.Doc
+                flat.add(if (from < target) target - 1 else target, moved)
                 val volumes = mutableMapOf<String, String?>()
                 var volume: String? = null
-                list.forEach { entry ->
+                flat.forEach { entry ->
                     when (entry) {
                         is StructureEntry.Header -> volume = entry.volumeId
                         is StructureEntry.Doc -> volumes[entry.chapter.id] = volume
@@ -187,52 +205,44 @@ fun BookScreen(
                     bookId = book.id,
                     chapterId = moved.chapter.id,
                     volumeId = volumes[moved.chapter.id],
-                    orderedIds = list.filterIsInstance<StructureEntry.Doc>().map { it.chapter.id },
+                    orderedIds = flat.filterIsInstance<StructureEntry.Doc>().map { it.chapter.id },
                 )
             }
             null -> Unit
         }
     }
 
-    fun dragModifier(key: String): Modifier = Modifier.pointerInput(key, entries) {
-        detectDragGestures(
-            onDragStart = {
-                val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }
-                if (item != null) {
-                    dragKey = key
-                    dragCenter = item.offset + item.size / 2f
-                    dropAt = dropTarget()
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                }
-            },
-            onDrag = { change, amount ->
-                change.consume()
-                dragCenter += amount.y
-                dropAt = dropTarget()
-            },
-            onDragEnd = { commitDrop() },
-            onDragCancel = {
-                dragKey = null
-                dropAt = null
-            },
-        )
+    fun startDrag(key: String) {
+        val info = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: return
+        val source = liveEntries.firstOrNull { it.key == key } ?: return
+        dragged = source
+        fingerDy = 0f
+        dragMoved = 0f
+        scrolledDy = 0f
+        startCenter = info.offset + info.size / 2f
+        dropAt = dropTarget()
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
     }
 
     // Gulir sendiri saat seret mendekati tepi layar.
-    LaunchedEffect(dragKey) {
-        if (dragKey == null) return@LaunchedEffect
+    LaunchedEffect(dragged?.key) {
+        if (dragged == null) return@LaunchedEffect
         while (true) {
             val info = listState.layoutInfo
+            val center = dragCenter()
             val step = when {
-                dragCenter < info.viewportStartOffset + edge -> -12f
-                dragCenter > info.viewportEndOffset - edge -> 12f
+                center < info.viewportStartOffset + edge -> -14f
+                center > info.viewportEndOffset - edge -> 14f
                 else -> 0f
             }
             if (step == 0f) {
                 delay(48)
             } else {
-                listState.scrollBy(step)
-                dropAt = dropTarget()
+                val moved = listState.scrollBy(step)
+                if (moved != 0f) {
+                    scrolledDy += moved
+                    dropAt = dropTarget()
+                }
                 delay(16)
             }
         }
@@ -355,16 +365,35 @@ fun BookScreen(
                 }
             } else {
                 itemsIndexed(entries, key = { _, entry -> entry.key }) { index, entry ->
-                    val dragging = entry.key == dragKey
-                    val info = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == entry.key }
-                    val shift = if (dragging && info != null) dragCenter - (info.offset + info.size / 2f) else 0f
+                    val isDragged = entry.key == dragged?.key
+                    // Pegangan langsung mengambil gerakan, tanpa menunggu slop, supaya
+                    // gulir LazyColumn tidak mendahului seret.
+                    val dragState = rememberDraggableState { delta ->
+                        if (dragged != null) {
+                            fingerDy += delta
+                            dragMoved += abs(delta)
+                            dropAt = dropTarget()
+                        }
+                    }
+                    val dragModifier = Modifier.draggable(
+                        orientation = Orientation.Vertical,
+                        state = dragState,
+                        startDragImmediately = true,
+                        onDragStarted = { startDrag(entry.key) },
+                        onDragStopped = { commitDrop() },
+                    )
                     Column(
                         Modifier
                             .animateItem()
-                            .zIndex(if (dragging) 1f else 0f)
-                            .graphicsLayer { translationY = shift },
+                            .zIndex(if (isDragged) 1f else 0f)
+                            .graphicsLayer {
+                                if (isDragged) {
+                                    translationY = fingerDy + scrolledDy
+                                    shadowElevation = liftedElevation
+                                }
+                            },
                     ) {
-                        if (dragKey != null && dropAt == index) {
+                        if (dragged != null && dropAt == index) {
                             Box(Modifier.fillMaxWidth().height(2.dp).background(colors.accent))
                         }
                         when (entry) {
@@ -377,7 +406,7 @@ fun BookScreen(
                                     draggable = volume != null,
                                     canUp = position > 0,
                                     canDown = position >= 0 && position < book.volumes.lastIndex,
-                                    dragModifier = dragModifier(entry.key),
+                                    dragModifier = dragModifier,
                                     onUp = { volume?.let { shiftVolume(it.id, -1) } },
                                     onDown = { volume?.let { shiftVolume(it.id, 1) } },
                                     onRename = { volume?.let { renameVolume = it } },
@@ -392,7 +421,7 @@ fun BookScreen(
                                     chapter = chapter,
                                     canUp = indexInGroup > 0,
                                     canDown = indexInGroup in 0 until docs.lastIndex,
-                                    dragModifier = dragModifier(entry.key),
+                                    dragModifier = dragModifier,
                                     onClick = { onOpenChapter(chapter.id) },
                                     onUp = { shiftChapter(chapter, -1, docs) },
                                     onDown = { shiftChapter(chapter, 1, docs) },
@@ -405,7 +434,7 @@ fun BookScreen(
                         }
                     }
                 }
-                if (dragKey != null && dropAt == entries.size) {
+                if (dragged != null && dropAt == entries.size) {
                     item(key = "drop-end") {
                         Box(Modifier.fillMaxWidth().height(2.dp).background(colors.accent))
                     }
@@ -605,12 +634,14 @@ private fun SectionHeader(
             color = colors.muted,
         )
         if (draggable) {
-            Box(dragModifier) {
+            Box(
+                modifier = Modifier.size(48.dp).then(dragModifier),
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(
                     Icons.Default.DragHandle,
                     contentDescription = "Seret bagian",
                     tint = colors.border,
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 8.dp),
                 )
             }
             Box {
@@ -707,12 +738,14 @@ private fun ChapterRow(
             )
         }
         Icon(Icons.Default.ArrowForward, contentDescription = null, tint = colors.border)
-        Box(dragModifier) {
+        Box(
+            modifier = Modifier.size(48.dp).then(dragModifier),
+            contentAlignment = Alignment.Center,
+        ) {
             Icon(
                 Icons.Default.DragHandle,
                 contentDescription = "Seret bab",
                 tint = colors.border,
-                modifier = Modifier.padding(horizontal = 7.dp, vertical = 8.dp),
             )
         }
         Box {
