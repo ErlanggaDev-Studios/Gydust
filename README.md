@@ -44,7 +44,8 @@ Atau buka `android/` di Android Studio. Detail arsitektur, CI, dan batas versi a
 ## Fitur native
 
 - Pustaka dengan sampul generatif, tag, dan kartu lanjutkan.
-- Buku → bagian → bab; buat, ubah, duplikat, pindah bagian, sampah + pulihkan.
+- Buku → bagian → bab; buat, ubah, duplikat, pindah bagian, seret untuk mengubah urutan,
+  sampah + pulihkan.
 - Editor: simpan otomatis, hitungan kata/karakter, estimasi baca, empat tema, tiga font,
   ukuran dan jarak baris, mode fokus.
 - Markdown per naskah dengan pratinjau aman, bilah format, dan frasa cepat.
@@ -61,7 +62,6 @@ Atau buka `android/` di Android Studio. Detail arsitektur, CI, dan batas versi a
 - Belum ada PDF/gambar/HTML/DOCX/EPUB, TTS, atau sinkronisasi cloud. Tidak ada kunci aplikasi
   palsu; JSON lokal tidak dienkripsi.
 - Belum ada tombol undo/redo khusus; teks memakai undo platform dan riwayat versi.
-- Urutan bab/bagian belum bisa diseret.
 - Markdown adalah subset aman, bukan CommonMark penuh.
 
 ## Prototipe web

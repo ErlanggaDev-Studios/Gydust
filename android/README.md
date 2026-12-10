@@ -64,8 +64,9 @@ berbeda: buat ulang keempat secret sekaligus dari satu keystore dengan
   berubah, dan karakter yang hilang diberitahukan sebelum menyimpan.
 - Setelan tampilan: lebar naskah, jarak paragraf pratinjau, garis bantu baris, dan editor
   frasa cepat.
-- Struktur: naik/turunkan bab dan bagian, ganti nama bagian, pindah bab ke buku lain, dan
-  kosongkan sampah sekaligus.
+- Struktur: seret pegangan di baris bab atau header bagian untuk mengubah urutan; bab bisa
+  diseret ke bagian lain. Naik/turunkan lewat menu tetap ada, begitu juga ganti nama bagian,
+  pindah bab ke buku lain, dan kosongkan sampah sekaligus.
 - Cari: batas kecocokan per naskah, tolak pola nol-lebar, dan sorot kecocokan pertama.
 - Statistik: grafik 7 hari dan kartu hari aktif.
 - Penyimpanan lokal JSON atomik di `filesDir/tinta.json`; cadangan otomatis saat aplikasi
@@ -96,7 +97,6 @@ setara (SQLite) adalah langkah berikutnya.
 - Belum ada PDF/gambar/HTML/DOCX/EPUB, TTS, sinkronisasi cloud, atau bagikan multiperangkat.
 - Belum ada tombol undo/redo khusus; teks memakai undo bawaan platform. Riwayat versi tetap
   tersedia.
-- Urutan bab/bagian belum bisa diseret; gunakan duplikat/pindah bagian.
 - Markdown adalah subset aman, bukan CommonMark penuh. Tidak ada upload gambar.
 - JSON tidak dienkripsi dan tidak ada kunci aplikasi. Itu tidak akan memberi keamanan nyata
   pada perangkat yang tidak aman, jadi fitur semu itu tidak ditawarkan.
