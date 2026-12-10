@@ -172,6 +172,16 @@ object ExportFonts {
         cache.keys.filter { it.startsWith("$key:") }.forEach { cache.remove(it) }
     }
 
+    /** Berkas ini benar-benar font TTF/OTF, dilihat dari isi berkasnya. */
+    fun isFontFile(context: Context, uri: Uri): Boolean = runCatching {
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            val head = ByteArray(4)
+            // Kumpulan font (.ttc) bukan satu berkas OTF/TTF, jadi dilewati.
+            stream.read(head) == 4 && looksLikeFont(head) &&
+                String(head, Charsets.US_ASCII) != "ttcf"
+        } ?: false
+    }.getOrDefault(false)
+
     /** Nama berkas asli dari SAF, tanpa ekstensi. */
     fun displayName(context: Context, uri: Uri): String? {
         val columns = arrayOf(OpenableColumns.DISPLAY_NAME)

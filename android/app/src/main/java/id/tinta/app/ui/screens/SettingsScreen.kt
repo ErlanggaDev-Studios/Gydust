@@ -126,6 +126,7 @@ fun SettingsScreen(
         if (uris.isNotEmpty()) {
             scope.launch {
                 var imported = 0
+                var skipped = 0
                 var full = false
                 var failure: String? = null
                 withContext(Dispatchers.IO) {
@@ -135,6 +136,11 @@ fun SettingsScreen(
                             full = true
                             break
                         }
+                        // Berkas selain TTF/OTF dilewati, tidak diimpor.
+                        if (!ExportFonts.isFontFile(context, uri)) {
+                            skipped += 1
+                            continue
+                        }
                         val fontName = ExportFonts.displayName(context, uri) ?: "Font ${used + 1}"
                         ExportFonts.import(context, uri, fontName)
                             .onSuccess { imported += 1 }
@@ -142,15 +148,12 @@ fun SettingsScreen(
                     }
                 }
                 fontRefresh += 1
-                val limit = "Maksimal ${ExportFonts.MAX_CUSTOM} font. Hapus satu dulu."
-                val message = when {
-                    imported > 0 && full -> "$imported font diimpor. $limit"
-                    imported == 1 -> "1 font diimpor."
-                    imported > 1 -> "$imported font diimpor."
-                    full -> limit
-                    else -> failure ?: "Tidak ada font yang diimpor."
-                }
-                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                val notes = mutableListOf<String>()
+                if (imported > 0) notes += "$imported font diimpor."
+                if (skipped > 0) notes += "$skipped berkas bukan OTF/TTF tidak ikut."
+                if (full) notes += "Maksimal ${ExportFonts.MAX_CUSTOM} font. Hapus satu dulu."
+                if (notes.isEmpty()) notes += failure ?: "Tidak ada font yang diimpor."
+                Toast.makeText(context, notes.joinToString(" "), Toast.LENGTH_LONG).show()
             }
         }
     }
