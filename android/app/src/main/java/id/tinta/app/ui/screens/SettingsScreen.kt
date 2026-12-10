@@ -121,25 +121,36 @@ fun SettingsScreen(
     }
 
     val fontLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            val fallback = "Font ${customFonts.size + 1}"
-            val fontName = ExportFonts.displayName(context, uri) ?: fallback
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
             scope.launch {
-                val imported = withContext(Dispatchers.IO) {
-                    ExportFonts.import(context, uri, fontName)
+                var imported = 0
+                var full = false
+                var failure: String? = null
+                withContext(Dispatchers.IO) {
+                    for (uri in uris) {
+                        val used = ExportFonts.custom(context).size
+                        if (used >= ExportFonts.MAX_CUSTOM) {
+                            full = true
+                            break
+                        }
+                        val fontName = ExportFonts.displayName(context, uri) ?: "Font ${used + 1}"
+                        ExportFonts.import(context, uri, fontName)
+                            .onSuccess { imported += 1 }
+                            .onFailure { failure = it.message ?: "Gagal mengimpor font." }
+                    }
                 }
-                imported.onSuccess { font ->
-                    fontRefresh += 1
-                    Toast.makeText(context, "Font ${font.label} diimpor.", Toast.LENGTH_SHORT).show()
-                }.onFailure { error ->
-                    Toast.makeText(
-                        context,
-                        error.message ?: "Gagal mengimpor font.",
-                        Toast.LENGTH_LONG,
-                    ).show()
+                fontRefresh += 1
+                val limit = "Maksimal ${ExportFonts.MAX_CUSTOM} font. Hapus satu dulu."
+                val message = when {
+                    imported > 0 && full -> "$imported font diimpor. $limit"
+                    imported == 1 -> "1 font diimpor."
+                    imported > 1 -> "$imported font diimpor."
+                    full -> limit
+                    else -> failure ?: "Tidak ada font yang diimpor."
                 }
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -401,6 +412,12 @@ fun SettingsScreen(
                         "Impor font (TTF/OTF)",
                         onClick = { fontLauncher.launch(arrayOf("*/*")) },
                         modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Bisa pilih beberapa berkas sekaligus, maksimal ${ExportFonts.MAX_CUSTOM} font.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.muted,
                     )
                     SettingSwitch(
                         label = "Tanya setiap ekspor",

@@ -60,6 +60,9 @@ object ExportFonts {
     /** Setelan "tanya setiap ekspor". */
     const val ASK = "ask"
 
+    /** Batas jumlah font milik pengguna. */
+    const val MAX_CUSTOM = 10
+
     private const val DIR = "exportfonts"
 
     val bundled = listOf(
