@@ -524,7 +524,9 @@ class TintaStore(context: Context) {
     /** Ganti semua kecocokan dan catat posisi lama/baru tiap bagian. */
     private fun replaceWithEdits(pattern: Regex, body: String, replacement: String): Replaced? {
         val matcher = pattern.toPattern().matcher(body)
-        val builder = StringBuilder(body.length)
+        // StringBuffer, bukan StringBuilder: overload Matcher untuk StringBuilder baru
+        // ada di API 34, sedangkan minSdk aplikasi 26.
+        val builder = StringBuffer(body.length)
         val edits = mutableListOf<ReplaceEdit>()
         var lastEnd = 0
         while (matcher.find()) {
