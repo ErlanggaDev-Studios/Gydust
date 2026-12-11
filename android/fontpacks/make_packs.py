@@ -8,6 +8,10 @@ Bawaan folder-keluar adalah android/fontpacks/packs, yang ikut di-commit.
 Berkas di folder itu dipakai aplikasi hanya setelah diunggah ke rilis GitHub
 tag fontpack-v1. Langkahnya ada di android/fontpacks/RILIS.md.
 
+Setelah membangun paket, jalankan juga:
+  python3 android/fontpacks/make_previews.py
+Skrip itu membuat font pratinjau di android/app/src/main/assets/fontpacks.
+
 <folder-sumber> berisi subfolder per font dari https://github.com/google/fonts
 (lisensi SIL Open Font License, teksnya ada di OFL.txt tiap subfolder).
 

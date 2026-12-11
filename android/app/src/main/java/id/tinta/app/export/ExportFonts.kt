@@ -142,6 +142,14 @@ object ExportFonts {
     fun composeFamily(path: String): FontFamily =
         FontFamily(ComposeTypeface(Typeface.createFromFile(path)))
 
+    /**
+     * Huruf pratinjau dari dalam aplikasi, dipakai layar Paket font supaya bentuk
+     * huruf terlihat sebelum paket diunduh. Mengembalikan null bila berkas tidak ada.
+     */
+    fun composeAssetFamily(context: Context, asset: String): FontFamily? = runCatching {
+        FontFamily(ComposeTypeface(Typeface.createFromAsset(context.assets, asset)))
+    }.getOrNull()
+
     /** Berkas huruf versi biasa untuk disisipkan ke EPUB. */
     fun embed(context: Context, key: String): ByteArray? {
         val font = find(context, key) ?: return null

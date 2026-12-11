@@ -177,15 +177,24 @@ fun FontPacksScreen(
                                 color = colors.muted,
                             )
                             Spacer(Modifier.height(12.dp))
-                            // Contoh tulisan dengan huruf yang sudah terpasang.
-                            val sample = pack.fonts.firstNotNullOfOrNull { name ->
-                                installed[name.lowercase()]
+                            // Font terpasang dipakai lebih dulu. Kalau paket belum
+                            // diunduh, pakai pratinjau kecil dari assets/fontpacks.
+                            val sample = remember(pack.key, refresh) {
+                                val installedFont = pack.fonts.firstNotNullOfOrNull { name ->
+                                    installed[name.lowercase()]
+                                }
+                                installedFont?.file?.path?.let { path ->
+                                    runCatching { ExportFonts.composeFamily(path) }.getOrNull()
+                                } ?: ExportFonts.composeAssetFamily(
+                                    context,
+                                    "fontpacks/${pack.key}-preview.ttf",
+                                )
                             }
                             Text(
                                 "Menulis adalah cara berpikir. Tinta menemanimu.",
                                 style = MaterialTheme.typography.bodyLarge.copy(
                                     fontSize = 19.sp,
-                                    fontFamily = sample?.file?.let { ExportFonts.composeFamily(it.path) },
+                                    fontFamily = sample,
                                 ),
                                 color = colors.ink,
                             )

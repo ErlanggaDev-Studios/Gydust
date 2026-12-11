@@ -17,6 +17,10 @@ Paket font Tinta disajikan dari rilis GitHub dengan tag **`fontpack-v1`**:
 - Mengganti berkas di rilis itu dengan nama yang sama.
 - Menghapus folder `android/fontpacks/packs/`. Folder itu berisi berkas yang
   diunggah ke rilis, dan dipakai untuk membangun ulang.
+- Menghapus folder `android/app/src/main/assets/fontpacks/`. Folder itu berisi
+  font pratinjau kecil, supaya bentuk huruf terlihat sebelum paket diunduh.
+  Setiap paket butuh `<kunci>-preview.ttf`; tanpa itu contoh tulisan kembali ke
+  huruf bawaan.
 - Mengubah `CATALOG_URL` di `FontPacks.kt` tanpa alasan yang jelas.
 
 Aplikasi menunjuk `CATALOG_URL` di `FontPacks.kt`:
@@ -36,7 +40,11 @@ Ringkasnya:
    ```
    Skrip menulis `android/fontpacks/packs/` dan `packs.json`, termasuk hash.
    Hasilnya stabil: dua kali bangun menghasilkan byte yang sama.
-3. Commit berkas di `android/fontpacks/packs/` ke `main`.
+3. Buat font pratinjau, lalu commit hasil keduanya:
+   ```bash
+   python3 android/fontpacks/make_previews.py
+   ```
+   Commit `android/fontpacks/packs/` dan `android/app/src/main/assets/fontpacks/`.
 4. Unggah keenam berkas ke rilis. Untuk isi baru, pakai tag baru (`fontpack-v2`),
    jangan menimpa tag lama.
 5. Naikkan versi aplikasi bila isi paket berubah.
