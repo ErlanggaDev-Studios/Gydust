@@ -1,5 +1,8 @@
 package id.tinta.app.ui.screens
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -534,31 +537,58 @@ fun SettingsScreen(
                 }
             }
 
-            item { SectionLabel("Tentang") }
-            item {
-                SettingCard {
-                    Text("Tinta 1.1.0", style = MaterialTheme.typography.titleMedium, color = colors.ink)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "Editor menulis lokal-first. Dibangun ulang secara clean-room dengan Kotlin dan Jetpack Compose. Tidak ada WebView, akun, analitik, atau permintaan jaringan.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.muted,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        "Data disimpan sebagai JSON di penyimpanan privat aplikasi. Tidak ada enkripsi atau kunci aplikasi; itu tidak akan memberi keamanan nyata di perangkat yang tidak aman.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.muted,
-                    )
-                }
-            }
-
             item {
                 SecondaryButton(
                     text = "Hapus semua data",
                     onClick = { confirmReset = true },
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+
+            item { SectionLabel("Tentang") }
+            item {
+                SettingCard {
+                    Text("Tinta 1.1.0", style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Editor menulis untuk naskah panjang. Tulis buku, cerpen, puisi, atau catatan " +
+                            "harian tanpa gangguan.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.muted,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "Semua tulisan tinggal di HP-mu sebagai berkas JSON. Tidak ada akun dan tidak ada " +
+                            "analitik. Internet hanya dipakai saat kamu mengunduh paket font.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.muted,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "Aplikasi ini dibuat oleh Erlangga Dev Studios dengan Kotlin dan Jetpack Compose. " +
+                            "Kodenya terbuka, jadi siapa pun bisa membaca dan memeriksanya.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.muted,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "Data tidak dienkripsi dan tidak ada kunci aplikasi. Jangan simpan tulisan rahasia " +
+                            "di perangkat yang tidak aman.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.muted,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    LinkRow(
+                        label = "GitHub",
+                        value = "ErlanggaDev-Studios",
+                        onClick = { openUrl(context, "https://github.com/ErlanggaDev-Studios") },
+                    )
+                    LinkRow(
+                        label = "Kode sumber",
+                        value = "ErlanggaDev-Studios/Tinta",
+                        onClick = { openUrl(context, "https://github.com/ErlanggaDev-Studios/Tinta") },
+                    )
+                }
             }
         }
     }
@@ -603,6 +633,41 @@ fun SettingsScreen(
                     }
                 importText = null
             },
+        )
+    }
+}
+
+@Composable
+private fun LinkRow(label: String, value: String, onClick: () -> Unit) {
+    val colors = LocalTintaColors.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = colors.ink,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            value,
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.accent,
+        )
+    }
+}
+
+/** Buka tautan di peramban. Kalau tidak ada peramban, abaikan saja. */
+private fun openUrl(context: Context, url: String) {
+    runCatching {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     }
 }
