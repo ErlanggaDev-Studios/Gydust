@@ -70,6 +70,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.tinta.app.data.RichStyle
 import id.tinta.app.data.TintaStore
 import id.tinta.app.export.BookExport
+import id.tinta.app.export.ExportFonts
 import id.tinta.app.ui.components.ConfirmDialog
 import id.tinta.app.ui.components.ExportSheet
 import id.tinta.app.ui.components.IconAction
@@ -202,6 +203,20 @@ fun EditorScreen(
         val next = insertAtCursor(value, text)
         spans = spansAfterEdit(value.text, next.text, spans, emptySet())
         value = next
+    }
+
+    // Huruf paket terpasang menggantikan serif/sans/mono bila dipilih di Setelan.
+    val editorFamily = remember(data.settings.editorFontKey) {
+        val key = data.settings.editorFontKey
+        val file = if (key.startsWith("user:")) {
+            ExportFonts.find(context, key)?.file
+        } else null
+        when {
+            file != null -> ExportFonts.composeFamily(file.path)
+            data.settings.font == "sans" -> FontFamily.SansSerif
+            data.settings.font == "mono" -> FontFamily.Monospace
+            else -> FontFamily.Serif
+        }
     }
 
     val richVisual = remember(spans, colors, data.settings.fontSize) {
@@ -427,11 +442,7 @@ fun EditorScreen(
                     },
                     visualTransformation = richVisual,
                     textStyle = TextStyle(
-                        fontFamily = when (data.settings.font) {
-                            "sans" -> FontFamily.SansSerif
-                            "mono" -> FontFamily.Monospace
-                            else -> FontFamily.Serif
-                        },
+                        fontFamily = editorFamily,
                         fontSize = data.settings.fontSize.sp,
                         lineHeight = (data.settings.fontSize * data.settings.lineHeight).sp,
                         color = colors.ink,

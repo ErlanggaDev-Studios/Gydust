@@ -28,6 +28,25 @@ tidak diunggah, dan menampilkan peringatan di ringkasan run.
 Tidak ada APK biner di git. Debug build tidak diunggah lagi karena hanya berguna untuk
 diagnostik dan tidak sebagus build release saat dipasang di perangkat.
 
+## Paket font (Writer's Font Pack)
+
+Setelan → Huruf ekspor → **Paket font** menampilkan lima paket font yang bisa diunduh
+langsung dari aplikasi: Klasik Buku, Puisi & Surat, Tulisan Cepat, Naskah Klasik, dan
+Aksen Judul. Semua font berlisensi SIL Open Font License.
+
+- Internet hanya dipakai saat tombol **Unduh** ditekan. Tanpa internet, aplikasi menampilkan
+  petunjuk untuk membuka pengaturan jaringan. Android tidak mengizinkan aplikasi menyalakan
+  WiFi sendiri.
+- Berkas paket diperiksa dengan SHA-256 sebelum dipasang. Berkas rusak ditolak utuh.
+- Setelah terpasang, font muncul di editor (Setelan → Jenis huruf editor) dan di ekspor.
+- Paket diunduh dari tag rilis **`fontpack-v1`**. Jangan hapus tag itu. Lihat [`RULE.md`](RULE.md).
+
+Membangun ulang paket:
+
+```bash
+python3 android/fontpacks/make_packs.py <folder-sumber-font> android/fontpacks/out
+```
+
 ## Build native
 
 Prasyarat: JDK 17, Android SDK Platform 35, Build-Tools 35.0.0.
@@ -59,6 +78,8 @@ Atau buka `android/` di Android Studio. Detail arsitektur, CI, dan batas versi a
 
 - APK sudah **dibangun dan lolos lint**, tetapi belum dijalankan di emulator/perangkat pada
   lingkungan ini. Lakukan smoke test perangkat sebelum menganggapnya siap rilis.
+- Paket font baru diuji lewat unit test dan uji jaringan terpisah. Tampilan unduhan belum
+  dilihat di perangkat.
 - Belum ada PDF/gambar/HTML/DOCX/EPUB, TTS, atau sinkronisasi cloud. Tidak ada kunci aplikasi
   palsu; JSON lokal tidak dienkripsi.
 - Belum ada tombol undo/redo khusus; teks memakai undo platform dan riwayat versi.

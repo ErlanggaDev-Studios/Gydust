@@ -1,0 +1,306 @@
+package id.tinta.app.ui.screens
+
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import id.tinta.app.data.TintaStore
+import id.tinta.app.export.ExportFonts
+import id.tinta.app.export.FontPack
+import id.tinta.app.export.FontPacks
+import id.tinta.app.ui.components.PrimaryButton
+import id.tinta.app.ui.components.SecondaryButton
+import id.tinta.app.ui.components.TintaTopBar
+import id.tinta.app.ui.theme.LocalTintaColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Daftar paket font. Jaringan hanya dipakai saat tombol Unduh ditekan.
+ * Tanpa internet, unduhan berhenti dengan petunjuk membuka setelan jaringan.
+ */
+@Composable
+fun FontPacksScreen(
+    store: TintaStore,
+    onBack: () -> Unit,
+) {
+    val colors = LocalTintaColors.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val data by store.state.collectAsStateWithLifecycle()
+
+    var packs by remember { mutableStateOf<List<FontPack>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var offline by remember { mutableStateOf(false) }
+    val progress = remember { mutableStateMapOf<String, Float>() }
+    var refresh by remember { mutableStateOf(0) }
+
+    // Font yang sudah terpasang: kunci user:<nama>.
+    val installed = remember(refresh, data.settings.exportFont) {
+        ExportFonts.custom(context).associateBy { it.label.lowercase() }
+    }
+
+    suspend fun load() {
+        loading = true
+        loadError = null
+        val online = withContext(Dispatchers.IO) { FontPacks.online(context) }
+        if (!online) {
+            offline = true
+            loading = false
+            return
+        }
+        val result = withContext(Dispatchers.IO) { runCatching { FontPacks.catalog() } }
+        result.onSuccess {
+            packs = it
+            offline = false
+            loadError = null
+        }.onFailure {
+            loadError = it.message ?: "Katalog paket tidak bisa diunduh."
+        }
+        loading = false
+    }
+
+    // Muat sekali saat layar dibuka.
+    LaunchedEffect(Unit) { load() }
+
+    fun download(pack: FontPack) {
+        scope.launch {
+            if (!withContext(Dispatchers.IO) { FontPacks.online(context) }) {
+                offline = true
+                return@launch
+            }
+            progress[pack.key] = 0f
+            val result = withContext(Dispatchers.IO) {
+                runCatching { FontPacks.download(context, pack) { value -> progress[pack.key] = value } }
+            }
+            progress.remove(pack.key)
+            result.onSuccess { refresh += 1 }
+                .onFailure { loadError = it.message ?: "Paket font gagal dipasang." }
+        }
+    }
+
+    Scaffold(
+        containerColor = colors.bg,
+        topBar = {
+            TintaTopBar("Paket font", subtitle = "Unduhan, sekali pasang", onBack = onBack)
+        },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 30.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Text(
+                    "Tinta tetap offline. Internet hanya dipakai saat kamu menekan Unduh. " +
+                        "Setelah terpasang, font langsung bisa dipakai di editor dan ekspor.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.muted,
+                )
+            }
+
+            if (offline) {
+                item {
+                    PackCard {
+                        Text("Kamu sedang offline", style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "Unduh paket font butuh internet. Nyalakan WiFi atau data seluler dulu, " +
+                                "lalu coba lagi.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.muted,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        PrimaryButton("Buka pengaturan jaringan", {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_WIRELESS_SETTINGS)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            }
+                        }, modifier = Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(8.dp))
+                        SecondaryButton("Coba lagi", {
+                            offline = false
+                            scope.launch { load() }
+                        }, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            } else if (loading) {
+                item {
+                    Text("Memuat katalog…", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                }
+            } else if (packs.isNotEmpty()) {
+                packs.forEach { pack ->
+                    item(key = pack.key) {
+                        val value = progress[pack.key]
+                        PackCard {
+                            Text(pack.label, style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                            Spacer(Modifier.height(3.dp))
+                            Text(pack.detail, style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                pack.fonts.joinToString(" · ") + "  •  " + sizeLabel(pack.bytes),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.muted,
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            // Contoh tulisan dengan huruf yang sudah terpasang.
+                            val sample = pack.fonts.firstNotNullOfOrNull { name ->
+                                installed[name.lowercase()]
+                            }
+                            Text(
+                                "Menulis adalah cara berpikir. Tinta menemanimu.",
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontSize = 19.sp,
+                                    fontFamily = sample?.file?.let { ExportFonts.composeFamily(it.path) },
+                                ),
+                                color = colors.ink,
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            when {
+                                value != null -> Column {
+                                    LinearProgressIndicator(
+                                        progress = { value },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        color = colors.accent,
+                                        trackColor = colors.border.copy(alpha = 0.4f),
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        "Mengunduh ${(value * 100).toInt()}%",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.muted,
+                                    )
+                                }
+                                pack.url.isEmpty() -> Text(
+                                    "Paket ini belum bisa diunduh.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.muted,
+                                )
+                                else -> {
+                                    val allInstalled = pack.fonts.all { installed.containsKey(it.lowercase()) }
+                                    if (allInstalled) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                "Terpasang",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = colors.accent,
+                                            )
+                                        }
+                                    } else {
+                                        PrimaryButton("Unduh", { download(pack) }, modifier = Modifier.fillMaxWidth())
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (loadError != null) {
+                item {
+                    PackCard {
+                        Text("Gagal memuat", style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                        Spacer(Modifier.height(4.dp))
+                        Text(loadError ?: "", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                        Spacer(Modifier.height(12.dp))
+                        SecondaryButton("Coba lagi", { scope.launch { load() } }, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
+
+            if (installed.isNotEmpty()) {
+                item { SectionTitle("Font terpasang") }
+                item {
+                    PackCard {
+                        installed.values.sortedBy { it.label.lowercase() }.forEach { font ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        store.updateSettings { it.copy(exportFont = font.key) }
+                                    }
+                                    .padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    font.label,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = if (data.settings.exportFont == font.key) colors.accent else colors.ink,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Ketuk untuk memakai font ini di PDF, EPUB, dan gambar.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.muted,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = LocalTintaColors.current.muted,
+        modifier = Modifier.padding(top = 8.dp, start = 2.dp),
+    )
+}
+
+@Composable
+private fun PackCard(content: @Composable () -> Unit) {
+    val colors = LocalTintaColors.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.surface)
+            .padding(16.dp),
+    ) { content() }
+}
+
+private fun sizeLabel(bytes: Long): String {
+    if (bytes <= 0) return ""
+    return if (bytes < 1_000_000) "${(bytes + 999) / 1000} KB"
+    else String.format(java.util.Locale("id", "ID"), "%.1f MB", bytes / 1_000_000f)
+}

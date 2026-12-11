@@ -75,6 +75,7 @@ fun SettingsScreen(
     store: TintaStore,
     onBack: () -> Unit,
     onTrash: () -> Unit,
+    onFontPacks: () -> Unit,
 ) {
     val data by store.state.collectAsStateWithLifecycle()
     val colors = LocalTintaColors.current
@@ -384,6 +385,31 @@ fun SettingsScreen(
                     if (customFonts.isNotEmpty()) {
                         Spacer(Modifier.height(12.dp))
                         Text(
+                            "Font editor",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.muted,
+                        )
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            FilterChip(
+                                selected = settings.editorFontKey.isEmpty(),
+                                onClick = { store.updateSettings { it.copy(editorFontKey = "") } },
+                                label = { Text("Bawaan") },
+                                colors = filterChipColors(),
+                            )
+                            customFonts.forEach { font ->
+                                FilterChip(
+                                    selected = settings.editorFontKey == font.key,
+                                    onClick = { store.updateSettings { it.copy(editorFontKey = font.key) } },
+                                    label = { Text(font.label) },
+                                    colors = filterChipColors(),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Text(
                             "Font milikmu",
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.muted,
@@ -413,6 +439,12 @@ fun SettingsScreen(
                     }
 
                     Spacer(Modifier.height(10.dp))
+                    SecondaryButton(
+                        "Paket font",
+                        onClick = onFontPacks,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
                     SecondaryButton(
                         "Impor font (TTF/OTF)",
                         onClick = { fontLauncher.launch(arrayOf("*/*")) },
