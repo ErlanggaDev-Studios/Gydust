@@ -207,9 +207,9 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/out"
           cp android/app/build/outputs/apk/release/app-release.apk \
-            "$RUNNER_TEMP/out/tinta-android-1.0.0-release.apk"
+            "$RUNNER_TEMP/out/tinta-android-1.0.1-release.apk"
           cd "$RUNNER_TEMP/out"
-          sha256sum tinta-android-1.0.0-release.apk > SHA256SUMS.txt
+          sha256sum tinta-android-1.0.1-release.apk > SHA256SUMS.txt
 
       - name: Upload release APK
         if: env.SIGNED == '1'
@@ -217,7 +217,7 @@ jobs:
         with:
           name: tinta-android-release
           path: |
-            ${{ runner.temp }}/out/tinta-android-1.0.0-release.apk
+            ${{ runner.temp }}/out/tinta-android-1.0.1-release.apk
             ${{ runner.temp }}/out/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
@@ -228,7 +228,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/out"
           git -C "$GITHUB_WORKSPACE" archive \
             --format=zip \
-            --output="$RUNNER_TEMP/out/tinta-1.0.0-source.zip" \
+            --output="$RUNNER_TEMP/out/tinta-1.0.1-source.zip" \
             HEAD
         # Arsip sumber berguna untuk audit, tidak mengandung keystore.
 
@@ -236,7 +236,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: tinta-source
-          path: ${{ runner.temp }}/out/tinta-1.0.0-source.zip
+          path: ${{ runner.temp }}/out/tinta-1.0.1-source.zip
           if-no-files-found: error
           retention-days: 30
 
