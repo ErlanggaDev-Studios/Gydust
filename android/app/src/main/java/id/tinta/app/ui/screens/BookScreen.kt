@@ -2,9 +2,9 @@ package id.tinta.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
@@ -366,22 +367,25 @@ fun BookScreen(
             } else {
                 itemsIndexed(entries, key = { _, entry -> entry.key }) { index, entry ->
                     val isDragged = entry.key == dragged?.key
-                    // Pegangan langsung mengambil gerakan, tanpa menunggu slop, supaya
-                    // gulir LazyColumn tidak mendahului seret.
-                    val dragState = rememberDraggableState { delta ->
-                        if (dragged != null) {
-                            fingerDy += delta
-                            dragMoved += abs(delta)
-                            dropAt = dropTarget()
+                    // Seret dikelola sendiri: sentuhan pertama di pegangan langsung
+                    // memulai seret dan menelan gerakan, jadi gulir daftar tidak ikut.
+                    val dragModifier = Modifier.pointerInput(entry.key) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            down.consume()
+                            startDrag(entry.key)
+                            drag(down.id) { change ->
+                                val dy = change.position.y - change.previousPosition.y
+                                if (dragged != null) {
+                                    fingerDy += dy
+                                    dragMoved += abs(dy)
+                                    dropAt = dropTarget()
+                                }
+                                change.consume()
+                            }
+                            commitDrop()
                         }
                     }
-                    val dragModifier = Modifier.draggable(
-                        orientation = Orientation.Vertical,
-                        state = dragState,
-                        startDragImmediately = true,
-                        onDragStarted = { startDrag(entry.key) },
-                        onDragStopped = { commitDrop() },
-                    )
                     Column(
                         Modifier
                             .animateItem()
