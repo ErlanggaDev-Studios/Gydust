@@ -6,16 +6,26 @@ Jalankan: python3 android/fontpacks/make_packs.py <folder-sumber> <folder-keluar
 <folder-sumber> berisi subfolder per font dari https://github.com/google/fonts
 (lisensi SIL Open Font License, teksnya ada di OFL.txt tiap subfolder).
 
+Font variabel dikunci ke satu berat: 400 untuk regular, 700 untuk tebal.
+Tanpa ini, font seperti Bitter dan Josefin Sans tersimpan di berat tipis
+atau hitam. Nama di dalam berkas juga diganti agar Android mengenalinya
+sebagai satu keluarga.
+
 Isi zip .tintafont:
   pack.json             {"pack": "<kunci>", "fonts": [{"key","label","license"}...]}
   fonts/<huruf>-<gaya>.ttf   gaya: regular, bold, italic
   licenses/<huruf>.txt
 """
 import hashlib
+import io
 import json
+import re
 import sys
 import zipfile
 from pathlib import Path
+
+from fontTools.ttLib import TTFont
+from fontTools.varLib import instancer
 
 # nama -> (subfolder sumber, gaya -> berkas). Gaya yang tidak ada memakai regular.
 FONTS = {
@@ -57,9 +67,83 @@ PACKS = [
      ["Josefin Sans", "Cinzel", "Fraunces"]),
 ]
 
+WEIGHT = {"regular": 400, "bold": 700, "italic": 400}
+ITALIC = {"italic"}
+# Os/2 fsSelection: bit 5 = bold, bit 0 = italic.
+FIXED_FAMILIES = {
+    "Fraunces": "Fraunces",
+    "Josefin Sans": "Josefin Sans",
+    "Bitter": "Bitter",
+    "Cormorant Garamond": "Cormorant Garamond",
+    "IM FELL English": "IM Fell English",
+}
+
 
 def slug(name: str) -> str:
     return name.lower().replace(" ", "-")
+
+
+def style_name(gaya: str) -> str:
+    return {"regular": "Regular", "bold": "Bold", "italic": "Italic"}[gaya]
+
+
+def fix_style(path: Path, data: bytes, family: str, gaya: str) -> bytes:
+    """Kunci berat dan beri nama keluarga yang benar. Berkas non-variabel tetap diubah namanya."""
+    font = TTFont(io.BytesIO(data))
+    if "fvar" in font:
+        axes = {}
+        for axis in font["fvar"].axes:
+            if axis.axisTag == "wght":
+                axes["wght"] = WEIGHT[gaya]
+            elif axis.axisTag == "opsz":
+                axes["opsz"] = axis.defaultValue
+            else:
+                # SOFT dan WONK: pakai nilai tengah agar tidak terlalu ekstrem.
+                axes[axis.axisTag] = axis.defaultValue
+        font = instancer.instantiateVariableFont(font, axes, updateFontNames=False)
+
+    name = font["name"]
+    sub = style_name(gaya)
+    # Nama penuh memakai spasi besar untuk sebagian font (Fraunces 9pt Black).
+    family = FIXED_FAMILIES.get(family, family)
+    for record in list(name.names):
+        if record.nameID in (1, 2, 3, 4, 16, 17, 21, 22):
+            if record.nameID in (1, 16):
+                value = family if record.nameID == 1 else family + " Tinta"
+            elif record.nameID in (2, 17):
+                if record.nameID == 2 and gaya == "regular":
+                    value = "Regular"
+                elif record.nameID == 2:
+                    value = "Bold" if gaya == "bold" else "Italic"
+                else:
+                    value = sub
+            elif record.nameID == 3:
+                value = f"{family}-{sub};Tinta"
+            elif record.nameID == 4:
+                value = f"{family} {sub}"
+            else:
+                value = sub
+            name.setName(value, record.nameID, record.platformID,
+                         record.platEncID, record.langID)
+
+    os2 = font["OS/2"]
+    os2.usWeightClass = WEIGHT[gaya]
+    italic = gaya == "italic"
+    if italic:
+        os2.fsSelection = (os2.fsSelection | 1) & ~(1 << 5)
+        font["head"].macStyle |= 2
+    else:
+        os2.fsSelection = (os2.fsSelection & ~1)
+        if gaya == "bold":
+            os2.fsSelection |= 1 << 5
+            font["head"].macStyle |= 1
+        else:
+            os2.fsSelection &= ~(1 << 5)
+            font["head"].macStyle &= ~1
+
+    out = io.BytesIO()
+    font.save(out)
+    return out.getvalue()
 
 
 def main() -> None:
@@ -68,16 +152,18 @@ def main() -> None:
     src, out = Path(sys.argv[1]), Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
 
-    files = {}  # nama -> {"fonts/...": bytes, "licenses/...": bytes}
+    files = {}
     for name, (folder, styles) in FONTS.items():
         entry = {}
-        for style, file in styles.items():
-            data = (src / folder / file).read_bytes()
-            if data[:4] not in (b"\x00\x01\x00\x00", b"OTTO", b"true"):
+        for gaya, file in styles.items():
+            raw = (src / folder / file).read_bytes()
+            if raw[:4] not in (b"\x00\x01\x00\x00", b"OTTO", b"true"):
                 raise SystemExit(f"Bukan TTF/OTF: {folder}/{file}")
-            entry[f"fonts/{slug(name)}-{style}.ttf"] = data
+            entry[f"fonts/{slug(name)}-{gaya}.ttf"] = fix_style(
+                src / folder / file, raw, name, gaya)
         entry[f"licenses/{slug(name)}.txt"] = (src / folder / "OFL.txt").read_bytes()
         files[name] = entry
+        print(f"  siap {name}")
 
     catalog = []
     for key, label, detail, names in PACKS:
@@ -85,10 +171,13 @@ def main() -> None:
             {"key": slug(n), "label": n, "license": "OFL-1.1"} for n in names]}
         target = out / f"{key}.tintafont"
         with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zf:
-            zf.writestr("pack.json", json.dumps(manifest, ensure_ascii=False, indent=2))
-            for name in names:
-                for path, data in files[name].items():
-                    zf.writestr(path, data)
+            # Waktu tetap supaya hash tidak berubah walau dibangun ulang.
+            for path, data in [("pack.json", json.dumps(
+                    manifest, ensure_ascii=False, indent=2).encode()), *(
+                    (p, d) for n in names for p, d in files[n].items())]:
+                info = zipfile.ZipInfo(path, date_time=(2026, 1, 1, 0, 0, 0))
+                info.compress_type = zipfile.ZIP_DEFLATED
+                zf.writestr(info, data)
         data = target.read_bytes()
         catalog.append({
             "key": key, "label": label, "detail": detail, "fonts": names,
