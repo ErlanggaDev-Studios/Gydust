@@ -18,8 +18,9 @@ Paket font Tinta hidup di rilis GitHub dengan tag **`fontpack-v1`**:
 - Mengubah `android/app/src/main/java/id/tinta/app/export/FontPacks.kt` bagian
   `CATALOG_URL` tanpa alasan yang jelas.
 
-Aplikasi khususnya menunjuk alamat itu. Kalau tag dihapus, unduhan font berhenti
-untuk semua pengguna yang sudah memasang Tinta.
+Aplikasi menunjuk `CATALOG_URL` di `FontPacks.kt`:
+`https://github.com/ErlanggaDev-Studios/Tinta/releases/download/fontpack-v1/packs.json`.
+Kalau tag itu dihapus, unduhan font berhenti untuk semua pengguna Tinta.
 
 ## Cara menambah atau memperbarui paket font
 
@@ -28,8 +29,9 @@ untuk semua pengguna yang sudah memasang Tinta.
    ```bash
    python3 android/fontpacks/make_packs.py <folder-sumber-font> android/fontpacks/out
    ```
-3. Isi `url` setiap paket di `packs.json`. Urutkan: jsDelivr dulu, GitHub Releases
-   sebagai cadangan kedua.
+3. Isi `url` setiap paket di `packs.json` dengan alamat GitHub Releases:
+   `https://github.com/ErlanggaDev-Studios/Tinta/releases/download/fontpack-v1/<kunci>.tintafont`.
+   Alamat kedua boleh ditambah sebagai cadangan.
 4. Buat tag baru, misalnya `fontpack-v2`. Jangan menimpa `fontpack-v1`.
 5. Perbarui `CATALOG_URL` di `FontPacks.kt` ke tag baru. Naikkan versi aplikasi.
 6. Biarkan rilis `fontpack-v1` tetap ada.
