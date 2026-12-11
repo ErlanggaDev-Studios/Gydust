@@ -5,7 +5,8 @@ Jalankan dari akar repo:
   python3 android/fontpacks/make_packs.py <folder-sumber> [folder-keluar]
 
 Bawaan folder-keluar adalah android/fontpacks/packs, yang ikut di-commit.
-Setelah membangun ulang, commit berkasnya ke main.
+Berkas di folder itu dipakai aplikasi hanya setelah diunggah ke rilis GitHub
+tag fontpack-v1. Langkahnya ada di android/fontpacks/RILIS.md.
 
 <folder-sumber> berisi subfolder per font dari https://github.com/google/fonts
 (lisensi SIL Open Font License, teksnya ada di OFL.txt tiap subfolder).
@@ -58,10 +59,11 @@ FONTS = {
     "Cinzel": ("cinzel", {"regular": "Cinzel.ttf"}),
 }
 
-# Berkas paket ada di repo, jadi unduhan membaca raw.githubusercontent.com.
+# Aplikasi mengunduh dari rilis GitHub. Berkas di repo hanya untuk diunggah.
+PACK_TAG = "fontpack-v1"
 PACK_BASE = (
-    "https://raw.githubusercontent.com/ErlanggaDev-Studios/Tinta/main/"
-    "android/fontpacks/packs/"
+    "https://github.com/ErlanggaDev-Studios/Tinta/releases/download/"
+    f"{PACK_TAG}/"
 )
 
 PACKS = [
@@ -78,6 +80,8 @@ PACKS = [
 ]
 
 WEIGHT = {"regular": 400, "bold": 700, "italic": 400}
+# Detik sejak 1904-01-01 (format head.modified) untuk 2026-01-01 00:00 UTC.
+FIXED_TIME = 3849984000
 ITALIC = {"italic"}
 # Os/2 fsSelection: bit 5 = bold, bit 0 = italic.
 FIXED_FAMILIES = {
@@ -151,8 +155,13 @@ def fix_style(path: Path, data: bytes, family: str, gaya: str) -> bytes:
             os2.fsSelection &= ~(1 << 5)
             font["head"].macStyle &= ~1
 
+    # Cap waktu tetap. Tanpa ini, hash berubah tiap kali dibangun ulang.
+    font["head"].modified = FIXED_TIME
     out = io.BytesIO()
-    font.save(out)
+    # Jangan biarkan fontTools menimpa head.modified dengan jam sekarang.
+    if hasattr(font, "recalcTimestamp"):
+        font.recalcTimestamp = False
+    font.save(out, reorderTables=False)
     return out.getvalue()
 
 

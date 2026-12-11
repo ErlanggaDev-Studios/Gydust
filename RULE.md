@@ -1,10 +1,10 @@
 # RULE.md — aturan untuk agen dan kontributor
 
-Baca ini sebelum mengubah repo, terutama sebelum menyentuh berkas paket font.
+Baca ini sebelum mengubah repo, terutama sebelum menyentuh paket font atau rilis.
 
-## Jangan hapus paket font
+## Jangan hapus rilis paket font
 
-Paket font Tinta ada di dalam repo, di folder **`android/fontpacks/packs/`**:
+Paket font Tinta disajikan dari rilis GitHub dengan tag **`fontpack-v1`**:
 
 - `packs.json` — katalog yang dibaca aplikasi.
 - `klasik.tintafont`, `puisi.tintafont`, `catatan.tintafont`,
@@ -12,31 +12,41 @@ Paket font Tinta ada di dalam repo, di folder **`android/fontpacks/packs/`**:
 
 **Dilarang:**
 
-- Menghapus folder itu atau salah satu berkasnya.
-- Mengganti isi berkas paket tanpa memperbarui `sha256` dan `bytes` di `packs.json`.
-  Aplikasi menolak berkas yang hash-nya tidak cocok.
-- Mengganti nama berkas paket tanpa memperbarui `url` di `packs.json`.
+- Menghapus rilis atau tag `fontpack-v1`.
+- Memindahkan tag `fontpack-v1` ke commit lain.
+- Mengganti berkas di rilis itu dengan nama yang sama.
+- Menghapus folder `android/fontpacks/packs/`. Folder itu berisi berkas yang
+  diunggah ke rilis, dan dipakai untuk membangun ulang.
 - Mengubah `CATALOG_URL` di `FontPacks.kt` tanpa alasan yang jelas.
-- Menambahkan aturan `.gitignore` yang membuat folder itu tidak ikut di-commit.
 
 Aplikasi menunjuk `CATALOG_URL` di `FontPacks.kt`:
-`https://raw.githubusercontent.com/ErlanggaDev-Studios/Tinta/main/android/fontpacks/packs/packs.json`.
-Kalau berkasnya hilang dari `main`, unduhan font berhenti untuk semua pengguna.
+`https://github.com/ErlanggaDev-Studios/Tinta/releases/download/fontpack-v1/packs.json`.
+Kalau rilis itu hilang, unduhan font berhenti untuk semua pengguna Tinta.
 
-## Cara menambah atau memperbarui paket font
+## Cara membuat atau memperbarui paket font
+
+Panduan lengkap ada di [`android/fontpacks/RILIS.md`](android/fontpacks/RILIS.md).
+
+Ringkasnya:
 
 1. Ubah daftar paket di `android/fontpacks/make_packs.py`.
-2. Bangun ulang paket dari akar repo:
+2. Bangun ulang dari akar repo:
    ```bash
    python3 android/fontpacks/make_packs.py <folder-sumber-font>
    ```
-   Skrip menulis ulang `android/fontpacks/packs/` dan `packs.json`, termasuk hash.
-3. Commit berkas yang berubah ke `main`, termasuk `.tintafont` dan `packs.json`.
-4. Naikkan versi aplikasi bila isi paket berubah.
+   Skrip menulis `android/fontpacks/packs/` dan `packs.json`, termasuk hash.
+   Hasilnya stabil: dua kali bangun menghasilkan byte yang sama.
+3. Commit berkas di `android/fontpacks/packs/` ke `main`.
+4. Unggah keenam berkas ke rilis. Untuk isi baru, pakai tag baru (`fontpack-v2`),
+   jangan menimpa tag lama.
+5. Naikkan versi aplikasi bila isi paket berubah.
 
-Skrip mengunci font variabel ke berat 400 (regular) dan 700 (tebal), lalu menulis
-ulang nama keluarga. Tanpa itu, font seperti Bitter dan Josefin Sans tersimpan di
-berat tipis dan tidak dikenali Android sebagai satu keluarga.
+Skrip mengunci font variabel ke berat 400 (regular) dan 700 (tebal), menulis ulang
+nama keluarga, dan memakai cap waktu tetap. Tanpa itu, font seperti Bitter dan Josefin
+Sans tersimpan di berat tipis dan hash berubah di setiap pembangunan.
+
+Kalau `packs.json` dan berkas di rilis tidak cocok, aplikasi menolak paket karena
+SHA-256 tidak sama.
 
 ## Lisensi
 

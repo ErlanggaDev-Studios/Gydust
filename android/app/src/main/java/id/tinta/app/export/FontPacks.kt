@@ -47,9 +47,9 @@ data class FontPackIndex(val version: Int = 1, val packs: List<FontPack> = empty
  * Jaringan hanya dipakai saat tombol unduh ditekan.
  */
 object FontPacks {
-    /** Katalog ada di repo, di folder android/fontpacks/packs. Lihat RULE.md. */
+    /** Katalog ada di rilis GitHub tag fontpack-v1. Jangan hapus tag itu. */
     const val CATALOG_URL =
-        "https://raw.githubusercontent.com/ErlanggaDev-Studios/Tinta/main/android/fontpacks/packs/packs.json"
+        "https://github.com/ErlanggaDev-Studios/Tinta/releases/download/fontpack-v1/packs.json"
 
     private const val MAX_BYTES = 16_000_000
     private val json = Json { ignoreUnknownKeys = true }

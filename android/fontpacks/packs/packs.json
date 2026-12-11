@@ -10,10 +10,10 @@
         "Vollkorn",
         "Libre Baskerville"
       ],
-      "bytes": 586202,
-      "sha256": "eb846dc7688e3913bef8e5cd3878a1a2e7c75bda236020b4811d10a43689232a",
+      "bytes": 586199,
+      "sha256": "c6f918b1eefcca05b6fd55f59eb816ac2a858edea5d6c2ae62c352af54f605f4",
       "url": [
-        "https://raw.githubusercontent.com/ErlanggaDev-Studios/Tinta/main/android/fontpacks/packs/klasik.tintafont"
+        "https://github.com/ErlanggaDev-Studios/Tinta/releases/download/fontpack-v1/klasik.tintafont"
       ]
     },
     {
@@ -25,10 +25,10 @@
         "Spectral",
         "IM Fell English"
       ],
-      "bytes": 950588,
-      "sha256": "77be4ea8e1acda749470e70af790f26c0e68908e9a15a54204ba5271ac5f06a7",
+      "bytes": 950366,
+      "sha256": "7400b5f0bb5b3591161fd772864056f7eb59f70b36421b6e4542ba5a10c1ce68",
       "url": [
-        "https://raw.githubusercontent.com/ErlanggaDev-Studios/Tinta/main/android/fontpacks/packs/puisi.tintafont"
+        "https://github.com/ErlanggaDev-Studios/Tinta/releases/download/fontpack-v1/puisi.tintafont"
       ]
     },
     {
@@ -38,10 +38,10 @@
       "fonts": [
         "Atkinson Hyperlegible"
       ],
-      "bytes": 93247,
-      "sha256": "3b287d8029997205150d04fba8d2948e218eaa254ea2f97fff83c492833c9cad",
+      "bytes": 93243,
+      "sha256": "2b9a524ac3daaa4e6d1ca19eb90c29290febdb33c4e89568b250cdd6e14f8230",
       "url": [
-        "https://raw.githubusercontent.com/ErlanggaDev-Studios/Tinta/main/android/fontpacks/packs/catatan.tintafont"
+        "https://github.com/ErlanggaDev-Studios/Tinta/releases/download/fontpack-v1/catatan.tintafont"
       ]
     },
     {
@@ -52,10 +52,10 @@
         "Fraunces",
         "Bitter"
       ],
-      "bytes": 285060,
-      "sha256": "7adaa7d366105071ec2c2b898caad495d68100389af2577f16196fe33dcee481",
+      "bytes": 285056,
+      "sha256": "60aa1f0463172f6bf36f1efb20b03bdd57b575d4ee8c4f0be83744d02447ac48",
       "url": [
-        "https://raw.githubusercontent.com/ErlanggaDev-Studios/Tinta/main/android/fontpacks/packs/nonfiksi.tintafont"
+        "https://github.com/ErlanggaDev-Studios/Tinta/releases/download/fontpack-v1/nonfiksi.tintafont"
       ]
     },
     {
@@ -67,10 +67,10 @@
         "Cinzel",
         "Fraunces"
       ],
-      "bytes": 197241,
-      "sha256": "eff23ea75ef133678c84501f6d0452025ba3c0f2fedc2e33b33f501c45bb042d",
+      "bytes": 197232,
+      "sha256": "3ca3ff562bcb8c37908b18e590a77e26679e53196dc645950c6ddec10c18c85f",
       "url": [
-        "https://raw.githubusercontent.com/ErlanggaDev-Studios/Tinta/main/android/fontpacks/packs/judul.tintafont"
+        "https://github.com/ErlanggaDev-Studios/Tinta/releases/download/fontpack-v1/judul.tintafont"
       ]
     }
   ]
