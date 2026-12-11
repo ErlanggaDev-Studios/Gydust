@@ -2,10 +2,6 @@ package id.tinta.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.drag
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,11 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -29,7 +23,6 @@ import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.IosShare
@@ -47,24 +40,15 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.tinta.app.data.Book
 import id.tinta.app.data.Chapter
@@ -82,8 +66,6 @@ import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.util.Text
-import kotlinx.coroutines.delay
-import kotlin.math.abs
 
 @Composable
 fun BookScreen(
@@ -127,127 +109,8 @@ fun BookScreen(
         .filter { it.bookId == book.id && it.deletedAt == null }
         .sortedBy { it.order }
     val entries = structureEntries(book, chapters)
-    val listState = rememberLazyListState()
-    val haptics = LocalHapticFeedback.current
-    val edge = with(LocalDensity.current) { 72.dp.toPx() }
-    val liftedElevation = with(LocalDensity.current) { 10.dp.toPx() }
-    val tapSlop = with(LocalDensity.current) { 8.dp.toPx() }
-    // Seret untuk urut. Satu entri aktif; gerak jari dan gulir sendiri dicatat terpisah.
-    var dragged by remember { mutableStateOf<StructureEntry?>(null) }
-    var fingerDy by remember { mutableFloatStateOf(0f) }
-    var dragMoved by remember { mutableFloatStateOf(0f) }
-    var scrolledDy by remember { mutableFloatStateOf(0f) }
-    var startCenter by remember { mutableFloatStateOf(0f) }
-    var dropAt by remember { mutableStateOf<Int?>(null) }
-    val liveEntries by rememberUpdatedState(entries)
-
     fun volumeKey(chapter: Chapter): String? =
         chapter.volumeId?.takeIf { id -> book.volumes.any { volume -> volume.id == id } }
-
-    fun dragCenter(): Float = startCenter + fingerDy
-
-    // Posisi sisip pada daftar yang terlihat. Header bagian hanya menargetkan header lain.
-    fun dropTarget(): Int? {
-        val key = dragged?.key ?: return null
-        val list = liveEntries
-        val source = list.firstOrNull { it.key == key } ?: return null
-        val center = dragCenter()
-        val visible = listState.layoutInfo.visibleItemsInfo
-            .filter { info -> info.key != key && list.any { it.key == info.key } }
-        if (visible.isEmpty()) return null
-        if (center > visible.last().let { it.offset + it.size }) return list.size
-        val target = visible.firstOrNull { center < it.offset + it.size } ?: visible.last()
-        val index = list.indexOfFirst { it.key == target.key }
-        if (source !is StructureEntry.Header) return index.coerceAtLeast(1)
-        val header = list.subList(0, index + 1).indexOfLast { it is StructureEntry.Header }
-        return header.takeIf { it >= 0 }
-    }
-
-    fun commitDrop() {
-        val key = dragged?.key
-        val target = dropAt
-        val moved = dragMoved
-        dragged = null
-        dropAt = null
-        // Ketukan biasa pada pegangan tidak boleh memindahkan apa pun.
-        if (key == null || target == null || moved < tapSlop) return
-        val list = liveEntries
-        when (list.firstOrNull { it.key == key }) {
-            is StructureEntry.Header -> {
-                val targetKey = list.getOrNull(target)?.key ?: return
-                if (targetKey == key) return
-                val blocks = mutableListOf<MutableList<StructureEntry>>()
-                list.forEach { entry ->
-                    if (entry is StructureEntry.Header) blocks += mutableListOf(entry)
-                    else blocks.lastOrNull()?.add(entry)
-                }
-                val from = blocks.indexOfFirst { it.first().key == key }
-                if (from < 0) return
-                val block = blocks.removeAt(from)
-                val at = blocks.indexOfFirst { it.first().key == targetKey }
-                blocks.add(if (at < 0) blocks.size else at, block)
-                store.reorderVolumes(book.id, blocks.mapNotNull { (it.first() as StructureEntry.Header).volumeId })
-            }
-            is StructureEntry.Doc -> {
-                val flat = list.toMutableList()
-                val from = flat.indexOfFirst { it.key == key }
-                if (from < 0) return
-                val moved = flat.removeAt(from) as StructureEntry.Doc
-                flat.add(if (from < target) target - 1 else target, moved)
-                val volumes = mutableMapOf<String, String?>()
-                var volume: String? = null
-                flat.forEach { entry ->
-                    when (entry) {
-                        is StructureEntry.Header -> volume = entry.volumeId
-                        is StructureEntry.Doc -> volumes[entry.chapter.id] = volume
-                    }
-                }
-                store.dragChapter(
-                    bookId = book.id,
-                    chapterId = moved.chapter.id,
-                    volumeId = volumes[moved.chapter.id],
-                    orderedIds = flat.filterIsInstance<StructureEntry.Doc>().map { it.chapter.id },
-                )
-            }
-            null -> Unit
-        }
-    }
-
-    fun startDrag(key: String) {
-        val info = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: return
-        val source = liveEntries.firstOrNull { it.key == key } ?: return
-        dragged = source
-        fingerDy = 0f
-        dragMoved = 0f
-        scrolledDy = 0f
-        startCenter = info.offset + info.size / 2f
-        dropAt = dropTarget()
-        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-    }
-
-    // Gulir sendiri saat seret mendekati tepi layar.
-    LaunchedEffect(dragged?.key) {
-        if (dragged == null) return@LaunchedEffect
-        while (true) {
-            val info = listState.layoutInfo
-            val center = dragCenter()
-            val step = when {
-                center < info.viewportStartOffset + edge -> -14f
-                center > info.viewportEndOffset - edge -> 14f
-                else -> 0f
-            }
-            if (step == 0f) {
-                delay(48)
-            } else {
-                val moved = listState.scrollBy(step)
-                if (moved != 0f) {
-                    scrolledDy += moved
-                    dropAt = dropTarget()
-                }
-                delay(16)
-            }
-        }
-    }
 
     // Tukar posisi dengan tetangga di bagian yang sama, lalu simpan urutan seluruh buku.
     fun shiftChapter(chapter: Chapter, delta: Int, group: List<Chapter>) {
@@ -365,41 +228,8 @@ fun BookScreen(
                     )
                 }
             } else {
-                itemsIndexed(entries, key = { _, entry -> entry.key }) { index, entry ->
-                    val isDragged = entry.key == dragged?.key
-                    // Seret dikelola sendiri: sentuhan pertama di pegangan langsung
-                    // memulai seret dan menelan gerakan, jadi gulir daftar tidak ikut.
-                    val dragModifier = Modifier.pointerInput(entry.key) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            down.consume()
-                            startDrag(entry.key)
-                            drag(down.id) { change ->
-                                val dy = change.position.y - change.previousPosition.y
-                                if (dragged != null) {
-                                    fingerDy += dy
-                                    dragMoved += abs(dy)
-                                    dropAt = dropTarget()
-                                }
-                                change.consume()
-                            }
-                            commitDrop()
-                        }
-                    }
-                    Column(
-                        Modifier
-                            .animateItem()
-                            .zIndex(if (isDragged) 1f else 0f)
-                            .graphicsLayer {
-                                if (isDragged) {
-                                    translationY = fingerDy + scrolledDy
-                                    shadowElevation = liftedElevation
-                                }
-                            },
-                    ) {
-                        if (dragged != null && dropAt == index) {
-                            Box(Modifier.fillMaxWidth().height(2.dp).background(colors.accent))
-                        }
+                items(entries, key = { entry -> entry.key }) { entry ->
+                    Column(Modifier.animateItem()) {
                         when (entry) {
                             is StructureEntry.Header -> {
                                 val volume = book.volumes.firstOrNull { it.id == entry.volumeId }
@@ -407,10 +237,8 @@ fun BookScreen(
                                 SectionHeader(
                                     title = volume?.title ?: "Tanpa bagian",
                                     count = chapters.count { volumeKey(it) == entry.volumeId },
-                                    draggable = volume != null,
                                     canUp = position > 0,
                                     canDown = position >= 0 && position < book.volumes.lastIndex,
-                                    dragModifier = dragModifier,
                                     onUp = { volume?.let { shiftVolume(it.id, -1) } },
                                     onDown = { volume?.let { shiftVolume(it.id, 1) } },
                                     onRename = { volume?.let { renameVolume = it } },
@@ -425,7 +253,6 @@ fun BookScreen(
                                     chapter = chapter,
                                     canUp = indexInGroup > 0,
                                     canDown = indexInGroup in 0 until docs.lastIndex,
-                                    dragModifier = dragModifier,
                                     onClick = { onOpenChapter(chapter.id) },
                                     onUp = { shiftChapter(chapter, -1, docs) },
                                     onDown = { shiftChapter(chapter, 1, docs) },
@@ -436,11 +263,6 @@ fun BookScreen(
                                 )
                             }
                         }
-                    }
-                }
-                if (dragged != null && dropAt == entries.size) {
-                    item(key = "drop-end") {
-                        Box(Modifier.fillMaxWidth().height(2.dp).background(colors.accent))
                     }
                 }
             }
@@ -609,10 +431,8 @@ private fun SecondaryAddButton(text: String, onClick: () -> Unit) {
 private fun SectionHeader(
     title: String,
     count: Int,
-    draggable: Boolean,
     canUp: Boolean,
     canDown: Boolean,
-    dragModifier: Modifier,
     onUp: () -> Unit,
     onDown: () -> Unit,
     onRename: () -> Unit,
@@ -637,65 +457,53 @@ private fun SectionHeader(
             style = MaterialTheme.typography.labelSmall,
             color = colors.muted,
         )
-        if (draggable) {
-            Box(
-                modifier = Modifier.size(48.dp).then(dragModifier),
-                contentAlignment = Alignment.Center,
-            ) {
+        Box {
+            IconButton(onClick = { menu = true }) {
                 Icon(
-                    Icons.Default.DragHandle,
-                    contentDescription = "Seret bagian",
-                    tint = colors.border,
+                    Icons.Default.MoreVert,
+                    contentDescription = "Menu bagian",
+                    tint = colors.muted,
                 )
             }
-            Box {
-                IconButton(onClick = { menu = true }) {
-                    Icon(
-                        Icons.Default.MoreVert,
-                        contentDescription = "Menu bagian",
-                        tint = colors.muted,
-                    )
-                }
-                DropdownMenu(
-                    expanded = menu,
-                    onDismissRequest = { menu = false },
-                    containerColor = colors.surface,
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Naikkan bagian", color = colors.ink) },
-                        leadingIcon = { Icon(Icons.Default.ArrowUpward, null, tint = colors.muted) },
-                        enabled = canUp,
-                        onClick = {
-                            menu = false
-                            onUp()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Turunkan bagian", color = colors.ink) },
-                        leadingIcon = { Icon(Icons.Default.ArrowDownward, null, tint = colors.muted) },
-                        enabled = canDown,
-                        onClick = {
-                            menu = false
-                            onDown()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Ganti nama bagian", color = colors.ink) },
-                        leadingIcon = { Icon(Icons.Default.Edit, null, tint = colors.muted) },
-                        onClick = {
-                            menu = false
-                            onRename()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Hapus bagian", color = colors.danger) },
-                        leadingIcon = { Icon(Icons.Default.Delete, null, tint = colors.danger) },
-                        onClick = {
-                            menu = false
-                            onDelete()
-                        },
-                    )
-                }
+            DropdownMenu(
+                expanded = menu,
+                onDismissRequest = { menu = false },
+                containerColor = colors.surface,
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Naikkan bagian", color = colors.ink) },
+                    leadingIcon = { Icon(Icons.Default.ArrowUpward, null, tint = colors.muted) },
+                    enabled = canUp,
+                    onClick = {
+                        menu = false
+                        onUp()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Turunkan bagian", color = colors.ink) },
+                    leadingIcon = { Icon(Icons.Default.ArrowDownward, null, tint = colors.muted) },
+                    enabled = canDown,
+                    onClick = {
+                        menu = false
+                        onDown()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Ganti nama bagian", color = colors.ink) },
+                    leadingIcon = { Icon(Icons.Default.Edit, null, tint = colors.muted) },
+                    onClick = {
+                        menu = false
+                        onRename()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Hapus bagian", color = colors.danger) },
+                    leadingIcon = { Icon(Icons.Default.Delete, null, tint = colors.danger) },
+                    onClick = {
+                        menu = false
+                        onDelete()
+                    },
+                )
             }
         }
     }
@@ -706,7 +514,6 @@ private fun ChapterRow(
     chapter: Chapter,
     canUp: Boolean,
     canDown: Boolean,
-    dragModifier: Modifier,
     onClick: () -> Unit,
     onUp: () -> Unit,
     onDown: () -> Unit,
@@ -742,16 +549,6 @@ private fun ChapterRow(
             )
         }
         Icon(Icons.Default.ArrowForward, contentDescription = null, tint = colors.border)
-        Box(
-            modifier = Modifier.size(48.dp).then(dragModifier),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Default.DragHandle,
-                contentDescription = "Seret bab",
-                tint = colors.border,
-            )
-        }
         Box {
             IconButton(onClick = { menu = true }) {
                 Icon(Icons.Default.MoreVert, contentDescription = "Menu bab", tint = colors.muted)

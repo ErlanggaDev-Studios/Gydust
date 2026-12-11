@@ -301,30 +301,6 @@ class TintaStore(context: Context) {
         }
     }
 
-    /**
-     * Hasil seret bab: pindah bagian dan urutan seluruh buku disimpan dalam satu tulis.
-     * Id yang tidak disebut tetap di belakang, urut lama.
-     */
-    fun dragChapter(bookId: String, chapterId: String, volumeId: String?, orderedIds: List<String>) {
-        update { data ->
-            val index = orderedIds.withIndex().associate { (position, id) -> id to position }
-            var next = orderedIds.size
-            val fallback = data.chapters
-                .filter { it.bookId == bookId && it.deletedAt == null && it.id !in index }
-                .sortedBy { it.order }
-                .associate { chapter -> chapter.id to next++ }
-            data.copy(
-                chapters = data.chapters.map { chapter ->
-                    if (chapter.bookId != bookId || chapter.deletedAt != null) chapter
-                    else chapter.copy(
-                        volumeId = if (chapter.id == chapterId) volumeId else chapter.volumeId,
-                        order = index[chapter.id] ?: fallback[chapter.id] ?: chapter.order,
-                    )
-                }
-            )
-        }
-    }
-
     fun reorderVolumes(bookId: String, orderedIds: List<String>) {
         update { data ->
             data.copy(
