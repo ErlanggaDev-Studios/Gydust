@@ -4,9 +4,6 @@ artifacts/
 *.local
 .DS_Store
 
-# Hasil bangunan paket font; yang dirilis hanya berkas di GitHub Releases
-android/fontpacks/out/
-
 # Android signing (jangan pernah di-commit)
 *.jks
 keystore.properties

@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "packs": [
+    {
+      "key": "klasik",
+      "label": "Klasik Buku",
+      "detail": "Novel dan naskah sastra. Bersih, hangat, tegas.",
+      "fonts": [
+        "Source Serif 4",
+        "Vollkorn",
+        "Libre Baskerville"
+      ],
+      "bytes": 586202,
+      "sha256": "eb846dc7688e3913bef8e5cd3878a1a2e7c75bda236020b4811d10a43689232a",
+      "url": [
+        "https://raw.githubusercontent.com/ErlanggaDev-Studios/Tinta/main/android/fontpacks/packs/klasik.tintafont"
+      ]
+    },
+    {
+      "key": "puisi",
+      "label": "Puisi & Surat",
+      "detail": "Tipis dan anggun untuk puisi, surat, dan fragmen pendek.",
+      "fonts": [
+        "Cormorant Garamond",
+        "Spectral",
+        "IM Fell English"
+      ],
+      "bytes": 950588,
+      "sha256": "77be4ea8e1acda749470e70af790f26c0e68908e9a15a54204ba5271ac5f06a7",
+      "url": [
+        "https://raw.githubusercontent.com/ErlanggaDev-Studios/Tinta/main/android/fontpacks/packs/puisi.tintafont"
+      ]
+    },
+    {
+      "key": "catatan",
+      "label": "Tulisan Cepat",
+      "detail": "Bentuk huruf sangat jelas. Nyaman untuk menulis lama.",
+      "fonts": [
+        "Atkinson Hyperlegible"
+      ],
+      "bytes": 93247,
+      "sha256": "3b287d8029997205150d04fba8d2948e218eaa254ea2f97fff83c492833c9cad",
+      "url": [
+        "https://raw.githubusercontent.com/ErlanggaDev-Studios/Tinta/main/android/fontpacks/packs/catatan.tintafont"
+      ]
+    },
+    {
+      "key": "nonfiksi",
+      "label": "Naskah Klasik",
+      "detail": "Kokoh untuk non-fiksi, esai, dan catatan panjang.",
+      "fonts": [
+        "Fraunces",
+        "Bitter"
+      ],
+      "bytes": 285060,
+      "sha256": "7adaa7d366105071ec2c2b898caad495d68100389af2577f16196fe33dcee481",
+      "url": [
+        "https://raw.githubusercontent.com/ErlanggaDev-Studios/Tinta/main/android/fontpacks/packs/nonfiksi.tintafont"
+      ]
+    },
+    {
+      "key": "judul",
+      "label": "Aksen Judul",
+      "detail": "Untuk judul bab dan judul buku yang kuat.",
+      "fonts": [
+        "Josefin Sans",
+        "Cinzel",
+        "Fraunces"
+      ],
+      "bytes": 197241,
+      "sha256": "eff23ea75ef133678c84501f6d0452025ba3c0f2fedc2e33b33f501c45bb042d",
+      "url": [
+        "https://raw.githubusercontent.com/ErlanggaDev-Studios/Tinta/main/android/fontpacks/packs/judul.tintafont"
+      ]
+    }
+  ]
+}

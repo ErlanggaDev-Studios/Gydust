@@ -39,12 +39,13 @@ Aksen Judul. Semua font berlisensi SIL Open Font License.
   WiFi sendiri.
 - Berkas paket diperiksa dengan SHA-256 sebelum dipasang. Berkas rusak ditolak utuh.
 - Setelah terpasang, font muncul di editor (Setelan → Jenis huruf editor) dan di ekspor.
-- Paket diunduh dari tag rilis **`fontpack-v1`**. Jangan hapus tag itu. Lihat [`RULE.md`](RULE.md).
+- Berkas paket ada di repo, di [`android/fontpacks/packs/`](android/fontpacks/packs/), dan
+  diunduh dari `raw.githubusercontent.com`. Jangan hapus folder itu. Lihat [`RULE.md`](RULE.md).
 
 Membangun ulang paket:
 
 ```bash
-python3 android/fontpacks/make_packs.py <folder-sumber-font> android/fontpacks/out
+python3 android/fontpacks/make_packs.py <folder-sumber-font>
 ```
 
 ## Build native

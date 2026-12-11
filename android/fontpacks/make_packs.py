@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Bangun paket font Tinta (.tintafont) dan packs.json.
 
-Jalankan: python3 android/fontpacks/make_packs.py <folder-sumber> <folder-keluar>
+Jalankan dari akar repo:
+  python3 android/fontpacks/make_packs.py <folder-sumber> [folder-keluar]
+
+Bawaan folder-keluar adalah android/fontpacks/packs, yang ikut di-commit.
+Setelah membangun ulang, commit berkasnya ke main.
 
 <folder-sumber> berisi subfolder per font dari https://github.com/google/fonts
 (lisensi SIL Open Font License, teksnya ada di OFL.txt tiap subfolder).
@@ -53,6 +57,12 @@ FONTS = {
         "regular": "JosefinSans.ttf", "italic": "JosefinSans-Italic.ttf"}),
     "Cinzel": ("cinzel", {"regular": "Cinzel.ttf"}),
 }
+
+# Berkas paket ada di repo, jadi unduhan membaca raw.githubusercontent.com.
+PACK_BASE = (
+    "https://raw.githubusercontent.com/ErlanggaDev-Studios/Tinta/main/"
+    "android/fontpacks/packs/"
+)
 
 PACKS = [
     ("klasik", "Klasik Buku", "Novel dan naskah sastra. Bersih, hangat, tegas.",
@@ -147,9 +157,10 @@ def fix_style(path: Path, data: bytes, family: str, gaya: str) -> bytes:
 
 
 def main() -> None:
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (2, 3):
         raise SystemExit(__doc__)
-    src, out = Path(sys.argv[1]), Path(sys.argv[2])
+    src = Path(sys.argv[1])
+    out = Path(sys.argv[2]) if len(sys.argv) == 3 else Path("android/fontpacks/packs")
     out.mkdir(parents=True, exist_ok=True)
 
     files = {}
@@ -181,7 +192,8 @@ def main() -> None:
         data = target.read_bytes()
         catalog.append({
             "key": key, "label": label, "detail": detail, "fonts": names,
-            "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "url": [],
+            "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+            "url": [PACK_BASE + target.name],
         })
         print(f"{target.name:22} {len(data):>9} bytes  {len(names)} huruf")
 
