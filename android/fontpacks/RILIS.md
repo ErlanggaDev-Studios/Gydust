@@ -11,8 +11,11 @@ https://github.com/ErlanggaDev-Studios/Tinta/releases/download/fontpack-v1/nonfi
 https://github.com/ErlanggaDev-Studios/Tinta/releases/download/fontpack-v1/judul.tintafont
 ```
 
-Rilis itu belum ada. Sampai keenam berkas diunggah, layar **Setelan → Paket font**
-menampilkan "Gagal memuat".
+**Status: rilis sudah terbit (11 Desember 2026).** Keenam alamat di atas membalas
+`200`, dan SHA-256 berkas yang terunduh cocok dengan `packs.json`. Langkah di bawah
+hanya perlu diulang bila isi paket berubah (pakai tag baru).
+
+Kalau rilis ini hilang, layar **Setelan → Paket font** menampilkan "Gagal memuat".
 
 ## Berkas yang harus diunggah
 
