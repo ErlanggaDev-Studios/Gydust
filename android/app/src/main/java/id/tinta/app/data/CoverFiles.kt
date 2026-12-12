@@ -16,6 +16,7 @@ import java.util.UUID
  */
 object CoverFiles {
     private const val MAX_WIDTH = 1200
+    private const val SOURCE_WIDTH = 1600
 
     private fun folder(context: Context, bookId: String) =
         File(File(context.filesDir, "covers"), bookId)
@@ -51,19 +52,59 @@ object CoverFiles {
         if (scaled !== decoded) scaled.recycle()
         decoded.recycle()
 
-        val dir = folder(context, bookId)
-        dir.mkdirs()
         val name = "sampul-${UUID.randomUUID()}.jpg"
+        write(context, bookId, name, out.toByteArray())
+        return name
+    }
+
+    /**
+     * Simpan gambar asli sebelum dipotong, supaya potongannya bisa diatur ulang.
+     * Nama berkas diturunkan dari nama sampul.
+     */
+    fun saveSource(context: Context, bookId: String, coverName: String, image: ByteArray) {
+        val bitmap = decode(image, SOURCE_WIDTH) ?: return
+        val out = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+        bitmap.recycle()
+        write(context, bookId, sourceName(coverName), out.toByteArray())
+    }
+
+    /** Nama berkas gambar asli untuk sebuah nama sampul. */
+    fun sourceName(coverName: String): String =
+        "asli-" + coverName.removePrefix("sampul-")
+
+    private fun write(context: Context, bookId: String, name: String, bytes: ByteArray) {
+        folder(context, bookId).mkdirs()
         val atomic = AtomicFile(file(context, bookId, name))
         val stream = atomic.startWrite()
         try {
-            stream.write(out.toByteArray())
+            stream.write(bytes)
             atomic.finishWrite(stream)
         } catch (error: Exception) {
             atomic.failWrite(stream)
             throw error
         }
-        return name
+    }
+
+    private fun decode(image: ByteArray, maxWidth: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(image, 0, image.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= maxWidth) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        val decoded = BitmapFactory.decodeByteArray(image, 0, image.size, options) ?: return null
+        val scale = (maxWidth.toFloat() / decoded.width).coerceAtMost(1f)
+        return if (scale < 1f) {
+            Bitmap.createScaledBitmap(
+                decoded,
+                (decoded.width * scale).toInt().coerceAtLeast(1),
+                (decoded.height * scale).toInt().coerceAtLeast(1),
+                true,
+            ).also { decoded.recycle() }
+        } else {
+            decoded
+        }
     }
 
     fun read(context: Context, bookId: String, name: String): ByteArray? {

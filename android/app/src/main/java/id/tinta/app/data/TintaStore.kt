@@ -170,11 +170,16 @@ class TintaStore(context: Context) {
         }
     }
 
-    /** Simpan berkas gambar sampul lalu pasang ke buku. Gagal membaca gambar mengembalikan null. */
-    fun setBookCover(id: String, image: ByteArray): Boolean {
+    /**
+     * Simpan berkas gambar sampul lalu pasang ke buku.
+     * [source] adalah gambar asli sebelum dipotong; dipakai untuk mengatur ulang potongan.
+     * Gagal membaca gambar mengembalikan false.
+     */
+    fun setBookCover(id: String, image: ByteArray, source: ByteArray? = null): Boolean {
         if (book(id) == null) return false
         val name = runCatching { CoverFiles.save(appContext, id, image) }.getOrNull() ?: return false
         val previous = book(id)?.coverImage.orEmpty()
+        if (source != null) runCatching { CoverFiles.saveSource(appContext, id, name, source) }
         update { data ->
             data.copy(
                 books = data.books.map {
@@ -182,8 +187,19 @@ class TintaStore(context: Context) {
                 }
             )
         }
-        if (previous.isNotBlank() && previous != name) CoverFiles.delete(appContext, id, previous)
+        if (previous.isNotBlank() && previous != name) {
+            CoverFiles.delete(appContext, id, previous)
+            CoverFiles.delete(appContext, id, CoverFiles.sourceName(previous))
+        }
         return true
+    }
+
+    /** Gambar asli sampul untuk mengatur ulang potongan, atau sampulnya sendiri bila tidak ada. */
+    fun coverSource(id: String): ByteArray? {
+        val name = book(id)?.coverImage.orEmpty()
+        if (name.isBlank()) return null
+        return CoverFiles.read(appContext, id, CoverFiles.sourceName(name))
+            ?: CoverFiles.read(appContext, id, name)
     }
 
     fun removeBookCover(id: String) {
@@ -197,6 +213,7 @@ class TintaStore(context: Context) {
             )
         }
         CoverFiles.delete(appContext, id, previous)
+        CoverFiles.delete(appContext, id, CoverFiles.sourceName(previous))
     }
 
     fun deleteBook(id: String) {

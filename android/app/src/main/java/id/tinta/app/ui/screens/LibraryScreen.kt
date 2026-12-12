@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.HideImage
@@ -65,6 +66,7 @@ import id.tinta.app.export.BookExport
 import id.tinta.app.export.ExportCoverStore
 import id.tinta.app.ui.components.BookCover
 import id.tinta.app.ui.components.ConfirmDialog
+import id.tinta.app.ui.components.CoverCropDialog
 import id.tinta.app.ui.components.EmptyPanel
 import id.tinta.app.ui.components.ExportSheet
 import id.tinta.app.ui.components.IconAction
@@ -90,6 +92,9 @@ fun LibraryScreen(
     var editing by remember { mutableStateOf<Book?>(null) }
     var deleting by remember { mutableStateOf<Book?>(null) }
     var exporting by remember { mutableStateOf<Book?>(null) }
+    // Buku dan gambar yang sedang diatur potongannya sebelum disimpan sebagai sampul.
+    var cropTarget by remember { mutableStateOf<Book?>(null) }
+    var cropBytes by remember { mutableStateOf<ByteArray?>(null) }
 
     val lastChapter = data.settings.lastDocId?.let { id ->
         data.chapters.firstOrNull { it.id == id && it.deletedAt == null }
@@ -111,8 +116,9 @@ fun LibraryScreen(
         }.getOrNull()
         if (bytes == null) {
             Toast.makeText(context, "Gambar tidak bisa dibaca.", Toast.LENGTH_LONG).show()
-        } else if (!store.setBookCover(target.id, bytes)) {
-            Toast.makeText(context, "Berkas ini bukan gambar yang didukung.", Toast.LENGTH_LONG).show()
+        } else {
+            cropTarget = target
+            cropBytes = bytes
         }
     }
 
@@ -187,6 +193,15 @@ fun LibraryScreen(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                             )
                         },
+                        onAdjustCover = {
+                            val source = store.coverSource(book.id)
+                            if (source == null) {
+                                Toast.makeText(context, "Gambar sampul tidak terbaca.", Toast.LENGTH_LONG).show()
+                            } else {
+                                cropTarget = book
+                                cropBytes = source
+                            }
+                        },
                         onRemoveCover = { store.removeBookCover(book.id) },
                         onExport = {
                             ExportCoverStore.load(context, book, store.authorFor(book))
@@ -222,6 +237,28 @@ fun LibraryScreen(
                 }
             }
         }
+    }
+
+    val pendingCrop = cropBytes
+    val cropBook = cropTarget
+    if (pendingCrop != null && cropBook != null) {
+        CoverCropDialog(
+            image = pendingCrop,
+            onCancel = {
+                cropTarget = null
+                cropBytes = null
+            },
+            onConfirm = { cropped ->
+                cropTarget = null
+                cropBytes = null
+                val saved = store.setBookCover(cropBook.id, cropped, pendingCrop)
+                Toast.makeText(
+                    context,
+                    if (saved) "Sampul dipasang." else "Sampul tidak bisa disimpan.",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            },
+        )
     }
 
     exporting?.let { book ->
@@ -322,6 +359,7 @@ private fun BookRow(
     onClick: () -> Unit,
     onEdit: () -> Unit,
     onCover: () -> Unit,
+    onAdjustCover: () -> Unit,
     onRemoveCover: () -> Unit,
     onExport: () -> Unit,
     onDelete: () -> Unit,
@@ -398,6 +436,14 @@ private fun BookRow(
                     },
                 )
                 if (book.coverImage.isNotBlank()) {
+                    DropdownMenuItem(
+                        text = { Text("Atur potongan sampul…", color = colors.ink) },
+                        leadingIcon = { Icon(Icons.Default.Crop, null, tint = colors.muted) },
+                        onClick = {
+                            menu = false
+                            onAdjustCover()
+                        },
+                    )
                     DropdownMenuItem(
                         text = { Text("Hapus gambar sampul", color = colors.ink) },
                         leadingIcon = { Icon(Icons.Default.HideImage, null, tint = colors.muted) },
