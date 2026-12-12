@@ -273,36 +273,37 @@ fun BookCover(book: Book, modifier: Modifier = Modifier) {
             .background(Brush.linearGradient(gradient)),
     ) {
         if (book.coverImage.isNotBlank()) {
+            // Sampul milik pengguna tampil apa adanya, tanpa huruf awal atau label tinta.
             CoverArt(
                 bookId = book.id,
                 name = book.coverImage,
                 modifier = Modifier.matchParentSize(),
             )
-            Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.18f)))
+        } else {
+            Box(
+                Modifier
+                    .fillMaxHeight()
+                    .width(3.dp)
+                    .background(Color.White.copy(alpha = 0.22f)),
+            )
+            Text(
+                text = book.title.trim().take(1).uppercase(),
+                color = Color(0xFFFFFCF5),
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 22.sp,
+                modifier = Modifier.align(Alignment.Center),
+            )
+            Text(
+                text = "tinta",
+                color = Color.White.copy(alpha = 0.62f),
+                fontSize = 7.sp,
+                letterSpacing = 1.sp,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(5.dp),
+            )
         }
-        Box(
-            Modifier
-                .fillMaxHeight()
-                .width(3.dp)
-                .background(Color.White.copy(alpha = 0.22f)),
-        )
-        Text(
-            text = book.title.trim().take(1).uppercase(),
-            color = Color(0xFFFFFCF5),
-            fontFamily = FontFamily.Serif,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 22.sp,
-            modifier = Modifier.align(Alignment.Center),
-        )
-        Text(
-            text = "tinta",
-            color = Color.White.copy(alpha = 0.62f),
-            fontSize = 7.sp,
-            letterSpacing = 1.sp,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(5.dp),
-        )
     }
 }
 
