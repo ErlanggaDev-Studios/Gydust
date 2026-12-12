@@ -112,8 +112,8 @@ object PdfExport {
         startPage()
         if (cover == null) {
             drawBlock(document.title.ifBlank { "Tanpa judul" }, paint(24f, theme.ink, faces, bold = true), 0f, 4f)
-            drawBlock(document.author, paint(10f, theme.muted, faces), 0f, 18f)
         }
+        drawBlock(document.author, paint(10f, theme.muted, faces), 0f, 18f)
 
         document.sections.forEachIndexed { index, section ->
             if (index > 0) {

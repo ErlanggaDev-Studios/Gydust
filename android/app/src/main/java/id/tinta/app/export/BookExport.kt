@@ -23,10 +23,12 @@ object BookExport {
         val sections = ordered.mapIndexed { index, chapter ->
             section(chapter.title.ifBlank { "Bab ${index + 1}" }, chapter)
         }
+        val author = ExportCoverStore.author ?: "Tanpa penulis"
         return ExportDocument(
             title = book.title.ifBlank { "Tanpa judul" },
+            author = author,
             sections = sections,
-            cover = cover(book),
+            cover = cover(book, author),
         )
     }
 
@@ -43,11 +45,11 @@ object BookExport {
      * Sampul buku untuk ekspor. Gambar diisi lewat [ExportCoverStore] oleh
      * lembar ekspor, karena penyusunan dokumen tidak memegang Context.
      */
-    fun cover(book: Book): ExportCover {
+    fun cover(book: Book, author: String): ExportCover {
         val gradient = CoverGradients[Math.floorMod(book.cover, CoverGradients.size)]
         return ExportCover(
             title = book.title.ifBlank { "Tanpa judul" },
-            author = "Tinta",
+            author = author,
             colorTop = gradient.first().toArgb(),
             colorBottom = gradient.last().toArgb(),
             ink = Color.WHITE,

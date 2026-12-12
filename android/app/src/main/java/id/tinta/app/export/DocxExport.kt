@@ -47,6 +47,10 @@ object DocxExport {
         out.append(" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>")
         if (hasCover) out.append(coverParagraph(document))
         out.append(paragraph("Title", null, run(Text.escapeHtml(document.title.ifBlank { "Tanpa judul" }), bold = true)))
+        out.append(
+            "<w:p><w:pPr><w:pStyle w:val=\"Byline\"/></w:pPr><w:r><w:rPr><w:i/></w:rPr>" +
+                "<w:t xml:space=\"preserve\">${Text.escapeHtml(document.author)}</w:t></w:r></w:p>"
+        )
         for (section in document.sections) {
             val repeatedTitle = document.sections.size == 1 && section.title == document.title
             if (!repeatedTitle && section.title.isNotBlank()) {
@@ -168,7 +172,7 @@ object DocxExport {
         <w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="300" w:lineRule="auto"/></w:pPr></w:pPrDefault>
         </w:docDefaults>
         <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>
-        <w:style w:type="paragraph" w:styleId="Body"><w:name w:val="Body Text"/><w:basedOn w:val="Normal"/><w:qFormat/></w:style>
+        <w:style w:type="paragraph" w:styleId="Byline"><w:name w:val="Byline"/><w:basedOn w:val="Normal"/><w:next w:val="Body"/>\n        <w:pPr><w:spacing w:after="360"/></w:pPr><w:rPr><w:i/><w:color w:val="6B6154"/><w:sz w:val="26"/></w:rPr></w:style>\n        <w:style w:type="paragraph" w:styleId="Body"><w:name w:val="Body Text"/><w:basedOn w:val="Normal"/><w:qFormat/></w:style>
         <w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:next w:val="Body"/><w:qFormat/>
         <w:pPr><w:spacing w:before="240" w:after="240"/></w:pPr><w:rPr><w:b/><w:sz w:val="56"/><w:szCs w:val="56"/></w:rPr></w:style>
         <w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Body"/><w:qFormat/>

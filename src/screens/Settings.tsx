@@ -42,6 +42,7 @@ export function SettingsScreen() {
   const [resetOpen, setResetOpen] = useState(false);
   const [newPhrase, setNewPhrase] = useState("");
   const [goalDraft, setGoalDraft] = useState(String(settings.dailyGoal));
+  const profile = settings.profile;
 
   useEffect(() => {
     setGoalDraft(String(settings.dailyGoal));
@@ -90,6 +91,49 @@ export function SettingsScreen() {
         title="Setelan"
         subtitle="Atur tampilan menulis, target harian, dan cadangan. Tidak ada opsi yang dikunci di balik pembayaran."
       />
+
+      <section className="settings-section">
+        <header className="settings-head">
+          <h2>Profil penulis</h2>
+          <p className="hint">
+            Nama pena dipakai sebagai penulis di sampul dan berkas ekspor buku yang belum punya nama
+            penulis sendiri.
+          </p>
+        </header>
+        <div className="profile-fields">
+          <label className="field">
+            <span className="label">Nama pena</span>
+            <input
+              className="input"
+              value={profile.penName}
+              onChange={(event) => actions.updateProfile({ penName: event.target.value.slice(0, 60) })}
+              placeholder="Nama yang tercetak di buku"
+              maxLength={60}
+            />
+          </label>
+          <label className="field">
+            <span className="label">Nama lengkap (opsional)</span>
+            <input
+              className="input"
+              value={profile.fullName}
+              onChange={(event) => actions.updateProfile({ fullName: event.target.value.slice(0, 80) })}
+              placeholder="Nama asli untuk catatanmu"
+              maxLength={80}
+            />
+          </label>
+          <label className="field">
+            <span className="label">Tentang penulis (opsional)</span>
+            <textarea
+              className="input"
+              rows={3}
+              value={profile.bio}
+              onChange={(event) => actions.updateProfile({ bio: event.target.value.slice(0, 300) })}
+              placeholder="Satu atau dua kalimat"
+              maxLength={300}
+            />
+          </label>
+        </div>
+      </section>
 
       <section className="unlock-card">
         <div className="unlock-top">

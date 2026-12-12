@@ -111,7 +111,10 @@ object ImageExport {
             }
         }
 
-        add(document.title.ifBlank { "Tanpa judul" }, paint(52f, theme.ink, faces, bold = true), 0, 12)
+        // Dengan sampul, judul dan penulis sudah tercetak di sana.
+        if (document.cover == null) {
+            add(document.title.ifBlank { "Tanpa judul" }, paint(52f, theme.ink, faces, bold = true), 0, 12)
+        }
         add(document.author, paint(22f, theme.muted, faces), 0, 44)
 
         document.sections.forEachIndexed { index, section ->

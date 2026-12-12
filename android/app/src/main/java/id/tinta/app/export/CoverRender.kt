@@ -66,8 +66,9 @@ object CoverRender {
             typeface = faces.face(bold = true, italic = false)
             isSubpixelText = true
         }
+        val textWidth = (width * 0.8f).toInt().coerceAtLeast(1)
         val layout = StaticLayout.Builder
-            .obtain(cover.title, 0, cover.title.length, titlePaint, (width * 0.8f).toInt())
+            .obtain(cover.title, 0, cover.title.length, titlePaint, textWidth)
             .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER)
             .setLineSpacing(0f, 1.1f)
             .build()
@@ -75,6 +76,29 @@ object CoverRender {
         canvas.translate(left + width / 2f - (width * 0.8f) / 2f, top + height * 0.3f)
         layout.draw(canvas)
         canvas.restore()
+
+        if (cover.author.isNotBlank()) {
+            val authorPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = (width * 0.055f).coerceIn(8f, 20f)
+                color = cover.ink
+                alpha = 210
+                typeface = faces.face(bold = false, italic = false)
+                letterSpacing = 0.04f
+            }
+            val author = StaticLayout.Builder
+                .obtain(cover.author, 0, cover.author.length, authorPaint, textWidth)
+                .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER)
+                .setLineSpacing(0f, 1.1f)
+                .build()
+            canvas.save()
+            canvas.translate(
+                left + width / 2f - (width * 0.8f) / 2f,
+                (top + height * 0.3f + layout.height + height * 0.03f)
+                    .coerceAtMost(top + height * 0.75f),
+            )
+            author.draw(canvas)
+            canvas.restore()
+        }
 
         val markPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = cover.ink

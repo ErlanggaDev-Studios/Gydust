@@ -14,6 +14,8 @@ data class Volume(
 data class Book(
     val id: String,
     val title: String,
+    /** Nama penulis di sampul dan berkas ekspor. Kosong berarti ikut nama pena di profil. */
+    val author: String = "",
     val tags: List<String> = emptyList(),
     val cover: Int = 0,
     /** Nama berkas gambar sampul di folder `covers`, kosong berarti sampul warna. */
@@ -91,6 +93,17 @@ data class Settings(
     val seenExportFontTip: Boolean = false,
     /** Kunci font terpasang untuk editor. Kosong berarti ikut [font]. */
     val editorFontKey: String = "",
+    /** Profil penulis dipakai sebagai nama penulis bawaan di setiap buku. */
+    val profile: AuthorProfile = AuthorProfile(),
+)
+
+@Serializable
+data class AuthorProfile(
+    /** Nama yang dicetak di sampul dan berkas ekspor. */
+    val penName: String = "",
+    /** Nama asli. Hanya untuk catatan pemilik profil. */
+    val fullName: String = "",
+    val bio: String = "",
 )
 
 @Serializable

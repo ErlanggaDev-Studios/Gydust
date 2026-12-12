@@ -84,6 +84,7 @@ fun SettingsScreen(
     val colors = LocalTintaColors.current
     val context = LocalContext.current
     val settings = data.settings
+    val profile = settings.profile
     var confirmReset by remember { mutableStateOf(false) }
     var importText by remember { mutableStateOf<String?>(null) }
     var backupText by remember { mutableStateOf("") }
@@ -199,6 +200,49 @@ fun SettingsScreen(
                         "Riwayat, pencarian, Markdown, ekspor, dan seluruh tema terbuka tanpa akun, iklan, atau kunci fitur.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.muted,
+                    )
+                }
+            }
+
+            item { SectionLabel("Profil penulis") }
+            item {
+                SettingCard {
+                    Text("Nama pena", style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Nama ini dipakai sebagai penulis di sampul dan berkas ekspor buku yang belum " +
+                            "punya nama penulis sendiri.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.muted,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    TintaTextField(
+                        value = profile.penName,
+                        onValueChange = { value ->
+                            store.updateProfile { it.copy(penName = value.take(60)) }
+                        },
+                        label = "Nama pena",
+                        placeholder = "Nama yang tercetak di buku",
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    TintaTextField(
+                        value = profile.fullName,
+                        onValueChange = { value ->
+                            store.updateProfile { it.copy(fullName = value.take(80)) }
+                        },
+                        label = "Nama lengkap (opsional)",
+                        placeholder = "Nama asli untuk catatanmu",
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    TintaTextField(
+                        value = profile.bio,
+                        onValueChange = { value ->
+                            store.updateProfile { it.copy(bio = value.take(300)) }
+                        },
+                        label = "Tentang penulis (opsional)",
+                        placeholder = "Satu atau dua kalimat",
+                        singleLine = false,
+                        minLines = 3,
                     )
                 }
             }

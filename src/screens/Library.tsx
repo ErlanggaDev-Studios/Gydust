@@ -175,7 +175,7 @@ export function LibraryScreen() {
                   <BookCover title={book.title} color={book.color} image={book.coverImage} />
                   <div className="book-card-body">
                     <h2 className="book-card-title">{book.title}</h2>
-                    <p className="book-card-author">{book.author || "Tanpa penulis"}</p>
+                    <p className="book-card-author">{actions.authorOf(book)}</p>
                     <p className="book-card-meta">
                       {stats.count} naskah · {formatNumber(stats.words)} kata
                     </p>

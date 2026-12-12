@@ -45,6 +45,14 @@ export interface Snapshot {
   createdAt: number;
 }
 
+export interface AuthorProfile {
+  /** Nama yang tercetak di sampul dan berkas ekspor. */
+  penName: string;
+  /** Nama asli untuk catatan pemilik profil. */
+  fullName: string;
+  bio: string;
+}
+
 export interface Settings {
   theme: ThemeId;
   font: FontId;
@@ -57,6 +65,7 @@ export interface Settings {
   dailyGoal: number;
   phrases: string[];
   lastDocId: string | null;
+  profile: AuthorProfile;
 }
 
 export interface AppData {

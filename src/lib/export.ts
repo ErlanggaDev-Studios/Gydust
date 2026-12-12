@@ -22,7 +22,7 @@ function docBodyHtml(doc: Doc): string {
     .join("\n");
 }
 
-function standaloneHtml(doc: Doc, bookTitle: string, forPrint: boolean): string {
+function standaloneHtml(doc: Doc, bookTitle: string, author: string, forPrint: boolean): string {
   const title = docTitle(doc);
   return `<!doctype html>
 <html lang="id">
@@ -72,7 +72,7 @@ ${forPrint ? `<div class="print-bar"><span>Pratinjau cetak — pilih “Simpan s
 <main class="page">
   <p class="meta">${escapeHtml(bookTitle)}</p>
   <h1>${escapeHtml(title)}</h1>
-  <p class="byline">${formatDate(doc.updatedAt)} · ${countWords(doc.body).toLocaleString("id-ID")} kata</p>
+  <p class="byline">${escapeHtml(author)} · ${formatDate(doc.updatedAt)} · ${countWords(doc.body).toLocaleString("id-ID")} kata</p>
   <article>${docBodyHtml(doc)}</article>
   <p class="footer">Ditulis dengan Tinta — menulis tanpa kehilangan.</p>
 </main>
@@ -80,7 +80,12 @@ ${forPrint ? `<div class="print-bar"><span>Pratinjau cetak — pilih “Simpan s
 </html>`;
 }
 
-export function exportDoc(doc: Doc, bookTitle: string, format: "txt" | "md" | "html"): void {
+export function exportDoc(
+  doc: Doc,
+  bookTitle: string,
+  format: "txt" | "md" | "html",
+  author = "Tinta",
+): void {
   const base = slugify(docTitle(doc));
   if (format === "txt") {
     downloadFile(`${base}.txt`, doc.markdown ? stripMarkdown(doc.body) : doc.body, "text/plain");
@@ -90,11 +95,11 @@ export function exportDoc(doc: Doc, bookTitle: string, format: "txt" | "md" | "h
     downloadFile(`${base}.md`, `# ${docTitle(doc)}\n\n${doc.body}\n`, "text/markdown");
     return;
   }
-  downloadFile(`${base}.html`, standaloneHtml(doc, bookTitle, false), "text/html");
+  downloadFile(`${base}.html`, standaloneHtml(doc, bookTitle, author, false), "text/html");
 }
 
-export function openPrintView(doc: Doc, bookTitle: string): void {
-  const html = standaloneHtml(doc, bookTitle, true);
+export function openPrintView(doc: Doc, bookTitle: string, author = "Tinta"): void {
+  const html = standaloneHtml(doc, bookTitle, author, true);
   const blob = new Blob([html], { type: "text/html;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const opened = window.open(url, "_blank");
@@ -149,6 +154,7 @@ export function exportLibrary(books: Book[], volumes: Volume[], docs: Doc[]): vo
 interface ImageOptions {
   doc: Doc;
   bookTitle: string;
+  author: string;
 }
 
 function readColor(name: string, fallback: string): string {
@@ -178,7 +184,7 @@ function wrapText(
   return lines.length > 0 ? lines : [""];
 }
 
-export async function exportDocImage({ doc, bookTitle }: ImageOptions): Promise<void> {
+export async function exportDocImage({ doc, bookTitle, author }: ImageOptions): Promise<void> {
   await document.fonts.ready;
 
   const canvas = document.createElement("canvas");
@@ -247,7 +253,7 @@ export async function exportDocImage({ doc, bookTitle }: ImageOptions): Promise<
   context.fillStyle = muted;
   y += 20;
   context.fillText(
-    `${bookTitle.toUpperCase()} · ${countWords(doc.body).toLocaleString("id-ID")} KATA`,
+    `${bookTitle.toUpperCase()} · ${author.toUpperCase()} · ${countWords(doc.body).toLocaleString("id-ID")} KATA`,
     padding,
     y,
   );

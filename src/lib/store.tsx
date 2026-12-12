@@ -10,6 +10,7 @@ import {
 } from "react";
 import type {
   AppData,
+  AuthorProfile,
   Book,
   Doc,
   Settings,
@@ -60,6 +61,9 @@ export interface Actions {
   snapshot: (docId: string, reason: SnapshotReason) => void;
   restoreSnapshot: (snapshotId: string) => void;
   updateSettings: (patch: Partial<Settings>) => void;
+  updateProfile: (patch: Partial<AuthorProfile>) => void;
+  /** Nama penulis untuk sampul dan ekspor: nama di buku, lalu nama pena, terakhir "Tanpa penulis". */
+  authorOf: (book: Book) => string;
   importData: (raw: string) => { ok: true } | { ok: false; error: string };
   resetData: () => void;
 }
@@ -70,6 +74,17 @@ interface StoreValue {
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
+
+/** Profil dari cadangan lama boleh tidak ada; isi kosong dipakai sebagai gantinya. */
+function parseProfile(raw: unknown, fallback: AuthorProfile): AuthorProfile {
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  if (!isRecord(raw)) return { ...fallback };
+  return {
+    penName: text(raw.penName),
+    fullName: text(raw.fullName),
+    bio: text(raw.bio),
+  };
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -112,6 +127,7 @@ function normalize(input: unknown): AppData {
     dailyGoal: clamp(Number(rawSettings.dailyGoal), 50, 10_000, base.settings.dailyGoal),
     phrases: phrases.length > 0 ? phrases : base.settings.phrases,
     lastDocId: typeof rawSettings.lastDocId === "string" ? rawSettings.lastDocId : null,
+    profile: parseProfile(rawSettings.profile, base.settings.profile),
   };
 
   const books: Book[] = (Array.isArray(input.books) ? input.books : []).flatMap((item) => {
@@ -665,6 +681,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setData((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
     };
 
+    const updateProfile: Actions["updateProfile"] = (patch) => {
+      setData((prev) => ({
+        ...prev,
+        settings: { ...prev.settings, profile: { ...prev.settings.profile, ...patch } },
+      }));
+    };
+
+    const authorOf: Actions["authorOf"] = (book) => {
+      const bookAuthor = book.author.trim();
+      if (bookAuthor) return bookAuthor;
+      const state = dataRef.current;
+      return state.settings.profile.penName.trim() || "Tanpa penulis";
+    };
+
     const importData: Actions["importData"] = (raw) => {
       try {
         const parsed: unknown = JSON.parse(raw);
@@ -714,6 +744,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       snapshot,
       restoreSnapshot,
       updateSettings,
+      updateProfile,
+      authorOf,
       importData,
       resetData,
     };

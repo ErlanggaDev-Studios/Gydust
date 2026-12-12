@@ -15,7 +15,13 @@ object ExportCoverStore {
     var image: ByteArray? = null
         private set
 
-    fun load(context: Context, book: Book) {
+    /** Nama penulis dari profil atau dari buku, dihitung sebelum dokumen disusun. */
+    @Volatile
+    var author: String? = null
+        private set
+
+    fun load(context: Context, book: Book, author: String) {
+        this.author = author
         image = book.coverImage
             .takeIf { it.isNotBlank() }
             ?.let { name -> runCatching { CoverFiles.read(context, book.id, name) }.getOrNull() }
@@ -23,5 +29,6 @@ object ExportCoverStore {
 
     fun clear() {
         image = null
+        author = null
     }
 }

@@ -52,7 +52,11 @@ object EpubExport {
             put(zip, "OEBPS/style.css", style(font != null))
             sections.forEachIndexed { index, section ->
                 val repeatedTitle = sections.size == 1 && section.title == document.title
-                put(zip, "OEBPS/text/s${index + 1}.xhtml", chapterXhtml(document, section, repeatedTitle))
+                put(
+                zip,
+                "OEBPS/text/s${index + 1}.xhtml",
+                chapterXhtml(document, section, repeatedTitle, index == 0),
+            )
             }
         }
         return out.toByteArray()
@@ -132,7 +136,12 @@ object EpubExport {
         append("</ol>\n</nav>\n</body>\n</html>\n")
     }
 
-    private fun chapterXhtml(document: ExportDocument, section: ExportSection, repeatedTitle: Boolean): String {
+    private fun chapterXhtml(
+        document: ExportDocument,
+        section: ExportSection,
+        repeatedTitle: Boolean,
+        first: Boolean,
+    ): String {
         val title = section.title.ifBlank { "Tanpa judul" }
         return buildString {
             append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
@@ -145,6 +154,10 @@ object EpubExport {
                 append("<h1>").append(Text.escapeHtml(title)).append("</h1>\n")
             } else {
                 append("<h1>").append(Text.escapeHtml(document.title.ifBlank { title })).append("</h1>\n")
+            }
+            // Penulis dicetak di halaman pertama supaya langsung terlihat saat membuka EPUB.
+            if (first) {
+                append("<p class=\"byline\">").append(Text.escapeHtml(document.author)).append("</p>\n")
             }
             append(MarkdownHtml.bodyHtml(MarkdownHtml.blocks(section.markdown)))
             append("</section>\n</body>\n</html>\n")
@@ -160,7 +173,8 @@ object EpubExport {
         }
         return face + """
         body{font-family:$family;line-height:1.7;margin:0;padding:1.4em;color:#241f18;}
-        h1{font-size:1.7em;line-height:1.25;margin:0 0 1em;}
+        h1{font-size:1.7em;line-height:1.25;margin:0 0 .4em;}
+        .byline{font-style:italic;color:#5a5142;margin:0 0 1.6em;}
         h2{font-size:1.35em;margin:1.6em 0 .6em;}
         h3{font-size:1.15em;margin:1.3em 0 .5em;}
         p{margin:0 0 .85em;}

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -95,6 +96,7 @@ fun BookScreen(
     var moveToBook by remember { mutableStateOf<Chapter?>(null) }
     var renameVolume by remember { mutableStateOf<Volume?>(null) }
     var showExport by remember { mutableStateOf(false) }
+    var editAuthor by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     val imagePicker = rememberLauncherForActivityResult(
@@ -176,6 +178,14 @@ fun BookScreen(
                             containerColor = colors.surface,
                         ) {
                             DropdownMenuItem(
+                                text = { Text("Ubah penulis buku…", color = colors.ink) },
+                                leadingIcon = { Icon(Icons.Default.Person, null, tint = colors.muted) },
+                                onClick = {
+                                    showMenu = false
+                                    editAuthor = true
+                                },
+                            )
+                            DropdownMenuItem(
                                 text = { Text("Tambah bagian", color = colors.ink) },
                                 onClick = {
                                     showMenu = false
@@ -212,7 +222,7 @@ fun BookScreen(
                                 leadingIcon = { Icon(Icons.Default.IosShare, null, tint = colors.muted) },
                                 onClick = {
                                     showMenu = false
-                                    ExportCoverStore.load(context, book)
+                                    ExportCoverStore.load(context, book, store.authorFor(book))
                                     showExport = true
                                 },
                             )
@@ -246,6 +256,14 @@ fun BookScreen(
                     BookCover(book, Modifier.width(52.dp).height(70.dp))
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
+                        Text(
+                            store.authorFor(book),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(4.dp))
                         if (book.tags.isNotEmpty()) {
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 book.tags.forEach { TagPill(it) }
@@ -355,6 +373,17 @@ fun BookScreen(
             onSubmit = { title ->
                 store.addVolume(book.id, title)
                 showAddVolume = false
+            },
+        )
+    }
+
+    if (editAuthor) {
+        AuthorDialog(
+            initial = book.author,
+            placeholder = store.authorFor(book),
+            onDismiss = { editAuthor = false },
+            onAuthorChange = { author ->
+                store.updateBook(book.id, book.title, book.tags, book.cover, author)
             },
         )
     }
@@ -727,6 +756,48 @@ private fun AddChapterDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Batal", color = colors.muted) }
+        },
+    )
+}
+
+@Composable
+private fun AuthorDialog(
+    initial: String,
+    placeholder: String,
+    onDismiss: () -> Unit,
+    onAuthorChange: (String) -> Unit,
+) {
+    val colors = LocalTintaColors.current
+    var author by remember(initial) { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        titleContentColor = colors.ink,
+        title = { Text("Penulis buku", style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column {
+                TintaTextField(
+                    value = author,
+                    // Simpan langsung supaya judul dan sampul tidak ikut berubah bila diubah di tempat lain.
+                    onValueChange = { value ->
+                        author = value
+                        onAuthorChange(value)
+                    },
+                    label = "Nama penulis",
+                    placeholder = placeholder,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Kosongkan untuk memakai nama pena dari profil penulis di Setelan.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.muted,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Selesai", color = colors.accent)
+            }
         },
     )
 }

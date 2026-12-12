@@ -176,6 +176,7 @@ fun LibraryScreen(
                     val chapters = data.chapters.filter { it.bookId == book.id && it.deletedAt == null }
                     BookRow(
                         book = book,
+                        author = store.authorFor(book),
                         chapterCount = chapters.size,
                         wordCount = chapters.sumOf { Text.wordCount(it.body) },
                         onClick = { onOpenBook(book.id) },
@@ -188,7 +189,7 @@ fun LibraryScreen(
                         },
                         onRemoveCover = { store.removeBookCover(book.id) },
                         onExport = {
-                            ExportCoverStore.load(context, book)
+                            ExportCoverStore.load(context, book, store.authorFor(book))
                             exporting = book
                         },
                         onDelete = { deleting = book },
@@ -241,13 +242,15 @@ fun LibraryScreen(
                 showCreate = false
                 editing = null
             },
-            onSubmit = { title, tags, cover ->
+            defaultAuthor = data.settings.profile.penName,
+            onSubmit = { title, author, tags, cover ->
                 if (editing == null) {
                     val id = store.createBook(title, tags, cover)
+                    store.updateBook(id, title, tags, cover, author)
                     showCreate = false
                     onOpenBook(id)
                 } else {
-                    store.updateBook(editing!!.id, title, tags, cover)
+                    store.updateBook(editing!!.id, title, tags, cover, author)
                     editing = null
                 }
             },
@@ -313,6 +316,7 @@ private fun ResumeCard(book: Book, chapterTitle: String, updated: String, onClic
 @Composable
 private fun BookRow(
     book: Book,
+    author: String,
     chapterCount: Int,
     wordCount: Int,
     onClick: () -> Unit,
@@ -340,6 +344,13 @@ private fun BookRow(
                 book.title,
                 style = MaterialTheme.typography.titleMedium,
                 color = colors.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                author,
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -420,11 +431,13 @@ private fun BookRow(
 @Composable
 private fun BookEditorDialog(
     initial: Book?,
+    defaultAuthor: String,
     onDismiss: () -> Unit,
-    onSubmit: (String, List<String>, Int) -> Unit,
+    onSubmit: (String, String, List<String>, Int) -> Unit,
 ) {
     val colors = LocalTintaColors.current
     var title by remember(initial?.id) { mutableStateOf(initial?.title.orEmpty()) }
+    var author by remember(initial?.id) { mutableStateOf(initial?.author.orEmpty()) }
     var tags by remember(initial?.id) { mutableStateOf(initial?.tags?.joinToString(", ").orEmpty()) }
     var cover by remember(initial?.id) { mutableIntStateOf(initial?.cover ?: 0) }
 
@@ -446,6 +459,13 @@ private fun BookEditorDialog(
                     onValueChange = { title = it },
                     label = "Judul buku",
                     placeholder = "Misalnya: Catatan perjalanan",
+                )
+                Spacer(Modifier.height(10.dp))
+                TintaTextField(
+                    value = author,
+                    onValueChange = { author = it },
+                    label = "Penulis",
+                    placeholder = if (defaultAuthor.isNotBlank()) defaultAuthor else "Tanpa penulis",
                 )
                 Spacer(Modifier.height(10.dp))
                 TintaTextField(
@@ -482,7 +502,7 @@ private fun BookEditorDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onSubmit(title, tags.split(","), cover) },
+                onClick = { onSubmit(title, author, tags.split(","), cover) },
                 enabled = title.isNotBlank(),
             ) {
                 Text("Simpan", color = if (title.isNotBlank()) colors.accent else colors.muted)

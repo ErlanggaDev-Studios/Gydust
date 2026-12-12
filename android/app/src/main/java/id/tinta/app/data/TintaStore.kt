@@ -154,12 +154,13 @@ class TintaStore(context: Context) {
         return id
     }
 
-    fun updateBook(id: String, title: String, tags: List<String>, cover: Int) {
+    fun updateBook(id: String, title: String, tags: List<String>, cover: Int, author: String = "") {
         update { data ->
             data.copy(
                 books = data.books.map {
                     if (it.id == id) it.copy(
                         title = title.ifBlank { "Tanpa judul" },
+                        author = author.trim(),
                         tags = tags.map { tag -> tag.trim() }.filter { tag -> tag.isNotEmpty() }.take(6),
                         cover = cover,
                         updatedAt = now(),
@@ -573,6 +574,17 @@ class TintaStore(context: Context) {
 
     private data class Replaced(val text: String, val edits: List<ReplaceEdit>)
 
+    fun updateProfile(transform: (AuthorProfile) -> AuthorProfile) {
+        updateSettings { settings -> settings.copy(profile = transform(settings.profile)) }
+    }
+
+    /**
+     * Nama penulis untuk sampul dan ekspor: nama di buku, lalu nama pena
+     * di profil, dan terakhir "Tanpa penulis".
+     */
+    fun authorFor(book: Book): String =
+        book.author.ifBlank { _state.value.settings.profile.penName }.ifBlank { "Tanpa penulis" }
+
     fun updateSettings(transform: (Settings) -> Settings) {
         update { data -> data.copy(settings = transform(data.settings)) }
     }
@@ -624,6 +636,7 @@ class TintaStore(context: Context) {
                 title = item.text("title")?.takeIf { it.isNotBlank() } ?: "Tanpa judul",
                 tags = item.strings("tags"),
                 cover = webCoverColor(item.text("color")),
+                author = item.text("author").orEmpty(),
                 coverImage = runCatching {
                     val data = item.text("coverImage") ?: return@runCatching ""
                     val separator = data.indexOf(',')

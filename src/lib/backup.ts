@@ -139,6 +139,14 @@ export function androidBackupToWeb(input: Record<string, unknown>): Record<strin
     dailyGoal: number(rawSettings.dailyGoal, 500),
     phrases: list(rawSettings.phrases).filter((item): item is string => typeof item === "string"),
     lastDocId: null,
+    // Profil penulis ikut dipindahkan supaya nama penulis tidak hilang.
+    profile: isRecord(rawSettings.profile)
+      ? {
+          penName: text(rawSettings.profile.penName),
+          fullName: text(rawSettings.profile.fullName),
+          bio: text(rawSettings.profile.bio),
+        }
+      : { penName: "", fullName: "", bio: "" },
   };
 
   return { schema: 1, books, volumes, docs, snapshots, stats, settings };

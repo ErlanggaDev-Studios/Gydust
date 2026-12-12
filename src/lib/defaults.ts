@@ -15,6 +15,7 @@ export const DEFAULT_SETTINGS: Settings = {
   dailyGoal: 500,
   phrases: ["“", "”", "—", "…", "Tiba-tiba,", "Sementara itu,"],
   lastDocId: null,
+  profile: { penName: "", fullName: "", bio: "" },
 };
 
 export function emptyData(settings: Settings = DEFAULT_SETTINGS): AppData {

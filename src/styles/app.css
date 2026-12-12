@@ -506,6 +506,17 @@
   background: linear-gradient(90deg, rgb(255 255 255 / 0.18), transparent 45%);
 }
 
+.profile-fields {
+  display: grid;
+  gap: 14px;
+  max-width: 560px;
+}
+
+.profile-fields textarea.input {
+  resize: vertical;
+  line-height: 1.6;
+}
+
 .cover-image-row {
   display: flex;
   flex-wrap: wrap;

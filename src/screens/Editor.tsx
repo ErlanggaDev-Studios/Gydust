@@ -387,6 +387,8 @@ export function EditorScreen({ docId }: EditorProps) {
 
   // Ekspor memakai salinan, jadi naskah asli tidak ikut berubah.
   const exportCopy = () => (tidyExport ? { ...doc, body: typeset(doc.body).text } : doc);
+  // Nama penulis dari buku, atau nama pena di profil kalau buku belum punya.
+  const exportAuthor = book ? actions.authorOf(book) : settings.profile.penName.trim() || "Tanpa penulis";
 
   const runImageExport = async () => {
     setExportingImage(true);
@@ -394,6 +396,7 @@ export function EditorScreen({ docId }: EditorProps) {
       await exportDocImage({
         doc: exportCopy(),
         bookTitle: book?.title ?? "Tinta",
+        author: exportAuthor,
       });
       toast("Gambar panjang berhasil diekspor.", "success");
       setExportOpen(false);
@@ -784,7 +787,7 @@ export function EditorScreen({ docId }: EditorProps) {
             type="button"
             className="export-option"
             onClick={() => {
-              exportDoc(exportCopy(), book?.title ?? "Tinta", "txt");
+              exportDoc(exportCopy(), book?.title ?? "Tinta", "txt", exportAuthor);
               setExportOpen(false);
               toast("Teks diekspor.", "success");
             }}
@@ -799,7 +802,7 @@ export function EditorScreen({ docId }: EditorProps) {
             type="button"
             className="export-option"
             onClick={() => {
-              exportDoc(exportCopy(), book?.title ?? "Tinta", "md");
+              exportDoc(exportCopy(), book?.title ?? "Tinta", "md", exportAuthor);
               setExportOpen(false);
               toast("Markdown diekspor.", "success");
             }}
@@ -814,7 +817,7 @@ export function EditorScreen({ docId }: EditorProps) {
             type="button"
             className="export-option"
             onClick={() => {
-              exportDoc(exportCopy(), book?.title ?? "Tinta", "html");
+              exportDoc(exportCopy(), book?.title ?? "Tinta", "html", exportAuthor);
               setExportOpen(false);
               toast("HTML diekspor.", "success");
             }}
@@ -836,7 +839,7 @@ export function EditorScreen({ docId }: EditorProps) {
             type="button"
             className="export-option"
             onClick={() => {
-              openPrintView(exportCopy(), book?.title ?? "Tinta");
+              openPrintView(exportCopy(), book?.title ?? "Tinta", exportAuthor);
               setExportOpen(false);
               toast("Pratinjau cetak dibuka. Pilih “Simpan sebagai PDF”.", "info");
             }}
