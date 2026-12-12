@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { Crop, ImagePlus, Trash2 } from "lucide-react";
 import type { Book } from "../lib/types";
 import { COVERS, coverClass } from "./Cover";
 import { Modal } from "./Modal";
+import { CoverCropDialog } from "./CoverCropDialog";
 
 export interface BookValues {
   title: string;
@@ -9,10 +11,11 @@ export interface BookValues {
   tags: string[];
   color: string;
   coverImage: string;
+  coverSource: string;
 }
 
-/** Lebar gambar sampul setelah diperkecil. Cukup tajam, tetap ringan di cadangan. */
-const COVER_WIDTH = 720;
+/** Lebar gambar asli yang disimpan, supaya potongan tetap bisa diatur ulang. */
+const SOURCE_WIDTH = 1600;
 
 /** Perkecil gambar menjadi JPEG data URL supaya ikut tersimpan di perangkat. */
 function readCover(file: File): Promise<string> {
@@ -21,7 +24,7 @@ function readCover(file: File): Promise<string> {
     const image = new Image();
     image.onload = () => {
       URL.revokeObjectURL(url);
-      const scale = Math.min(1, COVER_WIDTH / image.width);
+      const scale = Math.min(1, SOURCE_WIDTH / image.width);
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(image.width * scale));
       canvas.height = Math.max(1, Math.round(image.height * scale));
@@ -31,7 +34,7 @@ function readCover(file: File): Promise<string> {
         return;
       }
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      resolve(canvas.toDataURL("image/jpeg", 0.86));
+      resolve(canvas.toDataURL("image/jpeg", 0.88));
     };
     image.onerror = () => {
       URL.revokeObjectURL(url);
@@ -54,7 +57,11 @@ export function BookDialog({ open, book, onClose, onSubmit }: BookDialogProps) {
   const [tags, setTags] = useState("");
   const [color, setColor] = useState("clay");
   const [coverImage, setCoverImage] = useState("");
+  const [coverSource, setCoverSource] = useState("");
+  const [cropOpen, setCropOpen] = useState(false);
+  const [cropSource, setCropSource] = useState("");
   const [coverError, setCoverError] = useState("");
+  const [cropError, setCropError] = useState("");
 
   useEffect(() => {
     if (!open) return;
@@ -63,6 +70,9 @@ export function BookDialog({ open, book, onClose, onSubmit }: BookDialogProps) {
     setTags(book?.tags.join(", ") ?? "");
     setColor(book?.color ?? COVERS[0].id);
     setCoverImage(book?.coverImage ?? "");
+    setCoverSource(book?.coverSource ?? "");
+    setCropOpen(false);
+    setCropSource("");
     setCoverError("");
   }, [open, book]);
 
@@ -79,6 +89,7 @@ export function BookDialog({ open, book, onClose, onSubmit }: BookDialogProps) {
         .slice(0, 6),
       color,
       coverImage,
+      coverSource,
     });
     onClose();
   };
@@ -154,7 +165,10 @@ export function BookDialog({ open, book, onClose, onSubmit }: BookDialogProps) {
         </fieldset>
         <div className="field">
           <span className="label">Gambar sampul</span>
-          <p className="hint">Pilih foto dari galeri. Gambar menutupi warna sampul saat di rak buku.</p>
+          <p className="hint">
+            Pilih foto, atur potongannya, lalu simpan. Gambar menutupi warna sampul saat di rak
+            buku.
+          </p>
           <div className="cover-image-row">
             {coverImage ? (
               <img className="cover-image-preview" src={coverImage} alt="Pratinjau sampul" />
@@ -169,24 +183,69 @@ export function BookDialog({ open, book, onClose, onSubmit }: BookDialogProps) {
                   event.target.value = "";
                   if (!file) return;
                   try {
-                    setCoverImage(await readCover(file));
-                    setCoverError("");
+                    const source = await readCover(file);
+                    setCoverSource(source);
+                    setCropSource(source);
+                    setCropError("");
+                    setCropOpen(true);
                   } catch (error) {
-                    setCoverError(error instanceof Error ? error.message : "Gambar tidak bisa dibaca.");
+                    setCoverError(
+                      error instanceof Error ? error.message : "Gambar tidak bisa dibaca.",
+                    );
                   }
                 }}
               />
-              {coverImage ? "Ganti gambar" : "Pilih gambar"}
+              {coverImage ? "Ganti gambar sampul" : "Pasang gambar sampul"}
             </label>
             {coverImage ? (
-              <button type="button" className="btn" onClick={() => setCoverImage("")}>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setCropSource(coverSource || coverImage);
+                  setCropError("");
+                  setCropOpen(true);
+                }}
+              >
+                <Crop size={16} />
+                Atur potongan sampul
+              </button>
+            ) : null}
+            {coverImage ? (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => {
+                  setCoverImage("");
+                  setCoverSource("");
+                }}
+              >
+                <Trash2 size={16} />
                 Hapus gambar
               </button>
             ) : null}
           </div>
           {coverError ? <p className="hint hint-danger">{coverError}</p> : null}
+          {cropError ? <p className="hint hint-danger">{cropError}</p> : null}
         </div>
       </form>
+      <CoverCropDialog
+        open={cropOpen}
+        source={cropSource}
+        onCancel={() => setCropOpen(false)}
+        onApply={(dataUrl) => {
+          if (dataUrl) {
+            setCoverImage(dataUrl);
+            setCoverSource(cropSource);
+          }
+          setCropOpen(false);
+        }}
+      />
+      {coverImage ? (
+        <p className="hint cover-source-note">
+          <ImagePlus size={14} aria-hidden="true" /> Potongan bisa diatur ulang kapan saja.
+        </p>
+      ) : null}
     </Modal>
   );
 }

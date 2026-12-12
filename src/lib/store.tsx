@@ -33,6 +33,7 @@ export interface BookInput {
   tags?: string[];
   color?: string;
   coverImage?: string;
+  coverSource?: string;
 }
 
 export interface DocPatch {
@@ -138,6 +139,8 @@ function normalize(input: unknown): AppData {
         title: item.title,
         author: typeof item.author === "string" ? item.author : "",
         color: typeof item.color === "string" ? item.color : "clay",
+        coverImage: typeof item.coverImage === "string" ? item.coverImage : "",
+        coverSource: typeof item.coverSource === "string" ? item.coverSource : "",
         tags: Array.isArray(item.tags)
           ? item.tags.filter((tag): tag is string => typeof tag === "string")
           : [],
@@ -363,6 +366,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             author: input.author?.trim() ?? "",
             color: input.color ?? "clay",
             coverImage: input.coverImage ?? "",
+            coverSource: input.coverSource ?? "",
             tags: (input.tags ?? []).map((tag) => tag.trim()).filter(Boolean).slice(0, 6),
             createdAt: now,
             updatedAt: now,

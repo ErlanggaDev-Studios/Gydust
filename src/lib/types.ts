@@ -9,6 +9,8 @@ export interface Book {
   color: string;
   /** Gambar sampul sebagai data URL; kosong berarti sampul warna. */
   coverImage?: string;
+  /** Gambar asli sebelum dipotong, supaya potongan bisa diatur ulang. */
+  coverSource?: string;
   tags: string[];
   createdAt: number;
   updatedAt: number;

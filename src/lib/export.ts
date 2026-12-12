@@ -1,5 +1,8 @@
 import type { Book, Doc, Volume } from "./types";
 import { renderMarkdown, escapeHtml } from "./markdown";
+import { buildPdf, pdfFileName, type PdfInput } from "./pdf";
+import { buildDocx, docxFileName, type DocxInput } from "./docx";
+import { buildEpub, epubFileName, type EpubInput } from "./epub";
 import {
   countWords,
   dateStamp,
@@ -22,8 +25,17 @@ function docBodyHtml(doc: Doc): string {
     .join("\n");
 }
 
-function standaloneHtml(doc: Doc, bookTitle: string, author: string, forPrint: boolean): string {
+function standaloneHtml(
+  doc: Doc,
+  bookTitle: string,
+  author: string,
+  forPrint: boolean,
+  cover = "",
+): string {
   const title = docTitle(doc);
+  const coverBlock = cover
+    ? `<figure class="cover"><img src="${cover}" alt="Sampul ${escapeHtml(title)}" /></figure>`
+    : "";
   return `<!doctype html>
 <html lang="id">
 <head>
@@ -55,6 +67,9 @@ function standaloneHtml(doc: Doc, bookTitle: string, author: string, forPrint: b
   img { max-width: 100%; border-radius: 8px; }
   a { color: #1f6b5a; }
   hr { border: none; border-top: 1px solid #d8cdbb; margin: 2em 0; }
+  .cover { margin: 0 0 48px; padding: 0; }
+  .cover img { width: 100%; max-width: 420px; display: block; margin: 0 auto; border-radius: 0; }
+  @media print { .cover { page-break-after: always; } .cover img { max-width: 100%; } }
   .footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid #ddd2c0; font-family: "Instrument Sans Variable", system-ui, sans-serif; font-size: 12px; color: #7a6f60; }
   .print-bar { position: sticky; top: 0; background: #241f18; color: #f9f4e9; display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 20px; font-family: "Instrument Sans Variable", system-ui, sans-serif; font-size: 13px; }
   .print-bar button { font: inherit; background: #f9f4e9; color: #241f18; border: 0; border-radius: 999px; padding: 8px 16px; cursor: pointer; }
@@ -70,6 +85,7 @@ function standaloneHtml(doc: Doc, bookTitle: string, author: string, forPrint: b
 <body>
 ${forPrint ? `<div class="print-bar"><span>Pratinjau cetak — pilih “Simpan sebagai PDF” di dialog cetak.</span><button onclick="window.print()">Cetak / simpan PDF</button></div>` : ""}
 <main class="page">
+  ${coverBlock}
   <p class="meta">${escapeHtml(bookTitle)}</p>
   <h1>${escapeHtml(title)}</h1>
   <p class="byline">${escapeHtml(author)} · ${formatDate(doc.updatedAt)} · ${countWords(doc.body).toLocaleString("id-ID")} kata</p>
@@ -85,6 +101,7 @@ export function exportDoc(
   bookTitle: string,
   format: "txt" | "md" | "html",
   author = "Tinta",
+  cover = "",
 ): void {
   const base = slugify(docTitle(doc));
   if (format === "txt") {
@@ -95,11 +112,34 @@ export function exportDoc(
     downloadFile(`${base}.md`, `# ${docTitle(doc)}\n\n${doc.body}\n`, "text/markdown");
     return;
   }
-  downloadFile(`${base}.html`, standaloneHtml(doc, bookTitle, author, false), "text/html");
+  downloadFile(`${base}.html`, standaloneHtml(doc, bookTitle, author, false, cover), "text/html");
 }
 
-export function openPrintView(doc: Doc, bookTitle: string, author = "Tinta"): void {
-  const html = standaloneHtml(doc, bookTitle, author, true);
+/** Ekspor PDF A4 dengan halaman sampul dan nomor halaman. */
+export async function exportDocPdf(options: PdfInput): Promise<void> {
+  const blob = await buildPdf(options);
+  downloadBlob(pdfFileName(options.doc), blob);
+}
+
+/** Ekspor DOCX untuk Word atau LibreOffice. */
+export async function exportDocDocx(options: DocxInput): Promise<void> {
+  const blob = await buildDocx(options);
+  downloadBlob(docxFileName(options.doc), blob);
+}
+
+/** Ekspor EPUB untuk pembaca e-book. */
+export async function exportDocEpub(options: EpubInput): Promise<void> {
+  const blob = await buildEpub(options);
+  downloadBlob(epubFileName(options.doc), blob);
+}
+
+export function openPrintView(
+  doc: Doc,
+  bookTitle: string,
+  author = "Tinta",
+  cover = "",
+): void {
+  const html = standaloneHtml(doc, bookTitle, author, true, cover);
   const blob = new Blob([html], { type: "text/html;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const opened = window.open(url, "_blank");
@@ -155,11 +195,22 @@ interface ImageOptions {
   doc: Doc;
   bookTitle: string;
   author: string;
+  cover?: string;
 }
 
 function readColor(name: string, fallback: string): string {
   const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   return value || fallback;
+}
+
+/** Muat gambar dari data URL untuk digambar di kanvas. */
+function loadImage(source: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("Sampul tidak bisa dibaca."));
+    image.src = source;
+  });
 }
 
 function wrapText(
@@ -184,7 +235,7 @@ function wrapText(
   return lines.length > 0 ? lines : [""];
 }
 
-export async function exportDocImage({ doc, bookTitle, author }: ImageOptions): Promise<void> {
+export async function exportDocImage({ doc, bookTitle, author, cover }: ImageOptions): Promise<void> {
   await document.fonts.ready;
 
   const canvas = document.createElement("canvas");
@@ -215,9 +266,25 @@ export async function exportDocImage({ doc, bookTitle, author }: ImageOptions): 
     bodyLines.push(...wrapText(context, line.trim(), contentWidth));
   }
 
+  const coverImage = cover ? await loadImage(cover) : null;
+  const coverHeight = coverImage ? Math.round(contentWidth * (4 / 3)) : 0;
+  const coverGap = coverImage ? 56 : 0;
+
   const titleBlock = titleLines.length * 60;
   const bodyBlock = bodyLines.length * 46;
-  const height = padding + 16 + 40 + titleBlock + 20 + 34 + 44 + bodyBlock + 72 + padding;
+  const height =
+    padding +
+    coverHeight +
+    coverGap +
+    16 +
+    40 +
+    titleBlock +
+    20 +
+    34 +
+    44 +
+    bodyBlock +
+    72 +
+    padding;
 
   if (height > 15000) {
     throw new Error("Naskah terlalu panjang untuk satu gambar. Coba ekspor PDF atau TXT.");
@@ -237,10 +304,16 @@ export async function exportDocImage({ doc, bookTitle, author }: ImageOptions): 
   context.fillStyle = background;
   context.fillRect(0, 0, width, height);
 
-  context.fillStyle = accent;
-  context.fillRect(padding, padding, 84, 10);
+  let y = padding;
+  if (coverImage) {
+    context.drawImage(coverImage, padding, y, contentWidth, coverHeight);
+    y += coverHeight + coverGap;
+  }
 
-  let y = padding + 16 + 40;
+  context.fillStyle = accent;
+  context.fillRect(padding, y, 84, 10);
+
+  y += 16 + 40;
   context.fillStyle = ink;
   context.font = titleFont;
   context.textBaseline = "top";

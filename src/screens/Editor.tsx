@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Bold,
+  BookOpen,
   CalendarDays,
   Check,
   Code2,
@@ -9,6 +10,7 @@ import {
   Download,
   Eye,
   FileText,
+  FileType,
   Hash,
   Heading2,
   Image as ImageIcon,
@@ -25,6 +27,7 @@ import {
   Redo2,
   Settings as SettingsIcon,
   Sparkles,
+  Share2,
   Target,
   Trash2,
   Type,
@@ -39,9 +42,17 @@ import {
   dayKey,
   formatDate,
   formatNumber,
+  stripMarkdown,
 } from "../lib/text";
 import { renderMarkdown } from "../lib/markdown";
-import { exportDoc, exportDocImage, openPrintView } from "../lib/export";
+import {
+  exportDoc,
+  exportDocImage,
+  exportDocDocx,
+  exportDocEpub,
+  exportDocPdf,
+  openPrintView,
+} from "../lib/export";
 import { typeset } from "../lib/typeset";
 import { toast } from "../lib/toast";
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
@@ -67,7 +78,7 @@ export function EditorScreen({ docId }: EditorProps) {
   const [focusMode, setFocusMode] = useState(false);
   const [saveState, setSaveState] = useState<"saved" | "saving">("saved");
   const [exportOpen, setExportOpen] = useState(false);
-  const [exportingImage, setExportingImage] = useState(false);
+  const [exportingFormat, setExportingFormat] = useState<string>("");
   const [typesetOpen, setTypesetOpen] = useState(false);
   const [typesetting, setTypesetting] = useState(false);
   const [tidyExport, setTidyExport] = useState(false);
@@ -390,20 +401,48 @@ export function EditorScreen({ docId }: EditorProps) {
   // Nama penulis dari buku, atau nama pena di profil kalau buku belum punya.
   const exportAuthor = book ? actions.authorOf(book) : settings.profile.penName.trim() || "Tanpa penulis";
 
-  const runImageExport = async () => {
-    setExportingImage(true);
+  const exportTarget = {
+    bookTitle: book?.title ?? "Tinta",
+    author: exportAuthor,
+    cover: book?.coverImage || "",
+  };
+
+  const runExport = async (format: "pdf" | "docx" | "epub" | "png") => {
+    if (exportingFormat) return;
+    setExportingFormat(format);
     try {
-      await exportDocImage({
-        doc: exportCopy(),
-        bookTitle: book?.title ?? "Tinta",
-        author: exportAuthor,
-      });
-      toast("Gambar panjang berhasil diekspor.", "success");
+      const source = exportCopy();
+      if (format === "png") {
+        await exportDocImage({ doc: source, ...exportTarget });
+      } else if (format === "pdf") {
+        await exportDocPdf({ doc: source, ...exportTarget });
+      } else if (format === "docx") {
+        await exportDocDocx({ doc: source, ...exportTarget });
+      } else {
+        await exportDocEpub({ doc: source, ...exportTarget });
+      }
+      const label = format === "png" ? "Gambar" : format.toUpperCase();
+      toast(`${label} berhasil diekspor.`, "success");
       setExportOpen(false);
     } catch (error) {
-      toast(error instanceof Error ? error.message : "Gambar gagal dibuat.", "danger");
+      toast(error instanceof Error ? error.message : "Ekspor gagal dibuat.", "danger");
     } finally {
-      setExportingImage(false);
+      setExportingFormat("");
+    }
+  };
+
+  const shareDoc = async () => {
+    const body = exportCopy().body;
+    const payload = `${doc.title.trim() || "Tanpa judul"}\n\n${doc.markdown ? stripMarkdown(body) : body}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: doc.title || "Tanpa judul", text: payload });
+        return;
+      }
+      await navigator.clipboard.writeText(payload);
+      toast("Teks disalin ke papan klip.", "success");
+    } catch {
+      // Pengguna menutup dialog bagikan. Tidak perlu pesan.
     }
   };
 
@@ -476,6 +515,15 @@ export function EditorScreen({ docId }: EditorProps) {
                   }}
                 >
                   Lihat riwayat versi
+                </MenuItem>
+                <MenuItem
+                  icon={<Share2 size={15} />}
+                  onClick={() => {
+                    close();
+                    void shareDoc();
+                  }}
+                >
+                  Bagikan teks
                 </MenuItem>
                 <MenuItem
                   icon={<Copy size={15} />}
@@ -786,8 +834,44 @@ export function EditorScreen({ docId }: EditorProps) {
           <button
             type="button"
             className="export-option"
+            onClick={() => runExport("pdf")}
+            disabled={Boolean(exportingFormat)}
+          >
+            <span className="export-icon"><FileText size={18} /></span>
+            <span>
+              <strong>{exportingFormat === "pdf" ? "Menyiapkan PDF…" : "PDF (.pdf)"}</strong>
+              <small>Halaman A4 dengan nomor halaman, siap cetak.</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="export-option"
+            onClick={() => runExport("docx")}
+            disabled={Boolean(exportingFormat)}
+          >
+            <span className="export-icon"><FileType size={18} /></span>
+            <span>
+              <strong>{exportingFormat === "docx" ? "Menyiapkan DOCX…" : "Word (DOCX)"}</strong>
+              <small>Dokumen yang bisa disunting di Word atau LibreOffice.</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="export-option"
+            onClick={() => runExport("epub")}
+            disabled={Boolean(exportingFormat)}
+          >
+            <span className="export-icon"><BookOpen size={18} /></span>
+            <span>
+              <strong>{exportingFormat === "epub" ? "Menyiapkan EPUB…" : "EPUB (.epub)"}</strong>
+              <small>Buku digital untuk pembaca e-book.</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="export-option"
             onClick={() => {
-              exportDoc(exportCopy(), book?.title ?? "Tinta", "txt", exportAuthor);
+              exportDoc(exportCopy(), book?.title ?? "Tinta", "txt", exportAuthor, book?.coverImage ?? "");
               setExportOpen(false);
               toast("Teks diekspor.", "success");
             }}
@@ -802,7 +886,7 @@ export function EditorScreen({ docId }: EditorProps) {
             type="button"
             className="export-option"
             onClick={() => {
-              exportDoc(exportCopy(), book?.title ?? "Tinta", "md", exportAuthor);
+              exportDoc(exportCopy(), book?.title ?? "Tinta", "md", exportAuthor, book?.coverImage ?? "");
               setExportOpen(false);
               toast("Markdown diekspor.", "success");
             }}
@@ -817,7 +901,7 @@ export function EditorScreen({ docId }: EditorProps) {
             type="button"
             className="export-option"
             onClick={() => {
-              exportDoc(exportCopy(), book?.title ?? "Tinta", "html", exportAuthor);
+              exportDoc(exportCopy(), book?.title ?? "Tinta", "html", exportAuthor, book?.coverImage ?? "");
               setExportOpen(false);
               toast("HTML diekspor.", "success");
             }}
@@ -828,26 +912,31 @@ export function EditorScreen({ docId }: EditorProps) {
               <small>Satu berkas rapi yang bisa dibuka di peramban.</small>
             </span>
           </button>
-          <button type="button" className="export-option" onClick={runImageExport} disabled={exportingImage}>
+          <button
+            type="button"
+            className="export-option"
+            onClick={() => runExport("png")}
+            disabled={Boolean(exportingFormat)}
+          >
             <span className="export-icon"><ImageIcon size={18} /></span>
             <span>
-              <strong>{exportingImage ? "Menyiapkan gambar…" : "Gambar panjang (.png)"}</strong>
-              <small>Gambar vertikal dengan judul dan hitungan kata.</small>
+              <strong>{exportingFormat === "png" ? "Menyiapkan gambar…" : "Gambar panjang (.png)"}</strong>
+              <small>Gambar vertikal dengan sampul, judul, dan hitungan kata.</small>
             </span>
           </button>
           <button
             type="button"
             className="export-option"
             onClick={() => {
-              openPrintView(exportCopy(), book?.title ?? "Tinta", exportAuthor);
+              openPrintView(exportCopy(), book?.title ?? "Tinta", exportAuthor, book?.coverImage ?? "");
               setExportOpen(false);
               toast("Pratinjau cetak dibuka. Pilih “Simpan sebagai PDF”.", "info");
             }}
           >
             <span className="export-icon"><Download size={18} /></span>
             <span>
-              <strong>PDF lewat cetak</strong>
-              <small>Buka tampilan cetak, lalu simpan sebagai PDF.</small>
+              <strong>Pratinjau cetak</strong>
+              <small>Buka tampilan cetak untuk memeriksa halaman sebelum disimpan.</small>
             </span>
           </button>
         </div>
