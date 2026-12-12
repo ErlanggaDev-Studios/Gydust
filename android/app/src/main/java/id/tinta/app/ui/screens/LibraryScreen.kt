@@ -1,5 +1,9 @@
 package id.tinta.app.ui.screens
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,6 +29,8 @@ import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.HideImage
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
@@ -48,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -55,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.tinta.app.data.Book
 import id.tinta.app.data.TintaStore
 import id.tinta.app.export.BookExport
+import id.tinta.app.export.ExportCoverStore
 import id.tinta.app.ui.components.BookCover
 import id.tinta.app.ui.components.ConfirmDialog
 import id.tinta.app.ui.components.EmptyPanel
@@ -88,6 +96,24 @@ fun LibraryScreen(
     }
     val lastBook = lastChapter?.let { chapter ->
         data.books.firstOrNull { it.id == chapter.bookId }
+    }
+
+    val context = LocalContext.current
+    var coverTarget by remember { mutableStateOf<Book?>(null) }
+    val coverPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        val target = coverTarget
+        coverTarget = null
+        if (uri == null || target == null) return@rememberLauncherForActivityResult
+        val bytes = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        }.getOrNull()
+        if (bytes == null) {
+            Toast.makeText(context, "Gambar tidak bisa dibaca.", Toast.LENGTH_LONG).show()
+        } else if (!store.setBookCover(target.id, bytes)) {
+            Toast.makeText(context, "Berkas ini bukan gambar yang didukung.", Toast.LENGTH_LONG).show()
+        }
     }
 
     Scaffold(
@@ -154,7 +180,17 @@ fun LibraryScreen(
                         wordCount = chapters.sumOf { Text.wordCount(it.body) },
                         onClick = { onOpenBook(book.id) },
                         onEdit = { editing = book },
-                        onExport = { exporting = book },
+                        onCover = {
+                            coverTarget = book
+                            coverPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        onRemoveCover = { store.removeBookCover(book.id) },
+                        onExport = {
+                            ExportCoverStore.load(context, book)
+                            exporting = book
+                        },
                         onDelete = { deleting = book },
                     )
                 }
@@ -191,7 +227,10 @@ fun LibraryScreen(
         ExportSheet(
             document = BookExport.book(book, data.chapters),
             store = store,
-            onDismiss = { exporting = null },
+            onDismiss = {
+                exporting = null
+                ExportCoverStore.clear()
+            },
         )
     }
 
@@ -278,6 +317,8 @@ private fun BookRow(
     wordCount: Int,
     onClick: () -> Unit,
     onEdit: () -> Unit,
+    onCover: () -> Unit,
+    onRemoveCover: () -> Unit,
     onExport: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -332,6 +373,29 @@ private fun BookRow(
                         onEdit()
                     },
                 )
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            if (book.coverImage.isBlank()) "Pasang gambar sampul…" else "Ganti gambar sampul…",
+                            color = colors.ink,
+                        )
+                    },
+                    leadingIcon = { Icon(Icons.Default.Image, null, tint = colors.muted) },
+                    onClick = {
+                        menu = false
+                        onCover()
+                    },
+                )
+                if (book.coverImage.isNotBlank()) {
+                    DropdownMenuItem(
+                        text = { Text("Hapus gambar sampul", color = colors.ink) },
+                        leadingIcon = { Icon(Icons.Default.HideImage, null, tint = colors.muted) },
+                        onClick = {
+                            menu = false
+                            onRemoveCover()
+                        },
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text("Ekspor buku…", color = colors.ink) },
                     leadingIcon = { Icon(Icons.Default.IosShare, null, tint = colors.muted) },

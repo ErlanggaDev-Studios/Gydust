@@ -31,6 +31,7 @@ export interface BookInput {
   author?: string;
   tags?: string[];
   color?: string;
+  coverImage?: string;
 }
 
 export interface DocPatch {
@@ -345,6 +346,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             title: input.title.trim() || "Tanpa judul",
             author: input.author?.trim() ?? "",
             color: input.color ?? "clay",
+            coverImage: input.coverImage ?? "",
             tags: (input.tags ?? []).map((tag) => tag.trim()).filter(Boolean).slice(0, 6),
             createdAt: now,
             updatedAt: now,

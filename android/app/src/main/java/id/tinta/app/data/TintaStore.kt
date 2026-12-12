@@ -29,6 +29,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 class TintaStore(context: Context) {
+    private val appContext = context.applicationContext
     private val file = File(context.filesDir, "tinta.json")
     private val json = Json {
         ignoreUnknownKeys = true
@@ -168,7 +169,37 @@ class TintaStore(context: Context) {
         }
     }
 
+    /** Simpan berkas gambar sampul lalu pasang ke buku. Gagal membaca gambar mengembalikan null. */
+    fun setBookCover(id: String, image: ByteArray): Boolean {
+        if (book(id) == null) return false
+        val name = runCatching { CoverFiles.save(appContext, id, image) }.getOrNull() ?: return false
+        val previous = book(id)?.coverImage.orEmpty()
+        update { data ->
+            data.copy(
+                books = data.books.map {
+                    if (it.id == id) it.copy(coverImage = name, updatedAt = now()) else it
+                }
+            )
+        }
+        if (previous.isNotBlank() && previous != name) CoverFiles.delete(appContext, id, previous)
+        return true
+    }
+
+    fun removeBookCover(id: String) {
+        val previous = book(id)?.coverImage.orEmpty()
+        if (previous.isBlank()) return
+        update { data ->
+            data.copy(
+                books = data.books.map {
+                    if (it.id == id) it.copy(coverImage = "", updatedAt = now()) else it
+                }
+            )
+        }
+        CoverFiles.delete(appContext, id, previous)
+    }
+
     fun deleteBook(id: String) {
+        CoverFiles.deleteAll(appContext, id)
         val chapterIds = _state.value.chapters.filter { it.bookId == id }.map { it.id }.toSet()
         update { data ->
             data.copy(
@@ -592,7 +623,12 @@ class TintaStore(context: Context) {
                 id = id,
                 title = item.text("title")?.takeIf { it.isNotBlank() } ?: "Tanpa judul",
                 tags = item.strings("tags"),
-                cover = 0,
+                cover = webCoverColor(item.text("color")),
+                coverImage = runCatching {
+                    val data = item.text("coverImage") ?: return@runCatching ""
+                    val separator = data.indexOf(',')
+                    CoverFiles.save(appContext, id, decodeBase64(data.substring(separator + 1)))
+                }.getOrDefault(""),
                 volumes = (volumesByBook[id] ?: emptyList())
                     .sortedBy { it.number("order") }
                     .mapNotNull { volume ->
@@ -688,6 +724,18 @@ class TintaStore(context: Context) {
             settings = settings,
         )
     }
+
+    /** Cadangan web menyimpan warna sampul sebagai nama; Android memakai urutan gradien. */
+    private fun webCoverColor(color: String?): Int = when (color) {
+        "ink" -> 1
+        "moss" -> 2
+        "plum" -> 3
+        "sun" -> 4
+        else -> 0
+    }
+
+    private fun decodeBase64(value: String): ByteArray =
+        android.util.Base64.decode(value.trim(), android.util.Base64.DEFAULT)
 
     fun importJson(text: String): Result<Unit> = runCatching {
         val root = json.parseToJsonElement(text) as? JsonObject

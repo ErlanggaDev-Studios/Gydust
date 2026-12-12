@@ -8,6 +8,37 @@ export interface BookValues {
   author: string;
   tags: string[];
   color: string;
+  coverImage: string;
+}
+
+/** Lebar gambar sampul setelah diperkecil. Cukup tajam, tetap ringan di cadangan. */
+const COVER_WIDTH = 720;
+
+/** Perkecil gambar menjadi JPEG data URL supaya ikut tersimpan di perangkat. */
+function readCover(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, COVER_WIDTH / image.width);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) {
+        reject(new Error("Gambar tidak bisa dibaca."));
+        return;
+      }
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL("image/jpeg", 0.86));
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Berkas ini bukan gambar yang didukung."));
+    };
+    image.src = url;
+  });
 }
 
 interface BookDialogProps {
@@ -22,6 +53,8 @@ export function BookDialog({ open, book, onClose, onSubmit }: BookDialogProps) {
   const [author, setAuthor] = useState("");
   const [tags, setTags] = useState("");
   const [color, setColor] = useState("clay");
+  const [coverImage, setCoverImage] = useState("");
+  const [coverError, setCoverError] = useState("");
 
   useEffect(() => {
     if (!open) return;
@@ -29,6 +62,8 @@ export function BookDialog({ open, book, onClose, onSubmit }: BookDialogProps) {
     setAuthor(book?.author ?? "");
     setTags(book?.tags.join(", ") ?? "");
     setColor(book?.color ?? COVERS[0].id);
+    setCoverImage(book?.coverImage ?? "");
+    setCoverError("");
   }, [open, book]);
 
   const submit = (event: React.FormEvent) => {
@@ -43,6 +78,7 @@ export function BookDialog({ open, book, onClose, onSubmit }: BookDialogProps) {
         .filter(Boolean)
         .slice(0, 6),
       color,
+      coverImage,
     });
     onClose();
   };
@@ -116,6 +152,40 @@ export function BookDialog({ open, book, onClose, onSubmit }: BookDialogProps) {
             ))}
           </div>
         </fieldset>
+        <div className="field">
+          <span className="label">Gambar sampul</span>
+          <p className="hint">Pilih foto dari galeri. Gambar menutupi warna sampul saat di rak buku.</p>
+          <div className="cover-image-row">
+            {coverImage ? (
+              <img className="cover-image-preview" src={coverImage} alt="Pratinjau sampul" />
+            ) : null}
+            <label className="btn">
+              <input
+                type="file"
+                accept="image/*"
+                className="visually-hidden"
+                onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (!file) return;
+                  try {
+                    setCoverImage(await readCover(file));
+                    setCoverError("");
+                  } catch (error) {
+                    setCoverError(error instanceof Error ? error.message : "Gambar tidak bisa dibaca.");
+                  }
+                }}
+              />
+              {coverImage ? "Ganti gambar" : "Pilih gambar"}
+            </label>
+            {coverImage ? (
+              <button type="button" className="btn" onClick={() => setCoverImage("")}>
+                Hapus gambar
+              </button>
+            ) : null}
+          </div>
+          {coverError ? <p className="hint hint-danger">{coverError}</p> : null}
+        </div>
       </form>
     </Modal>
   );

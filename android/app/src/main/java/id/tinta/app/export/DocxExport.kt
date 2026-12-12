@@ -20,7 +20,16 @@ object DocxExport {
             put(zip, "_rels/.rels", rootRels())
             put(zip, "word/_rels/document.xml.rels", documentRels())
             put(zip, "word/styles.xml", styles())
-            put(zip, "word/document.xml", documentXml(document))
+            // Gambar sampul disimpan sebagai berkas terpisah; word/document.xml menautkannya.
+            val cover = document.cover?.image
+                ?.let { bytes -> CoverRender.image(bytes) }
+                ?.let { bitmap -> CoverRender.jpeg(bitmap, 900).also { bitmap.recycle() } }
+            put(zip, "word/document.xml", documentXml(document, cover != null))
+            if (cover != null) {
+                zip.putNextEntry(ZipEntry("word/media/cover.jpg"))
+                zip.write(cover)
+                zip.closeEntry()
+            }
         }
         return out.toByteArray()
     }
@@ -31,10 +40,12 @@ object DocxExport {
         zip.closeEntry()
     }
 
-    private fun documentXml(document: ExportDocument): String {
+    private fun documentXml(document: ExportDocument, hasCover: Boolean): String {
         val out = StringBuilder()
         out.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n")
-        out.append("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>")
+        out.append("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"")
+        out.append(" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>")
+        if (hasCover) out.append(coverParagraph(document))
         out.append(paragraph("Title", null, run(Text.escapeHtml(document.title.ifBlank { "Tanpa judul" }), bold = true)))
         for (section in document.sections) {
             val repeatedTitle = document.sections.size == 1 && section.title == document.title
@@ -45,6 +56,11 @@ object DocxExport {
                 out.append(blockXml(block))
             }
         }
+        // Sampul memakai halaman sendiri; garis halaman memaksa pindah halaman.
+        if (hasCover) {
+            out.append("<w:p><w:pPr><w:pBdr><w:bottom w:val=\"single\" w:sz=\"6\" w:space=\"1\" ")
+            out.append("w:color=\"FFFFFF\"/></w:pBdr></w:pPr><w:r><w:br w:type=\"page\"/></w:r></w:p>")
+        }
         out.append(
             "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/>" +
                 "<w:pgMar w:top=\"1418\" w:right=\"1418\" w:bottom=\"1418\" w:left=\"1418\" " +
@@ -52,6 +68,23 @@ object DocxExport {
         )
         out.append("</w:body></w:document>")
         return out.toString()
+    }
+
+    /** Bingkai gambar sampul setinggi halaman teks A4 (lebar 16 cm). */
+    private fun coverParagraph(document: ExportDocument): String {
+        val height = 5121150L
+        return "<w:p><w:pPr><w:jc w:val=\"center\"/><w:spacing w:after=\"0\"/></w:pPr><w:r><w:drawing>" +
+            "<wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" " +
+            "xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\">" +
+            "<wp:extent cx=\"6042186\" cy=\"$height\"/><wp:docPr id=\"1\" name=\"Sampul\"/>" +
+            "<a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">" +
+            "<a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">" +
+            "<pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">" +
+            "<pic:nvPicPr><pic:cNvPr id=\"0\" name=\"cover.jpg\"/><pic:cNvPicPr/></pic:nvPicPr>" +
+            "<pic:blipFill><a:blip r:embed=\"rIdCover\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>" +
+            "<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"6042186\" cy=\"$height\"/></a:xfrm>" +
+            "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>" +
+            "</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"
     }
 
     private fun blockXml(block: MdBlock): String = when (block) {
@@ -106,6 +139,7 @@ object DocxExport {
         <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
         <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
         <Default Extension="xml" ContentType="application/xml"/>
+        <Default Extension="jpg" ContentType="image/jpeg"/>
         <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
         <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
         </Types>
@@ -122,6 +156,7 @@ object DocxExport {
         <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
         <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
         <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+        <Relationship Id="rIdCover" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/cover.jpg"/>
         </Relationships>
     """.trimIndent()
 

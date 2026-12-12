@@ -1,8 +1,12 @@
 package id.tinta.app.export
 
+import android.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import id.tinta.app.data.AppData
 import id.tinta.app.data.Book
 import id.tinta.app.data.Chapter
+import id.tinta.app.ui.theme.CoverGradients
+import id.tinta.app.util.Text
 
 /** Menyusun [ExportDocument] dari data aplikasi. */
 object BookExport {
@@ -22,6 +26,7 @@ object BookExport {
         return ExportDocument(
             title = book.title.ifBlank { "Tanpa judul" },
             sections = sections,
+            cover = cover(book),
         )
     }
 
@@ -32,6 +37,22 @@ object BookExport {
             }
         }
         return ExportDocument(title = "Pustaka Tinta", sections = sections)
+    }
+
+    /**
+     * Sampul buku untuk ekspor. Gambar diisi lewat [ExportCoverStore] oleh
+     * lembar ekspor, karena penyusunan dokumen tidak memegang Context.
+     */
+    fun cover(book: Book): ExportCover {
+        val gradient = CoverGradients[Math.floorMod(book.cover, CoverGradients.size)]
+        return ExportCover(
+            title = book.title.ifBlank { "Tanpa judul" },
+            author = "Tinta",
+            colorTop = gradient.first().toArgb(),
+            colorBottom = gradient.last().toArgb(),
+            ink = Color.WHITE,
+            image = ExportCoverStore.image?.takeIf { it.isNotEmpty() },
+        )
     }
 
     /** Naskah disimpan sebagai teks murni; Markdown dibentuk hanya untuk ekspor. */

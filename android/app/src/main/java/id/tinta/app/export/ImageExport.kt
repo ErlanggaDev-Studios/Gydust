@@ -20,6 +20,7 @@ object ImageExport {
     private const val PAD = 72
     private const val FOOTER = 64
     private const val MAX_PAGE = 9000
+    private const val COVER_HEIGHT = 1200
     private const val BODY = 30f
     private const val LINE = 1.55f
 
@@ -39,7 +40,7 @@ object ImageExport {
         document: ExportDocument,
         theme: ExportTheme,
         faces: ExportTypeface = ExportTypeface.System,
-    ): Int = plan(document, theme, faces).size
+    ): Int = (if (document.cover != null) 1 else 0) + plan(document, theme, faces).size
 
     fun pages(
         document: ExportDocument,
@@ -47,7 +48,39 @@ object ImageExport {
         faces: ExportTypeface = ExportTypeface.System,
     ): List<ByteArray> {
         val planned = plan(document, theme, faces)
-        return planned.mapIndexed { index, page -> render(page, index + 1, planned.size, theme) }
+        val cover = document.cover?.let { renderCover(it, faces) }
+        val total = planned.size + if (cover != null) 1 else 0
+        val body = planned.mapIndexed { index, page ->
+            render(page, index + if (cover != null) 2 else 1, total, theme)
+        }
+        return listOfNotNull(cover) + body
+    }
+
+    /** Halaman sampul berdiri sendiri: 900 × 1.200 px dengan nomor 1. */
+    private fun renderCover(cover: ExportCover, faces: ExportTypeface): ByteArray {
+        val height = COVER_HEIGHT
+        val bitmap = Bitmap.createBitmap(WIDTH, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val image = CoverRender.image(cover.image)
+        if (image != null) {
+            canvas.drawColor(cover.colorTop)
+            CoverRender.drawImage(canvas, image, 0f, 0f, WIDTH.toFloat(), height.toFloat())
+            image.recycle()
+        } else {
+            CoverRender.drawGenerated(canvas, cover, 0f, 0f, WIDTH.toFloat(), height.toFloat(), faces)
+        }
+        val footer = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (image != null) 0xCCFFFFFF.toInt() else cover.ink
+            alpha = 150
+            textSize = 20f
+            typeface = Typeface.SANS_SERIF
+        }
+        val label = "1"
+        canvas.drawText(label, (WIDTH - footer.measureText(label)) / 2f, height - 34f, footer)
+        val out = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        bitmap.recycle()
+        return out.toByteArray()
     }
 
     private fun plan(

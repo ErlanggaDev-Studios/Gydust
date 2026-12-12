@@ -172,7 +172,7 @@ export function LibraryScreen() {
             return (
               <article className="book-card" key={book.id}>
                 <a className="book-card-link" href={`#/buku/${book.id}`}>
-                  <BookCover title={book.title} color={book.color} />
+                  <BookCover title={book.title} color={book.color} image={book.coverImage} />
                   <div className="book-card-body">
                     <h2 className="book-card-title">{book.title}</h2>
                     <p className="book-card-author">{book.author || "Tanpa penulis"}</p>

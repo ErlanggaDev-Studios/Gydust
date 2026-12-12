@@ -302,7 +302,7 @@ export function BookView({ bookId }: BookViewProps) {
       </a>
 
       <header className="book-hero">
-        <BookCover title={book.title} color={book.color} />
+        <BookCover title={book.title} color={book.color} image={book.coverImage} />
         <div className="book-hero-info">
           <h1>{book.title}</h1>
           <p className="book-hero-author">{book.author || "Tanpa penulis"}</p>

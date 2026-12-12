@@ -17,6 +17,8 @@ data class ExportDocument(
     val title: String,
     val author: String = "Tinta",
     val sections: List<ExportSection>,
+    /** Sampul halaman pertama. Buku memakainya; bab tunggal dan pustaka tidak. */
+    val cover: ExportCover? = null,
 ) {
     val wordCount: Int
         get() = sections.sumOf { Text.wordCount(it.markdown) }

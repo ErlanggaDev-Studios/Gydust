@@ -15,12 +15,15 @@ export function coverClass(color: string): string {
 interface BookCoverProps {
   title: string;
   color: string;
+  /** Gambar sampul (data URL). Menutupi warna bila ada. */
+  image?: string;
   size?: "sm" | "md";
 }
 
-export function BookCover({ title, color, size = "md" }: BookCoverProps) {
+export function BookCover({ title, color, image, size = "md" }: BookCoverProps) {
   return (
     <div className={`book-cover ${coverClass(color)} book-cover--${size}`} aria-hidden="true">
+      {image ? <img className="book-cover-image" src={image} alt="" /> : null}
       <span className="book-cover-grain" />
       <span className="book-cover-kicker">BUKU</span>
       <span className="book-cover-title">{title || "Tanpa judul"}</span>

@@ -16,6 +16,8 @@ data class Book(
     val title: String,
     val tags: List<String> = emptyList(),
     val cover: Int = 0,
+    /** Nama berkas gambar sampul di folder `covers`, kosong berarti sampul warna. */
+    val coverImage: String = "",
     val volumes: List<Volume> = emptyList(),
     val createdAt: Long,
     val updatedAt: Long,

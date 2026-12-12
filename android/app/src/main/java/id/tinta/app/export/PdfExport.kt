@@ -92,9 +92,28 @@ object PdfExport {
             y += 16f
         }
 
+        val cover = document.cover
+        if (cover != null) {
+            // Halaman sampul penuh, tanpa nomor halaman, sebelum isi buku.
+            pageNo += 1
+            val coverPage = pdf.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNo).create())
+            val coverCanvas = coverPage.canvas
+            val image = CoverRender.image(cover.image)
+            if (image != null) {
+                coverCanvas.drawColor(theme.bg)
+                CoverRender.drawImage(coverCanvas, image, 0f, 0f, PAGE_W.toFloat(), PAGE_H.toFloat())
+            } else {
+                CoverRender.drawGenerated(coverCanvas, cover, 0f, 0f, PAGE_W.toFloat(), PAGE_H.toFloat(), faces)
+            }
+            pdf.finishPage(coverPage)
+            image?.recycle()
+        }
+
         startPage()
-        drawBlock(document.title.ifBlank { "Tanpa judul" }, paint(24f, theme.ink, faces, bold = true), 0f, 4f)
-        drawBlock(document.author, paint(10f, theme.muted, faces), 0f, 18f)
+        if (cover == null) {
+            drawBlock(document.title.ifBlank { "Tanpa judul" }, paint(24f, theme.ink, faces, bold = true), 0f, 4f)
+            drawBlock(document.author, paint(10f, theme.muted, faces), 0f, 18f)
+        }
 
         document.sections.forEachIndexed { index, section ->
             if (index > 0) {

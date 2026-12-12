@@ -23,6 +23,14 @@ object EpubExport {
         val sections = document.sections.ifEmpty {
             listOf(ExportSection(document.title.ifBlank { "Tanpa judul" }, ""))
         }
+        // Sampul dirender sekali saja; EPUB menyimpan versi kecilnya.
+        val cover = document.cover?.let { data ->
+            CoverRender.image(data.image)?.let { bitmap ->
+                val jpeg = CoverRender.jpeg(bitmap, 600)
+                bitmap.recycle()
+                CoverImage(data, jpeg)
+            }
+        }
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->
             val mime = "application/epub+zip".toByteArray(Charsets.UTF_8)
@@ -37,8 +45,9 @@ object EpubExport {
             zip.closeEntry()
 
             put(zip, "META-INF/container.xml", container())
-            put(zip, "OEBPS/content.opf", contentOpf(document, sections, font != null))
+            put(zip, "OEBPS/content.opf", contentOpf(document, sections, font != null, cover != null))
             put(zip, "OEBPS/nav.xhtml", nav(sections))
+            if (cover != null) putBytes(zip, "OEBPS/images/cover.jpg", cover.jpeg)
             if (font != null) putBytes(zip, "OEBPS/fonts/tinta.ttf", font)
             put(zip, "OEBPS/style.css", style(font != null))
             sections.forEachIndexed { index, section ->
@@ -48,6 +57,8 @@ object EpubExport {
         }
         return out.toByteArray()
     }
+
+    private data class CoverImage(val cover: ExportCover, val jpeg: ByteArray)
 
     private fun put(zip: ZipOutputStream, name: String, text: String) =
         putBytes(zip, name, text.toByteArray(Charsets.UTF_8))
@@ -71,6 +82,7 @@ object EpubExport {
         document: ExportDocument,
         sections: List<ExportSection>,
         hasFont: Boolean,
+        hasCover: Boolean,
     ): String = buildString {
         append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
         append("<package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"pub-id\" xml:lang=\"id\">\n")
@@ -88,6 +100,9 @@ object EpubExport {
         append("<item id=\"css\" href=\"style.css\" media-type=\"text/css\"/>\n")
         if (hasFont) {
             append("<item id=\"font\" href=\"fonts/tinta.ttf\" media-type=\"font/ttf\"/>\n")
+        }
+        if (hasCover) {
+            append("<item id=\"cover-image\" href=\"images/cover.jpg\" media-type=\"image/jpeg\" properties=\"cover-image\"/>\n")
         }
         for (index in sections.indices) {
             append("<item id=\"ch").append(index + 1).append("\" href=\"text/s").append(index + 1)

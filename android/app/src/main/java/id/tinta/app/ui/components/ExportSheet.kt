@@ -57,6 +57,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.tinta.app.data.TintaStore
+import id.tinta.app.export.CoverRender
 import id.tinta.app.export.ExportDocument
 import id.tinta.app.export.ExportFont
 import id.tinta.app.export.ExportFonts
@@ -71,6 +72,8 @@ import id.tinta.app.ui.theme.TintaColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private const val COVER_WIDTH = 900
 
 /**
  * Lembar ekspor bersama. Dipakai Editor, Buku, Rak buku, dan Setelan.
@@ -89,6 +92,17 @@ fun ExportSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = LocalTintaColors.current
+    // Dokumen disusun ulang dengan gambar sampul yang benar-benar ada di perangkat.
+    val resolved = remember(document) {
+        val cover = document.cover
+        if (cover == null) {
+            document
+        } else {
+            document.copy(cover = cover.copy(image = CoverRender.image(cover.image)?.let { bitmap ->
+                CoverRender.jpeg(bitmap, COVER_WIDTH).also { bitmap.recycle() }
+            }))
+        }
+    }
     val theme = remember(colors) { colors.toExportTheme() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -118,7 +132,7 @@ fun ExportSheet(
             0
         } else {
             withContext(Dispatchers.Default) {
-                ImageExport.pageCount(document, theme, ExportTypeface.of(context, fontKey))
+                ImageExport.pageCount(resolved, theme, ExportTypeface.of(context, fontKey))
             }
         }
     }
@@ -155,7 +169,7 @@ fun ExportSheet(
                 val saved = ExportWriter.save(
                     context = context,
                     uri = uri,
-                    document = document,
+                    document = resolved,
                     format = format,
                     theme = theme,
                     archive = archive,

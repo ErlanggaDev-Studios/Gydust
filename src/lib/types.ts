@@ -7,6 +7,8 @@ export interface Book {
   title: string;
   author: string;
   color: string;
+  /** Gambar sampul sebagai data URL; kosong berarti sampul warna. */
+  coverImage?: string;
   tags: string[];
   createdAt: number;
   updatedAt: number;

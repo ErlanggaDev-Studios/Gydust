@@ -1,5 +1,9 @@
 package id.tinta.app.ui.screens
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +29,8 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.HideImage
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.MoreVert
@@ -47,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,6 +62,7 @@ import id.tinta.app.data.Chapter
 import id.tinta.app.data.Volume
 import id.tinta.app.data.TintaStore
 import id.tinta.app.export.BookExport
+import id.tinta.app.export.ExportCoverStore
 import id.tinta.app.ui.components.BookCover
 import id.tinta.app.ui.components.ConfirmDialog
 import id.tinta.app.ui.components.EmptyPanel
@@ -87,6 +95,21 @@ fun BookScreen(
     var moveToBook by remember { mutableStateOf<Chapter?>(null) }
     var renameVolume by remember { mutableStateOf<Volume?>(null) }
     var showExport by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
+    val imagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val bytes = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        }.getOrNull()
+        if (bytes == null) {
+            Toast.makeText(context, "Gambar tidak bisa dibaca.", Toast.LENGTH_LONG).show()
+        } else if (!store.setBookCover(bookId, bytes)) {
+            Toast.makeText(context, "Berkas ini bukan gambar yang didukung.", Toast.LENGTH_LONG).show()
+        }
+    }
 
     if (book == null) {
         Scaffold(
@@ -160,10 +183,36 @@ fun BookScreen(
                                 },
                             )
                             DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (book.coverImage.isBlank()) "Pasang gambar sampul…" else "Ganti gambar sampul…",
+                                        color = colors.ink,
+                                    )
+                                },
+                                leadingIcon = { Icon(Icons.Default.Image, null, tint = colors.muted) },
+                                onClick = {
+                                    showMenu = false
+                                    imagePicker.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                },
+                            )
+                            if (book.coverImage.isNotBlank()) {
+                                DropdownMenuItem(
+                                    text = { Text("Hapus gambar sampul", color = colors.ink) },
+                                    leadingIcon = { Icon(Icons.Default.HideImage, null, tint = colors.muted) },
+                                    onClick = {
+                                        showMenu = false
+                                        store.removeBookCover(book.id)
+                                    },
+                                )
+                            }
+                            DropdownMenuItem(
                                 text = { Text("Ekspor buku…", color = colors.ink) },
                                 leadingIcon = { Icon(Icons.Default.IosShare, null, tint = colors.muted) },
                                 onClick = {
                                     showMenu = false
+                                    ExportCoverStore.load(context, book)
                                     showExport = true
                                 },
                             )
@@ -278,9 +327,13 @@ fun BookScreen(
 
     if (showExport) {
         ExportSheet(
+            // Gambar sampul sudah dibaca saat menu ekspor ditekan.
             document = BookExport.book(book, data.chapters),
             store = store,
-            onDismiss = { showExport = false },
+            onDismiss = {
+                showExport = false
+                ExportCoverStore.clear()
+            },
         )
     }
 
