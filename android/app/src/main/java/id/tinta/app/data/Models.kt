@@ -87,6 +87,8 @@ data class Settings(
     /** "ask" berarti tanya huruf setiap kali ekspor. */
     val exportFont: String = "ask",
     val seenExportFontTip: Boolean = false,
+    /** Kunci font terpasang untuk editor. Kosong berarti ikut [font]. */
+    val editorFontKey: String = "",
 )
 
 @Serializable

@@ -1,7 +1,7 @@
 {
   "name": "tinta",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "Tinta — ruang menulis lokal-first. Semua fitur terbuka, gratis selamanya.",
   "scripts": {

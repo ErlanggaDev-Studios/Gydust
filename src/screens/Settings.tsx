@@ -419,7 +419,7 @@ export function SettingsScreen() {
         <section className="settings-section settings-section--about">
           <header className="settings-head">
             <h2>Tentang Tinta</h2>
-            <p className="hint">Versi 1.0.0 · dibuat untuk menulis, bukan untuk berlangganan.</p>
+            <p className="hint">Versi 1.1.0 · dibuat untuk menulis, bukan untuk berlangganan.</p>
           </header>
           <div className="about-grid">
             <div className="about-item">

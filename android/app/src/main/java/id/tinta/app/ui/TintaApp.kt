@@ -18,6 +18,7 @@ import id.tinta.app.ui.screens.EditorScreen
 import id.tinta.app.ui.screens.HistoryScreen
 import id.tinta.app.ui.screens.LibraryScreen
 import id.tinta.app.ui.screens.SearchScreen
+import id.tinta.app.ui.screens.FontPacksScreen
 import id.tinta.app.ui.screens.SettingsScreen
 import id.tinta.app.ui.screens.StatsScreen
 import id.tinta.app.ui.screens.TrashScreen
@@ -103,7 +104,11 @@ fun TintaApp(store: TintaStore) {
                     store = store,
                     onBack = { nav.popBackStack() },
                     onTrash = { nav.navigate("trash") },
+                    onFontPacks = { nav.navigate("fontpacks") },
                 )
+            }
+            composable("fontpacks") {
+                FontPacksScreen(store = store, onBack = { nav.popBackStack() })
             }
             composable("trash") {
                 TrashScreen(

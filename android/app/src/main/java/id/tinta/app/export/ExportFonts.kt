@@ -5,6 +5,8 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.text.TextPaint
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Typeface as ComposeTypeface
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -136,6 +138,18 @@ object ExportFonts {
         return loaded
     }
 
+    /** Huruf Android Compose untuk berkas font pengguna, dipakai contoh tulisan dan editor. */
+    fun composeFamily(path: String): FontFamily =
+        FontFamily(ComposeTypeface(Typeface.createFromFile(path)))
+
+    /**
+     * Huruf pratinjau dari dalam aplikasi, dipakai layar Paket font supaya bentuk
+     * huruf terlihat sebelum paket diunduh. Mengembalikan null bila berkas tidak ada.
+     */
+    fun composeAssetFamily(context: Context, asset: String): FontFamily? = runCatching {
+        FontFamily(ComposeTypeface(Typeface.createFromAsset(context.assets, asset)))
+    }.getOrNull()
+
     /** Berkas huruf versi biasa untuk disisipkan ke EPUB. */
     fun embed(context: Context, key: String): ByteArray? {
         val font = find(context, key) ?: return null
@@ -174,6 +188,39 @@ object ExportFonts {
             error("Font tidak bisa dibaca. Coba berkas lain.")
         }
         ImportResult(ExportFont("user:$family", family, file = file), duplicate = false)
+    }
+
+    /**
+     * Pasang font dari isi berkas yang sudah dibaca, misalnya font dari paket
+     * unduhan. Isinya diperiksa sama seperti impor dari berkas.
+     */
+    fun install(context: Context, bytes: ByteArray, name: String): Result<ImportResult> = runCatching {
+        require(bytes.size >= 1_000) { "Berkas font terlalu kecil." }
+        require(bytes.size <= 20_000_000) { "Berkas font terlalu besar." }
+        require(looksLikeFont(bytes)) { "Berkas ini bukan font TrueType atau OpenType." }
+        val family = familyName(bytes) ?: safeName(name)
+        val bundledSame = bundled.firstOrNull { it.label.equals(family, ignoreCase = true) }
+        if (bundledSame != null) return@runCatching ImportResult(bundledSame, duplicate = true)
+        val same = custom(context).firstOrNull { existing ->
+            runCatching { existing.file?.readBytes()?.contentEquals(bytes) }.getOrNull() == true
+        }
+        if (same != null) return@runCatching ImportResult(same, duplicate = true)
+        // Nama keluarga bisa sama dengan font lain yang sudah ada; pakai nama unik.
+        var familyName = safeName(family)
+        var counter = 2
+        while (File(folder(context), "$familyName.ttf").exists()) {
+            familyName = safeName("${family} $counter")
+            counter += 1
+        }
+        val file = File(folder(context), "$familyName.ttf")
+        file.writeBytes(bytes)
+        cache.remove("user:$familyName:regular")
+        val loaded = runCatching { Typeface.createFromFile(file) }.getOrNull()
+        if (loaded == null) {
+            file.delete()
+            error("Font tidak bisa dibaca. Coba berkas lain.")
+        }
+        ImportResult(ExportFont("user:$familyName", familyName, file = file), duplicate = false)
     }
 
     fun remove(context: Context, key: String) {

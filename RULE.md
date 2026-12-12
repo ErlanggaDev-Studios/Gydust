@@ -1,0 +1,81 @@
+# RULE.md — aturan untuk agen dan kontributor
+
+Baca ini sebelum mengubah repo, terutama sebelum menyentuh paket font atau rilis.
+
+## Jangan hapus rilis paket font
+
+Paket font Tinta disajikan dari rilis GitHub dengan tag **`fontpack-v1`**:
+
+- `packs.json` — katalog yang dibaca aplikasi.
+- `klasik.tintafont`, `puisi.tintafont`, `catatan.tintafont`,
+  `nonfiksi.tintafont`, `judul.tintafont` — paket font.
+
+**Dilarang:**
+
+- Menghapus rilis atau tag `fontpack-v1`.
+- Memindahkan tag `fontpack-v1` ke commit lain.
+- Mengganti berkas di rilis itu dengan nama yang sama.
+- Menghapus folder `android/fontpacks/packs/`. Folder itu berisi berkas yang
+  diunggah ke rilis, dan dipakai untuk membangun ulang.
+- Menghapus folder `android/app/src/main/assets/fontpacks/`. Folder itu berisi
+  font pratinjau kecil, supaya bentuk huruf terlihat sebelum paket diunduh.
+  Setiap paket butuh `<kunci>-preview.ttf`; tanpa itu contoh tulisan kembali ke
+  huruf bawaan.
+- Mengubah `CATALOG_URL` di `FontPacks.kt` tanpa alasan yang jelas.
+
+Aplikasi menunjuk `CATALOG_URL` di `FontPacks.kt`:
+`https://github.com/ErlanggaDev-Studios/Tinta/releases/download/fontpack-v1/packs.json`.
+Kalau rilis itu hilang, unduhan font berhenti untuk semua pengguna Tinta.
+
+## Cara membuat atau memperbarui paket font
+
+Panduan lengkap ada di [`android/fontpacks/RILIS.md`](android/fontpacks/RILIS.md).
+
+Ringkasnya:
+
+1. Ubah daftar paket di `android/fontpacks/make_packs.py`.
+2. Bangun ulang dari akar repo:
+   ```bash
+   python3 android/fontpacks/make_packs.py <folder-sumber-font>
+   ```
+   Skrip menulis `android/fontpacks/packs/` dan `packs.json`, termasuk hash.
+   Hasilnya stabil: dua kali bangun menghasilkan byte yang sama.
+3. Buat font pratinjau, lalu commit hasil keduanya:
+   ```bash
+   python3 android/fontpacks/make_previews.py
+   ```
+   Commit `android/fontpacks/packs/` dan `android/app/src/main/assets/fontpacks/`.
+4. Unggah keenam berkas ke rilis. Untuk isi baru, pakai tag baru (`fontpack-v2`),
+   jangan menimpa tag lama.
+5. Naikkan versi aplikasi bila isi paket berubah.
+
+Skrip mengunci font variabel ke berat 400 (regular) dan 700 (tebal), menulis ulang
+nama keluarga, dan memakai cap waktu tetap. Tanpa itu, font seperti Bitter dan Josefin
+Sans tersimpan di berat tipis dan hash berubah di setiap pembangunan.
+
+Kalau `packs.json` dan berkas di rilis tidak cocok, aplikasi menolak paket karena
+SHA-256 tidak sama.
+
+## Lisensi
+
+Semua font di paket berlisensi SIL Open Font License 1.1. Teks lisensinya ikut
+di dalam setiap paket di `licenses/`. Jangan menambah font yang lisensinya tidak
+mengizinkan penyebaran ulang.
+
+## Jaringan
+
+Tinta offline. Izin `INTERNET` hanya untuk mengunduh paket font lewat tombol
+"Unduh" di Setelan → Paket font. Jangan menambah pemanggilan jaringan lain
+(analitik, iklan, sinkronisasi, telemetri).
+
+## Git
+
+- Commit dan push hanya ke `main`.
+- Jangan memaksa push (`push --force`) ke `main`.
+- Jangan meng-commit keystore, kata sandi, atau kunci rahasia.
+
+## Android
+
+- `versionCode` dan `versionName` di `android/app/build.gradle.kts` naik bersama.
+- Nomor yang sama dipakai di `package.json`, `Settings.tsx`, `SettingsScreen.kt`,
+  dan nama berkas artefak di `.github/workflows/android.yml`.
