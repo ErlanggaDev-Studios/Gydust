@@ -73,6 +73,7 @@ import id.tinta.app.ui.components.IconAction
 import id.tinta.app.ui.components.TagPill
 import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
+import id.tinta.app.ui.components.coverMenuLabel
 import id.tinta.app.ui.theme.CoverGradients
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.util.Text
@@ -425,7 +426,7 @@ private fun BookRow(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            if (book.coverImage.isBlank()) "Pasang gambar sampul…" else "Ganti gambar sampul…",
+                            coverMenuLabel(book.coverImage.isNotBlank()),
                             color = colors.ink,
                         )
                     },

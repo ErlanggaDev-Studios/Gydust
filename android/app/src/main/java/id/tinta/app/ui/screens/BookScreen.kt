@@ -75,6 +75,7 @@ import id.tinta.app.ui.components.PrimaryButton
 import id.tinta.app.ui.components.TagPill
 import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
+import id.tinta.app.ui.components.coverMenuLabel
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.util.Text
 
@@ -199,7 +200,7 @@ fun BookScreen(
                             DropdownMenuItem(
                                 text = {
                                     Text(
-                                        if (book.coverImage.isBlank()) "Pasang gambar sampul…" else "Ganti gambar sampul…",
+                                        coverMenuLabel(book.coverImage.isNotBlank()),
                                         color = colors.ink,
                                     )
                                 },
