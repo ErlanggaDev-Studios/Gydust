@@ -254,7 +254,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/out"
           git -C "$GITHUB_WORKSPACE" archive \
             --format=zip \
-            --output="$RUNNER_TEMP/out/tinta-1.1.0-source.zip" \
+            --output="$RUNNER_TEMP/out/tinta-1.1.1-source.zip" \
             HEAD
         # Arsip sumber berguna untuk audit, tidak mengandung keystore.
 
@@ -262,7 +262,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: tinta-source
-          path: ${{ runner.temp }}/out/tinta-1.1.0-source.zip
+          path: ${{ runner.temp }}/out/tinta-1.1.1-source.zip
           if-no-files-found: error
           retention-days: 30
 

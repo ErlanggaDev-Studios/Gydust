@@ -592,7 +592,7 @@ fun SettingsScreen(
             item { SectionLabel("Tentang") }
             item {
                 SettingCard {
-                    Text("Tinta 1.1.0", style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                    Text("Tinta 1.1.1", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "Editor menulis untuk naskah panjang. Tulis buku, cerpen, puisi, atau catatan " +
