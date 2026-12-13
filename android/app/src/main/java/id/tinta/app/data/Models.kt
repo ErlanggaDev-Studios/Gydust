@@ -91,6 +91,13 @@ data class Settings(
     /** "ask" berarti tanya huruf setiap kali ekspor. */
     val exportFont: String = "ask",
     val seenExportFontTip: Boolean = false,
+    /** Cadangan harian otomatis ke folder pilihan pengguna (SAF). */
+    val autoBackup: Boolean = false,
+    /** URI folder SAF, kosong berarti belum dipilih. */
+    val backupFolder: String = "",
+    /** URI berkas cadangan di folder itu, supaya penulisan berikutnya menimpa berkas yang sama. */
+    val backupDocUri: String = "",
+    val lastBackupAt: Long = 0L,
     /** Kunci font terpasang untuk editor. Kosong berarti ikut [font]. */
     val editorFontKey: String = "",
     /** Profil penulis dipakai sebagai nama penulis bawaan di setiap buku. */

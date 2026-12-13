@@ -66,6 +66,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.tinta.app.data.RichStyle
 import id.tinta.app.data.TintaStore
@@ -153,6 +156,21 @@ fun EditorScreen(
             store.updateChapterBody(chapterId, latestText, latestSpans)
             store.updateChapterTitle(chapterId, latestTitle)
         }
+    }
+
+    // Saat aplikasi pindah ke latar (Home/Recent), tulis teks yang masih menunggu
+    // jeda 550 ms lalu simpan ke berkas, tanpa menunggu timer debounce selesai.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, chapterId) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                store.updateChapterBody(chapterId, latestText, latestSpans)
+                store.updateChapterTitle(chapterId, latestTitle)
+                store.flush()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(chapterId) {
@@ -346,6 +364,8 @@ fun EditorScreen(
                         words = words,
                         chars = value.text.length,
                     )
+                    // Jarak aman dari baris atas papan ketik, supaya label bilah tidak terpotong.
+                    Spacer(Modifier.height(4.dp))
                 }
             }
         },

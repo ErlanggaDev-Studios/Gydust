@@ -39,7 +39,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -218,6 +221,85 @@ fun ConfirmDialog(
                 Text(
                     confirmLabel,
                     color = if (destructive) colors.danger else colors.accent,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Batal", color = colors.muted)
+            }
+        },
+    )
+}
+
+@Composable
+fun DangerButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val colors = LocalTintaColors.current
+    Button(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 48.dp),
+        enabled = enabled,
+        shape = RoundedCornerShape(10.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = colors.danger,
+            contentColor = colors.surface,
+            disabledContainerColor = colors.danger.copy(alpha = 0.35f),
+            disabledContentColor = colors.surface,
+        ),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** Konfirmasi tindakan permanen dengan mengetik kata kunci lebih dulu. */
+@Composable
+fun TypeToConfirmDialog(
+    title: String,
+    message: String,
+    keyword: String,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LocalTintaColors.current
+    var typed by remember { mutableStateOf("") }
+    val matches = typed.trim().equals(keyword, ignoreCase = true)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        titleContentColor = colors.ink,
+        textContentColor = colors.muted,
+        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column {
+                Text(message, style = MaterialTheme.typography.bodyLarge)
+                Spacer(Modifier.height(14.dp))
+                TintaTextField(
+                    value = typed,
+                    onValueChange = { typed = it },
+                    label = "Ketik $keyword untuk melanjutkan",
+                    placeholder = keyword,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Tindakan ini tidak bisa dibatalkan.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.danger,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = matches) {
+                Text(
+                    confirmLabel,
+                    color = if (matches) colors.danger else colors.muted,
                     fontWeight = FontWeight.SemiBold,
                 )
             }

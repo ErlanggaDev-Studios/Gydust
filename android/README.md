@@ -69,8 +69,8 @@ berbeda: buat ulang keempat secret sekaligus dari satu keystore dengan
   pindah bab ke buku lain, dan kosongkan sampah sekaligus.
 - Cari: batas kecocokan per naskah, tolak pola nol-lebar, dan sorot kecocokan pertama.
 - Statistik: grafik 7 hari dan kartu hari aktif.
-- Penyimpanan lokal JSON atomik di `filesDir/tinta.json`; cadangan otomatis saat aplikasi
-  dihentikan.
+- Penyimpanan lokal JSON atomik di `filesDir/tinta.json`; simpan segera saat aplikasi
+  dijeda, dan cadangan harian ke folder pilihan (SAF) beserta waktu cadangan terakhir.
 
 ## Struktur
 

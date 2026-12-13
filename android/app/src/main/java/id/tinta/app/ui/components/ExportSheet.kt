@@ -248,6 +248,15 @@ fun ExportSheet(
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.muted,
                 )
+                if (savedFont != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Huruf terkunci: ${fonts.firstOrNull { it.key == savedFont }?.label ?: savedFont}. " +
+                            "Matikan “Tanya setiap ekspor” di Setelan untuk memilih ulang.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.accent,
+                    )
+                }
                 Spacer(Modifier.height(14.dp))
 
                 if (busy) {
