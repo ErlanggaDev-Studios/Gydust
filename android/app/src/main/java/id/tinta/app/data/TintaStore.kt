@@ -564,14 +564,25 @@ class TintaStore(context: Context) {
         }
     }
 
+    /**
+     * Ganti teks di semua naskah terpilih. [tag] membatasi ke buku yang punya tag itu.
+     * Kata kunci kosong hanya diperbolehkan bila [tag] diisi: hasilnya 0 perubahan.
+     */
     fun replaceAll(
         query: String,
         replacement: String,
         regex: Boolean,
         caseSensitive: Boolean,
         bookId: String?,
+        tag: String? = null,
     ): Int {
         if (query.isEmpty()) return 0
+        // Tag tanpa kata kunci tidak bisa mengganti apa pun.
+        val allowedBooks = tag?.let { wanted ->
+            _state.value.books.filter { book ->
+                book.tags.any { it.equals(wanted, ignoreCase = true) }
+            }.map { it.id }.toSet()
+        }
         val pattern = try {
             val options = if (caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)
             if (regex) Regex(query, options) else Regex(Regex.escape(query), options)
@@ -584,6 +595,7 @@ class TintaStore(context: Context) {
             val changed = mutableListOf<Chapter>()
             val kept = data.chapters.map { chapter ->
                 if (chapter.deletedAt != null || (bookId != null && chapter.bookId != bookId)) return@map chapter
+                if (allowedBooks != null && chapter.bookId !in allowedBooks) return@map chapter
                 val replaced = replaceWithEdits(pattern, chapter.body, replacement) ?: return@map chapter
                 count += replaced.edits.size
                 val updated = chapter.copy(

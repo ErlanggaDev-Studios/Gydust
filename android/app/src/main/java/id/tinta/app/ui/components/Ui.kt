@@ -4,6 +4,7 @@ import android.graphics.BitmapFactory
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -411,15 +412,17 @@ fun CoverArt(bookId: String, name: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun TagPill(text: String) {
+fun TagPill(text: String, selected: Boolean = false) {
     val colors = LocalTintaColors.current
     Text(
         text = text,
         style = MaterialTheme.typography.labelSmall,
-        color = colors.accent,
+        color = if (selected) colors.onAccent else colors.accent,
         modifier = Modifier
             .clip(CircleShape)
-            .background(colors.accentSoft)
+            .background(if (selected) colors.accent else colors.accentSoft)
+            // Bingkai emas (aksen) saat chip menyala.
+            .then(if (selected) Modifier.border(1.dp, colors.accent, CircleShape) else Modifier)
             .padding(horizontal = 9.dp, vertical = 4.dp),
     )
 }

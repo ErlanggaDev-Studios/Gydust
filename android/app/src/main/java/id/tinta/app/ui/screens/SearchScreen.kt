@@ -50,6 +50,7 @@ import id.tinta.app.data.TintaStore
 import id.tinta.app.ui.components.ConfirmDialog
 import id.tinta.app.ui.components.EmptyPanel
 import id.tinta.app.ui.components.TintaTextField
+import id.tinta.app.ui.components.TagPill
 import id.tinta.app.ui.components.TintaTopBar
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.ui.theme.TintaColors
@@ -82,7 +83,19 @@ fun SearchScreen(
     var caseSensitive by remember { mutableStateOf(false) }
     var regexMode by remember { mutableStateOf(false) }
     var bookFilter by remember { mutableStateOf<String?>(null) }
+    // Tag pilihan. Buku yang punya tag ini ikut masuk, walau kata kunci kosong.
+    var tagFilter by remember { mutableStateOf<String?>(null) }
     var confirmReplace by remember { mutableStateOf(false) }
+
+    val allTags = remember(data.books) {
+        data.books.flatMap { it.tags }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
+    }
+    val tagBooks = remember(tagFilter, data.books) {
+        tagFilter?.let { wanted ->
+            data.books.filter { book -> book.tags.any { it.equals(wanted, ignoreCase = true) } }
+        }.orEmpty()
+    }
+    val tagBookIds = remember(tagBooks) { tagBooks.map { it.id }.toSet() }
 
     // Jeda singkat mencegah pola regex setengah jadi dijalankan di setiap ketikan.
     var debouncedQuery by remember { mutableStateOf("") }
@@ -104,10 +117,16 @@ fun SearchScreen(
     val zeroWidth = pattern?.matches("") == true
     val invalid = debouncedQuery.isNotBlank() && (pattern == null || zeroWidth)
 
-    val hits = remember(pattern, data.chapters, bookFilter) {
+    // Tag, buku, dan kata kunci dipakai bersamaan (AND).
+    val tagOnly = tagFilter != null && debouncedQuery.isBlank()
+    val hits = remember(pattern, data.chapters, bookFilter, tagFilter, tagBookIds) {
         if (pattern == null || zeroWidth) emptyList()
         else data.chapters
-            .filter { it.deletedAt == null && (bookFilter == null || it.bookId == bookFilter) }
+            .filter {
+                it.deletedAt == null &&
+                    (bookFilter == null || it.bookId == bookFilter) &&
+                    (tagFilter == null || it.bookId in tagBookIds)
+            }
             .mapNotNull { chapter ->
                 // Pola yang sudah valid pun bisa ditolak mesin regex; jangan sampai layar membeku.
                 val matches = runCatching {
@@ -183,6 +202,30 @@ fun SearchScreen(
                 }
             }
 
+            if (allTags.isNotEmpty()) {
+                item {
+                    Column {
+                        Text("Filter tag", style = MaterialTheme.typography.labelSmall, color = colors.muted)
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            allTags.forEach { tag ->
+                                val on = tagFilter.equals(tag, ignoreCase = true) && tagFilter != null
+                                Box(
+                                    Modifier.clickable {
+                                        tagFilter = if (on) null else tag
+                                    },
+                                ) {
+                                    TagPill(tag, selected = on)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             if (invalid) {
                 item {
                     Text(
@@ -191,6 +234,44 @@ fun SearchScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.danger,
                     )
+                }
+            } else if (tagOnly) {
+                item {
+                    Text(
+                        "${tagBooks.size} buku berlabel “$tagFilter”. Ketuk kata kunci untuk mencari di dalamnya.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.muted,
+                    )
+                }
+                if (tagBooks.isEmpty()) {
+                    item {
+                        EmptyPanel(
+                            title = "Tidak ada buku dengan tag ini",
+                            body = "Tambahkan tag itu ke sebuah buku lewat menu Ubah buku.",
+                        )
+                    }
+                } else {
+                    items(tagBooks, key = { "tag-" + it.id }) { book ->
+                        val chapters = data.chapters.filter {
+                            it.bookId == book.id && it.deletedAt == null
+                        }
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(colors.surface)
+                                .clickable { bookFilter = book.id }
+                                .padding(14.dp),
+                        ) {
+                            Text(book.title, style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                "${chapters.size} naskah • ${book.tags.joinToString(", ")}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.muted,
+                            )
+                        }
+                    }
                 }
             } else if (query.isNotBlank()) {
                 item {
@@ -294,8 +375,11 @@ fun SearchScreen(
         ConfirmDialog(
             title = "Ganti $total kecocokan?",
             message = "Teks akan diganti di ${hits.size} naskah" +
-                (if (bookFilter == null) " pada ${affectedBooks.size} buku: $bookText"
-                else " di buku ${affectedBooks.firstOrNull() ?: "ini"}") +
+                when {
+                    bookFilter != null -> " di buku ${affectedBooks.firstOrNull() ?: "ini"}"
+                    tagFilter != null -> " di ${affectedBooks.size} buku berlabel “$tagFilter”: $bookText"
+                    else -> " pada ${affectedBooks.size} buku: $bookText"
+                } +
                 ". Versi sebelum penggantian otomatis disimpan ke Riwayat masing-masing naskah.",
             confirmLabel = "Ganti semua",
             destructive = true,
@@ -308,6 +392,7 @@ fun SearchScreen(
                     regex = regexMode,
                     caseSensitive = caseSensitive,
                     bookId = bookFilter,
+                    tag = tagFilter,
                 )
                 if (changed < 0) {
                     Toast.makeText(context, "Pola regex tidak valid.", Toast.LENGTH_SHORT).show()

@@ -331,6 +331,8 @@ fun LibraryScreen(
     }
 
     if (showCreate || editing != null) {
+                // Ejaan pertama yang tersimpan dipakai sebagai ejaan resmi tag.
+        // Ejaan pertama yang tersimpan dipakai sebagai ejaan resmi tag.
         val knownTags = data.books
             .flatMap { it.tags }
             .distinctBy { it.lowercase() }
@@ -665,19 +667,24 @@ private fun BookEditorDialog(
                 Spacer(Modifier.height(10.dp))
                 TintaTextField(
                     value = tags,
-                    onValueChange = { tags = it },
+                    // Samakan ejaan tag yang diketik dengan tag lama, agar tidak ada "Fiksi" dan "fiksi".
+                    onValueChange = { raw ->
+                        tags = raw.split(",").joinToString(", ") { part ->
+                            val trimmed = part.trimStart()
+                            knownTags.firstOrNull {
+                                it.length == trimmed.length && it.equals(trimmed, ignoreCase = true)
+                            } ?: part
+                        }
+                    },
                     label = "Tag (pisahkan dengan koma)",
-                    placeholder = "jurnal, draf",
+                    placeholder = "",
                 )
                 Text(
                     "Spasi ganda dan tag kembar dirapikan otomatis. Maksimal enam tag.",
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.muted,
                 )
-                val suggestions = knownTags.filterNot { known ->
-                    typedTags.any { it.equals(known, ignoreCase = true) }
-                }
-                if (suggestions.isNotEmpty()) {
+                if (knownTags.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     Text("Tag yang pernah dipakai", style = MaterialTheme.typography.labelSmall, color = colors.muted)
                     Spacer(Modifier.height(5.dp))
@@ -687,9 +694,20 @@ private fun BookEditorDialog(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        suggestions.forEach { tag ->
-                            Box(Modifier.clickable { tags = (typedTags + tag).joinToString(", ") }) {
-                                TagPill(tag)
+                        knownTags.forEach { tag ->
+                            // Ketuk: nyalakan. Ketuk lagi: matikan. Huruf besar/kecil tidak dibedakan.
+                            val on = typedTags.any { it.equals(tag, ignoreCase = true) }
+                            Box(
+                                Modifier.clickable {
+                                    tags = if (on) {
+                                        typedTags.filterNot { it.equals(tag, ignoreCase = true) }
+                                            .joinToString(", ")
+                                    } else {
+                                        (typedTags + tag).joinToString(", ")
+                                    }
+                                },
+                            ) {
+                                TagPill(tag, selected = on)
                             }
                         }
                     }
