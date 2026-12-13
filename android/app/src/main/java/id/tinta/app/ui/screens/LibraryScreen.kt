@@ -1,5 +1,6 @@
 package id.tinta.app.ui.screens
 
+import android.graphics.BitmapFactory
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -27,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Crop
@@ -41,6 +43,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.Image
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +63,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -143,6 +149,10 @@ fun LibraryScreen(
     }
 
     var coverTarget by remember { mutableStateOf<Book?>(null) }
+    // Gambar sampul yang dipilih dari dialog buku baru, menunggu disimpan bersama buku.
+    var draftCover by remember { mutableStateOf<ByteArray?>(null) }
+    var draftSource by remember { mutableStateOf<ByteArray?>(null) }
+    var draftCropping by remember { mutableStateOf(false) }
     val coverPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -332,16 +342,39 @@ fun LibraryScreen(
                 editing = null
             },
             defaultAuthor = data.settings.profile.penName,
+            cover = draftCover,
+            onPickCover = { draftCropping = true },
+            onClearCover = {
+                draftCover = null
+                draftSource = null
+            },
             onSubmit = { title, author, tags, cover ->
+                val saved = draftCover
+                val source = draftSource
+                draftCover = null
+                draftSource = null
                 if (editing == null) {
                     val id = store.createBook(title, tags, cover)
                     store.updateBook(id, title, tags, cover, author)
+                    if (saved != null) store.setBookCover(id, saved, source)
                     showCreate = false
                     onOpenBook(id)
                 } else {
                     store.updateBook(editing!!.id, title, tags, cover, author)
+                    if (saved != null) store.setBookCover(editing!!.id, saved, source)
                     editing = null
                 }
+            },
+        )
+    }
+
+    if (draftCropping) {
+        CoverCropDialog(
+            image = draftSource ?: draftCover,
+            onCancel = { draftCropping = false },
+            onConfirm = { cropped ->
+                draftCover = cropped
+                draftCropping = false
             },
         )
     }
@@ -571,6 +604,9 @@ private fun BookEditorDialog(
     initial: Book?,
     knownTags: List<String>,
     defaultAuthor: String,
+    cover: ByteArray?,
+    onPickCover: () -> Unit,
+    onClearCover: () -> Unit,
     onDismiss: () -> Unit,
     onSubmit: (String, String, List<String>, Int) -> Unit,
 ) {
@@ -600,7 +636,7 @@ private fun BookEditorDialog(
                     value = title,
                     onValueChange = { title = it },
                     label = "Judul buku",
-                    placeholder = "Misalnya: Catatan perjalanan",
+                    placeholder = "",
                     modifier = Modifier.focusRequester(titleFocus),
                 )
                 if (defaultAuthor.isNotBlank()) {
@@ -658,7 +694,22 @@ private fun BookEditorDialog(
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                Text("Sampul", style = MaterialTheme.typography.labelLarge, color = colors.ink)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Gambar sampul", style = MaterialTheme.typography.labelLarge, color = colors.ink)
+                    if (cover != null) {
+                        TextButton(onClick = onClearCover) {
+                            Text("Hapus gambar", color = colors.muted)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                CoverPickRow(cover = cover, onPick = onPickCover)
+                Spacer(Modifier.height(16.dp))
+                Text("Warna sampul", style = MaterialTheme.typography.labelLarge, color = colors.ink)
                 Spacer(Modifier.height(9.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CoverGradients.forEachIndexed { index, gradient ->
@@ -696,6 +747,56 @@ private fun BookEditorDialog(
         },
     )
 }
+
+/** Pilih gambar sampul dari galeri, atau ganti dan hapus bila sudah ada. */
+@Composable
+private fun CoverPickRow(cover: ByteArray?, onPick: () -> Unit) {
+    val colors = LocalTintaColors.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onPick)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val image = remember(cover) { cover?.let { decodeCover(it) } }
+        Box(
+            Modifier
+                .size(64.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(colors.bg),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (image != null) {
+                Image(
+                    bitmap = image,
+                    contentDescription = "Gambar sampul",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(
+                    Icons.Default.AddPhotoAlternate,
+                    contentDescription = null,
+                    tint = colors.muted,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(
+            if (cover == null) "Pilih dari galeri" else "Ganti sampul",
+            style = MaterialTheme.typography.bodyLarge,
+            color = colors.ink,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/** Baca gambar untuk pratinjau kecil. Gagal baca tidak menghentikan dialog. */
+private fun decodeCover(bytes: ByteArray): ImageBitmap? =
+    runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull()
 
 /** Rapikan tag: buang spasi pinggir dan entri kosong, satukan yang kembar. */
 private fun parseTags(raw: String): List<String> =
