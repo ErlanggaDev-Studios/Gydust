@@ -75,6 +75,7 @@ import id.tinta.app.ui.components.CoverCropDialog
 import id.tinta.app.ui.components.EmptyPanel
 import id.tinta.app.ui.components.ExportSheet
 import id.tinta.app.ui.components.IconAction
+import id.tinta.app.ui.components.PrimaryButton
 import id.tinta.app.ui.components.TagPill
 import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
@@ -110,6 +111,37 @@ fun LibraryScreen(
     }
 
     val context = LocalContext.current
+    var backupText by remember { mutableStateOf("") }
+    val backupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use {
+                    it.write(backupText.toByteArray(Charsets.UTF_8))
+                }
+            }.onSuccess {
+                store.updateSettings { it.copy(lastBackupAt = System.currentTimeMillis()) }
+                Toast.makeText(context, "Cadangan tersimpan.", Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(context, "Gagal menyimpan cadangan.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val lastBackupAt = data.settings.lastBackupAt
+    val backupOverdue = lastBackupAt == 0L ||
+        System.currentTimeMillis() - lastBackupAt >= BACKUP_REMINDER_DAYS * DAY_MILLIS
+
+    fun backupNow() {
+        if (data.settings.backupFolder.isNotBlank() && store.backupNow()) {
+            Toast.makeText(context, "Cadangan diperbarui di folder pilihan.", Toast.LENGTH_SHORT).show()
+        } else {
+            backupText = store.exportJson()
+            backupLauncher.launch("tinta-cadangan.json")
+        }
+    }
+
     var coverTarget by remember { mutableStateOf<Book?>(null) }
     val coverPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -150,6 +182,15 @@ fun LibraryScreen(
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (backupOverdue) {
+                item {
+                    BackupReminderCard(
+                        lastBackupAt = lastBackupAt,
+                        onBackup = { backupNow() },
+                    )
+                }
+            }
+
             if (lastChapter != null && lastBook != null) {
                 item {
                     ResumeCard(
@@ -316,6 +357,46 @@ fun LibraryScreen(
                 store.deleteBook(book.id)
                 deleting = null
             },
+        )
+    }
+}
+
+private const val BACKUP_REMINDER_DAYS = 5L
+private const val DAY_MILLIS = 24L * 60L * 60L * 1000L
+
+@Composable
+private fun BackupReminderCard(lastBackupAt: Long, onBackup: () -> Unit) {
+    val colors = LocalTintaColors.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.accentSoft)
+            .padding(16.dp)
+    ) {
+        Text(
+            "Cadangkan tulisanmu",
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.accent,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            if (lastBackupAt == 0L) {
+                "Belum pernah ada cadangan. Satu berkas cadangan menyelamatkan seluruh tulisan " +
+                    "bila aplikasi di-uninstall atau data aplikasi dibersihkan."
+            } else {
+                "Cadangan terakhir: ${Text.relative(lastBackupAt)}. Sudah lebih dari " +
+                    "$BACKUP_REMINDER_DAYS hari. Simpan cadangan lagi sekarang."
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.muted,
+        )
+        Spacer(Modifier.height(12.dp))
+        PrimaryButton(
+            text = "Cadangkan sekarang",
+            onClick = onBackup,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
