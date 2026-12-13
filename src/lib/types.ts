@@ -58,6 +58,8 @@ export interface AuthorProfile {
 export interface Settings {
   theme: ThemeId;
   font: FontId;
+  /** Nama keluarga font dari paket unduhan. Kosong berarti font bawaan. */
+  customFont: string;
   fontSize: number;
   lineHeight: number;
   paragraphSpacing: number;

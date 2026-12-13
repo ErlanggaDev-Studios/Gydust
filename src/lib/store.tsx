@@ -114,6 +114,7 @@ function normalize(input: unknown): AppData {
     font: ["serif", "sans", "mono"].includes(String(rawSettings.font))
       ? (rawSettings.font as Settings["font"])
       : base.settings.font,
+    customFont: typeof rawSettings.customFont === "string" ? rawSettings.customFont : "",
     fontSize: clamp(Number(rawSettings.fontSize), 14, 30, base.settings.fontSize),
     lineHeight: clamp(Number(rawSettings.lineHeight), 1.3, 2.4, base.settings.lineHeight),
     paragraphSpacing: clamp(

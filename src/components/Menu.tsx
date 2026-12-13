@@ -31,8 +31,38 @@ export function Menu({ label, children, trigger, className = "" }: MenuProps) {
     };
   }, []);
 
+  // Panel bisa lebih lebar dari kartu. Geser panel supaya tetap di dalam layar.
+  const placePanel = (element: HTMLDetailsElement) => {
+    const panel = element.querySelector<HTMLElement>(".menu-panel");
+    if (!panel) return;
+    panel.style.left = "";
+    panel.style.right = "";
+    panel.style.transform = "";
+    if (!element.open) return;
+    const rect = panel.getBoundingClientRect();
+    const margin = 8;
+    const delta =
+      rect.left < margin
+        ? margin - rect.left
+        : rect.right > window.innerWidth - margin
+          ? window.innerWidth - margin - rect.right
+          : 0;
+    if (delta !== 0) {
+      panel.style.left = "auto";
+      panel.style.right = "0";
+      panel.style.transform = `translateX(${delta}px)`;
+    }
+  };
+
   return (
-    <details className={`menu ${className}`.trim()} ref={ref}>
+    <details
+      className={`menu ${className}`.trim()}
+      ref={ref}
+      onToggle={(event) => {
+        const element = event.currentTarget;
+        requestAnimationFrame(() => placePanel(element));
+      }}
+    >
       <summary className="icon-btn menu-trigger" aria-label={label} title={label}>
         {trigger ?? <MoreVertical size={17} />}
       </summary>

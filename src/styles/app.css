@@ -580,7 +580,8 @@
   position: absolute;
   width: 26px;
   height: 26px;
-  border: 2px solid rgb(255 255 255 / 85%);
+  border: 2px solid rgb(255 255 255 / 90%);
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 60%));
 }
 
 .crop-corners::before {
@@ -725,6 +726,135 @@
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* ---------- Font packs ---------- */
+
+.installed-fonts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.font-pack-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.font-pack-note {
+  color: var(--text-faint);
+  font-size: 10px;
+}
+
+.font-pack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.font-pack {
+  padding: 13px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.font-pack-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.font-pack-head h3 {
+  margin: 0 0 2px;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.font-pack-head p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+
+.font-pack-size,
+.font-pack-done {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  color: var(--text-faint);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.font-pack-done {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.font-pack-preview {
+  margin: 10px 0 6px;
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.font-pack-fonts {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 9.5px;
+  letter-spacing: 0.02em;
+}
+
+.font-pack-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.font-pack-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.font-pack-bar {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.font-pack-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.15s linear;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 
@@ -1289,7 +1419,8 @@
 
 .book-card {
   position: relative;
-  overflow: hidden;
+  /* Menu kartu lebih lebar dari kartu, jadi tidak boleh terpotong. */
+  overflow: visible;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
@@ -1305,12 +1436,21 @@
   box-shadow: var(--shadow-md);
 }
 
+/* Kartu yang menunya terbuka tampil di atas kartu tetangga. */
+.book-card:has(.menu[open]) {
+  z-index: 5;
+}
+
 .book-card-link {
   display: flex;
   flex-direction: column;
   height: 100%;
   color: inherit;
   text-decoration: none;
+}
+
+.book-card-link .book-cover {
+  border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0;
 }
 
 .book-card-body {

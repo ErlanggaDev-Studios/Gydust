@@ -44,6 +44,10 @@ Aksen Judul. Semua font berlisensi SIL Open Font License.
   Panduannya ada di [`android/fontpacks/RILIS.md`](android/fontpacks/RILIS.md).
   Jangan hapus rilis atau foldernya. Lihat [`RULE.md`](RULE.md).
 
+Versi web memakai paket yang sama. Karena rilis GitHub tidak mengirim header CORS,
+salinan berkasnya ada di `public/fontpacks/` dan ikut ke `dist/fontpacks/`. Deploy seluruh
+isi `dist/` (bukan hanya `index.html`), lalu pilih font di Setelan → Paket font.
+
 Membangun ulang paket:
 
 ```bash
