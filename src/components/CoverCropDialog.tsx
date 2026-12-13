@@ -180,7 +180,6 @@ export function CoverCropDialog({ open, source, onCancel, onApply }: CoverCropDi
           <canvas
             ref={canvasRef}
             className="crop-canvas"
-            style={{ width: FRAME_WIDTH, height: FRAME_HEIGHT }}
             onPointerDown={(event) => {
               event.currentTarget.setPointerCapture(event.pointerId);
               dragRef.current = { x: event.clientX, y: event.clientY, frame };
@@ -188,10 +187,14 @@ export function CoverCropDialog({ open, source, onCancel, onApply }: CoverCropDi
             onPointerMove={(event) => {
               const drag = dragRef.current;
               if (!drag) return;
+              // Gambar bisa mengecil di layar sempit, jadi gerakan tetikus
+              // dikembalikan ke ukuran kotak potong 300 × 400.
+              const shown = event.currentTarget.getBoundingClientRect().width || FRAME_WIDTH;
+              const ratio = FRAME_WIDTH / shown;
               const next = {
                 zoom: drag.frame.zoom,
-                x: drag.frame.x + (event.clientX - drag.x),
-                y: drag.frame.y + (event.clientY - drag.y),
+                x: drag.frame.x + (event.clientX - drag.x) * ratio,
+                y: drag.frame.y + (event.clientY - drag.y) * ratio,
               };
               setFrame(clampFrame(next, size));
             }}
