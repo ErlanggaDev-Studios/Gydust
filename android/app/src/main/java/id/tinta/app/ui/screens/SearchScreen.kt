@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -26,11 +27,13 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,6 +52,8 @@ import id.tinta.app.data.Chapter
 import id.tinta.app.data.TintaStore
 import id.tinta.app.ui.components.ConfirmDialog
 import id.tinta.app.ui.components.EmptyPanel
+import id.tinta.app.ui.components.ShakeBox
+import id.tinta.app.ui.components.UndoSnackbar
 import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TagPill
 import id.tinta.app.ui.components.TintaTopBar
@@ -86,6 +91,23 @@ fun SearchScreen(
     // Tag pilihan. Buku yang punya tag ini ikut masuk, walau kata kunci kosong.
     var tagFilter by remember { mutableStateOf<String?>(null) }
     var confirmReplace by remember { mutableStateOf(false) }
+    var invalidShake by remember { mutableIntStateOf(0) }
+    // Ganti pola yang salah memicu getar baru; pola yang sama tidak diulang.
+    var lastInvalid by remember { mutableStateOf("") }
+
+    // Urungkan ganti massal: pesan muncul sebentar dengan tombol Urungkan.
+    val snackbar = remember { SnackbarHostState() }
+    var undoMessage by remember { mutableStateOf("") }
+
+    LaunchedEffect(invalid, debouncedQuery) {
+        val wrong = invalid && debouncedQuery != lastInvalid
+        if (wrong) {
+            lastInvalid = debouncedQuery
+            invalidShake += 1
+        } else if (!invalid) {
+            lastInvalid = ""
+        }
+    }
 
     val allTags = remember(data.books) {
         data.books.flatMap { it.tags }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
@@ -152,9 +174,31 @@ fun SearchScreen(
 
     Scaffold(
         containerColor = colors.bg,
+        snackbarHost = {
+            UndoSnackbar(
+                host = snackbar,
+                message = undoMessage,
+                onUndo = {
+                    val restored = store.undoReplace()
+                    Toast.makeText(
+                        context,
+                        "$restored naskah dikembalikan.",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                },
+            )
+        },
         topBar = { TintaTopBar("Cari & ganti", subtitle = "Lintas buku", onBack = onBack) },
     ) { padding ->
+        val listState = rememberLazyListState()
+        // Saat kata kunci atau tag diganti, kembali ke atas supaya hasil pertama terlihat.
+        LaunchedEffect(debouncedQuery, tagFilter, bookFilter) {
+            if (debouncedQuery.isNotBlank() || tagFilter != null) {
+                listState.scrollToItem(0)
+            }
+        }
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -166,6 +210,8 @@ fun SearchScreen(
                     label = "Kata atau pola",
                     placeholder = "Cari di semua naskah",
                     clearable = true,
+                    // X mengosongkan kata kunci dan langsung memperlihatkan hasil lagi.
+                    onClear = { debouncedQuery = "" },
                 )
             }
             item {
@@ -229,12 +275,15 @@ fun SearchScreen(
 
             if (invalid) {
                 item {
-                    Text(
-                        if (zeroWidth) "Pola tidak boleh cocok dengan teks kosong, misalnya .*"
-                        else "Pola regex tidak valid. Periksa tanda kurung dan garis miring.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.danger,
-                    )
+                    // Pola baru yang salah memicu getar sekali, agar mata tertuju ke pesan.
+                    ShakeBox(shake = invalidShake) {
+                        Text(
+                            if (zeroWidth) "Pola tidak boleh cocok dengan teks kosong, misalnya .*"
+                            else "Pola regex tidak valid. Periksa tanda kurung dan garis miring.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.danger,
+                        )
+                    }
                 }
             } else if (tagOnly) {
                 item {
@@ -398,8 +447,10 @@ fun SearchScreen(
                 )
                 if (changed < 0) {
                     Toast.makeText(context, "Pola regex tidak valid.", Toast.LENGTH_SHORT).show()
+                } else if (changed > 0) {
+                    undoMessage = "$changed kecocokan diganti."
                 } else {
-                    Toast.makeText(context, "$changed kecocokan diganti.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Tidak ada teks yang diganti.", Toast.LENGTH_SHORT).show()
                 }
             },
         )

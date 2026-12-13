@@ -49,6 +49,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -87,6 +88,7 @@ import id.tinta.app.ui.components.ShakeBox
 import id.tinta.app.ui.components.TagPill
 import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
+import id.tinta.app.ui.components.UndoSnackbar
 import id.tinta.app.ui.components.coverMenuLabel
 import id.tinta.app.ui.theme.CoverGradients
 import id.tinta.app.ui.theme.LocalTintaColors
@@ -106,6 +108,10 @@ fun LibraryScreen(
     var showCreate by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Book?>(null) }
     var deleting by remember { mutableStateOf<Book?>(null) }
+    // Urungkan hapus buku: pesan + aksi yang dijalankan bila tombolnya diketuk.
+    val snackbar = remember { SnackbarHostState() }
+    var undoMessage by remember { mutableStateOf("") }
+    var pendingUndo by remember { mutableStateOf<(() -> Unit)?>(null) }
     var exporting by remember { mutableStateOf<Book?>(null) }
     // Buku dan gambar yang sedang diatur potongannya sebelum disimpan sebagai sampul.
     var cropTarget by remember { mutableStateOf<Book?>(null) }
@@ -174,6 +180,13 @@ fun LibraryScreen(
 
     Scaffold(
         containerColor = colors.bg,
+        snackbarHost = {
+            UndoSnackbar(
+                host = snackbar,
+                message = undoMessage,
+                onUndo = { pendingUndo?.invoke() },
+            )
+        },
         topBar = {
             TintaTopBar(
                 title = "Tinta",
@@ -391,8 +404,11 @@ fun LibraryScreen(
             destructive = true,
             onDismiss = { deleting = null },
             onConfirm = {
+                val backup = store.state.value
                 store.deleteBook(book.id)
                 deleting = null
+                undoMessage = "Buku “${book.title}” dihapus."
+                pendingUndo = { store.restoreBookSnapshot(backup) }
             },
         )
     }

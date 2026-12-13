@@ -583,6 +583,7 @@ class TintaStore(context: Context) {
                 book.tags.any { it.equals(wanted, ignoreCase = true) }
             }.map { it.id }.toSet()
         }
+        lastReplace = null
         val pattern = try {
             val options = if (caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)
             if (regex) Regex(query, options) else Regex(Regex.escape(query), options)
@@ -611,7 +612,55 @@ class TintaStore(context: Context) {
             changed.forEach { next = withSnapshot(next, it, "sebelum-ganti") }
             next
         }
+        if (count > 0) lastReplace = count
         return count
+    }
+
+    /**
+     * Jumlah perubahan pada penggantian teks massal terakhir.
+     * Angka bukan nol berarti tombol Urungkan tersedia.
+     */
+    var lastReplace: Int? = null
+        private set
+
+    /** Ambil kembali isi naskah sebelum penggantian massal terakhir. */
+    fun undoReplace(): Int = _state.value.snapshots
+        .filter { it.kind == "sebelum-ganti" }
+        .groupBy { it.chapterId }
+        .values
+        .sumOf { versions ->
+            val newest = versions.maxByOrNull { it.createdAt } ?: return@sumOf 0
+            val chapter = chapterOf(_state.value, newest.chapterId) ?: return@sumOf 0
+            updateChapterBody(newest.chapterId, newest.body, newest.spans)
+            if (newest.title.isNotBlank()) updateChapterTitle(chapter.id, newest.title)
+            // Buang versi itu agar Urungkan berikutnya tidak mengembalikan hal sama.
+            update { data ->
+                data.copy(snapshots = data.snapshots.filterNot { it.id == newest.id })
+            }
+            1
+        }
+        .also { lastReplace = null }
+
+    /** Pasang kembali buku beserta bab, bagian, dan riwayatnya dari salinan [state]. */
+    fun restoreBookSnapshot(state: AppData) {
+        update { data ->
+            val missingBooks = state.books.filter { saved -> data.books.none { it.id == saved.id } }
+            if (missingBooks.isEmpty()) return@update data
+            val ids = missingBooks.map { it.id }.toSet()
+            data.copy(
+                books = data.books + missingBooks,
+                chapters = data.chapters.filterNot { it.bookId in ids } +
+                    state.chapters.filter { it.bookId in ids },
+                snapshots = data.snapshots + state.snapshots.filter { snap ->
+                    state.chapters.any { it.id == snap.chapterId && it.bookId in ids }
+                },
+                settings = data.settings.copy(
+                    lastDocId = state.settings.lastDocId?.takeIf { doc ->
+                        state.chapters.any { it.id == doc && it.bookId in ids }
+                    } ?: data.settings.lastDocId,
+                ),
+            )
+        }
     }
 
     /** Ganti semua kecocokan dan catat posisi lama/baru tiap bagian. */
