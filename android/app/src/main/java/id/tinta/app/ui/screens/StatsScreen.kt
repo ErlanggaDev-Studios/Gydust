@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.tinta.app.data.TintaStore
 import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
+import id.tinta.app.ui.components.AnimatedCount
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.util.Text
 import java.time.LocalDate
@@ -90,8 +91,9 @@ fun StatsScreen(store: TintaStore, onBack: () -> Unit) {
                         .padding(18.dp)
                 ) {
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            "$todayWords",
+                        // Angka bergulir saat target hari ini tercapai.
+                        AnimatedCount(
+                            target = todayWords,
                             style = MaterialTheme.typography.headlineLarge,
                             color = colors.ink,
                         )

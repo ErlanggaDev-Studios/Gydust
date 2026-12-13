@@ -72,6 +72,7 @@ import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.ui.theme.TintaPalettes
 import id.tinta.app.util.Text
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -91,6 +92,8 @@ fun SettingsScreen(
     var confirmReset by remember { mutableStateOf(false) }
     var importText by remember { mutableStateOf<String?>(null) }
     var backupText by remember { mutableStateOf("") }
+    // true sesudah berkas cadangan tertulis, supaya tombol menampilkan centang.
+    var backupDone by remember { mutableStateOf(false) }
     var showExport by remember { mutableStateOf(false) }
     val trashCount = data.chapters.count { it.deletedAt != null }
     val scope = rememberCoroutineScope()
@@ -110,6 +113,11 @@ fun SettingsScreen(
             }.onSuccess {
                 // Simpan waktu cadangan supaya pengingat di halaman utama tahu kapan terakhir.
                 store.updateSettings { it.copy(lastBackupAt = System.currentTimeMillis()) }
+                backupDone = true
+                scope.launch {
+                    delay(DONE_MILLIS)
+                    backupDone = false
+                }
                 Toast.makeText(context, "Cadangan JSON tersimpan.", Toast.LENGTH_SHORT).show()
             }.onFailure {
                 Toast.makeText(context, "Gagal menyimpan cadangan.", Toast.LENGTH_SHORT).show()
@@ -587,8 +595,10 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Tombol berubah jadi centang 1,2 detik setelah berkas tersimpan.
                         SecondaryButton(
                             "Cadangkan JSON",
+                            done = backupDone,
                             onClick = {
                                 backupText = store.exportJson()
                                 backupLauncher.launch("tinta-cadangan.json")

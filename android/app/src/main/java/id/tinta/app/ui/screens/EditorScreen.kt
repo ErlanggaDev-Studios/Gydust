@@ -79,6 +79,8 @@ import id.tinta.app.ui.components.ExportSheet
 import id.tinta.app.ui.components.IconAction
 import id.tinta.app.ui.components.RichPreview
 import id.tinta.app.ui.components.TintaTextField
+import id.tinta.app.ui.components.AnimatedCount
+import id.tinta.app.ui.components.SwapText
 import id.tinta.app.ui.components.TintaTopBar
 import id.tinta.app.ui.editor.RichVisualTransformation
 import id.tinta.app.ui.editor.activeLineStyle
@@ -412,11 +414,14 @@ fun EditorScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        "$words kata",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.muted,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AnimatedCount(words, style = MaterialTheme.typography.labelSmall, color = colors.muted)
+                        Text(
+                            " kata",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.muted,
+                        )
+                    }
                     Text("·", color = colors.border)
                     Text(
                         "sekitar ${Text.readingMinutes(words)} menit baca",
@@ -424,8 +429,8 @@ fun EditorScreen(
                         color = colors.muted,
                     )
                     Spacer(Modifier.weight(1f))
-                    Text(
-                        status,
+                    SwapText(
+                        text = status,
                         style = MaterialTheme.typography.labelSmall,
                         color = if (saved) colors.muted else colors.accent,
                     )
