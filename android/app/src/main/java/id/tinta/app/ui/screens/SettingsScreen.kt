@@ -108,6 +108,8 @@ fun SettingsScreen(
                     it.write(backupText.toByteArray(Charsets.UTF_8))
                 }
             }.onSuccess {
+                // Simpan waktu cadangan supaya pengingat di halaman utama tahu kapan terakhir.
+                store.updateSettings { it.copy(lastBackupAt = System.currentTimeMillis()) }
                 Toast.makeText(context, "Cadangan JSON tersimpan.", Toast.LENGTH_SHORT).show()
             }.onFailure {
                 Toast.makeText(context, "Gagal menyimpan cadangan.", Toast.LENGTH_SHORT).show()
@@ -573,6 +575,16 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.muted,
                     )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        if (settings.lastBackupAt > 0) {
+                            "Cadangan terakhir: ${Text.relative(settings.lastBackupAt)}"
+                        } else {
+                            "Cadangan terakhir: belum pernah"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (settings.lastBackupAt > 0) colors.muted else colors.danger,
+                    )
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SecondaryButton(
@@ -624,23 +636,14 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        when {
-                            settings.lastBackupAt > 0 ->
-                                "Cadangan terakhir: ${Text.relative(settings.lastBackupAt)}"
-                            settings.backupFolder.isNotBlank() -> "Cadangan terakhir: belum pernah"
-                            else -> "Cadangan terakhir: folder belum dipilih"
+                        if (settings.backupFolder.isNotBlank()) {
+                            "Folder: ${backupFolderLabel(settings.backupFolder)}"
+                        } else {
+                            "Folder: belum dipilih"
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.muted,
                     )
-                    if (settings.backupFolder.isNotBlank()) {
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            "Folder: ${backupFolderLabel(settings.backupFolder)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.muted,
-                        )
-                    }
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SecondaryButton(
