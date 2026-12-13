@@ -12,6 +12,9 @@
   height: 100vh;
   display: flex;
   flex-direction: column;
+  /* Layar pendek (HP mode situs desktop) tetap bisa menggulir menu. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 22px 14px 18px;
   background: var(--surface);
   border-right: 1px solid var(--border);
@@ -550,6 +553,8 @@
 
 .crop-frame {
   position: relative;
+  width: 300px;
+  max-width: 100%;
   border-radius: 10px;
   overflow: hidden;
   background: var(--surface-2);
@@ -559,6 +564,8 @@
 
 .crop-canvas {
   display: block;
+  width: 100%;
+  height: auto;
   cursor: grab;
 }
 
@@ -605,7 +612,7 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  max-width: 340px;
+  max-width: min(340px, 100%);
   color: var(--text-muted);
 }
 
@@ -873,9 +880,11 @@
 }
 
 .modal {
+  display: flex;
+  flex-direction: column;
   width: min(510px, 100%);
   max-height: min(88vh, 780px);
-  overflow: auto;
+  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
   background: var(--surface);
@@ -890,6 +899,7 @@
 
 .modal-head {
   display: flex;
+  flex: none;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
@@ -913,15 +923,22 @@
 }
 
 .modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 20px 22px 22px;
 }
 
 .modal-foot {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
-  padding: 0 22px 22px;
+  padding: 10px 22px 22px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
 }
 
 .dialog-message {
@@ -3237,6 +3254,10 @@
   gap: 14px;
 }
 
+.unlock-top > div {
+  min-width: 0;
+}
+
 .unlock-icon {
   display: grid;
   place-items: center;
@@ -3937,6 +3958,13 @@
 
   .trash-actions {
     width: 100%;
+  }
+}
+
+@media (max-width: 760px) {
+  /* Petunjuk format tidak muat dan terpotong di layar sempit. */
+  .formatbar-hint {
+    display: none;
   }
 }
 
