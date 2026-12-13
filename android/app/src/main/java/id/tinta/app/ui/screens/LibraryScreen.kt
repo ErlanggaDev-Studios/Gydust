@@ -603,13 +603,28 @@ private fun BookEditorDialog(
                     placeholder = "Misalnya: Catatan perjalanan",
                     modifier = Modifier.focusRequester(titleFocus),
                 )
+                if (defaultAuthor.isNotBlank()) {
+                    Text(
+                        "Penulis: $defaultAuthor (dari Setelan)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.muted,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
                 Spacer(Modifier.height(10.dp))
-                TintaTextField(
-                    value = author,
-                    onValueChange = { author = it },
-                    label = "Penulis",
-                    placeholder = if (defaultAuthor.isNotBlank()) defaultAuthor else "Tanpa penulis",
-                )
+                // Nama pena di Setelan dipakai langsung. Kolom penulis hanya muncul
+                // bila profil belum diisi, atau bila buku sudah punya nama sendiri.
+                val askAuthor = defaultAuthor.isBlank() ||
+                    initial == null || initial.author.isNotBlank()
+                if (askAuthor) {
+                    TintaTextField(
+                        value = author,
+                        onValueChange = { author = it },
+                        label = "Penulis",
+                        placeholder = "Tanpa penulis",
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
                 Spacer(Modifier.height(10.dp))
                 TintaTextField(
                     value = tags,
