@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.automirrored.filled.TextSnippet
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
@@ -70,8 +72,12 @@ import id.tinta.app.export.usesFont
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.ui.theme.TintaColors
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** Lama tanda centang tampil sebelum sheet ditutup. */
+private const val DONE_MILLIS = 1_200L
 
 private const val COVER_WIDTH = 900
 
@@ -123,6 +129,8 @@ fun ExportSheet(
     var showTip by remember { mutableStateOf(!settings.seenExportFontTip) }
     var archive by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    // true sesudah berkas berhasil disimpan, supaya tombol menampilkan centang.
+    var done by remember { mutableStateOf(false) }
     var missing by remember { mutableStateOf(emptyList<String>()) }
 
     // Panjang gambar diukur di luar thread UI. 0 berarti belum siap.
@@ -181,6 +189,10 @@ fun ExportSheet(
                     if (rememberFont) {
                         store.updateSettings { it.copy(exportFont = pendingFont) }
                     }
+                    // Tanda centang di tombol selama 1,2 detik, lalu sheet ditutup.
+                    done = true
+                    delay(DONE_MILLIS)
+                    done = false
                     Toast.makeText(context, "Berkas tersimpan.", Toast.LENGTH_SHORT).show()
                     onDismiss()
                 }.onFailure { error ->
@@ -258,6 +270,26 @@ fun ExportSheet(
                     )
                 }
                 Spacer(Modifier.height(14.dp))
+
+                if (done) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            Icons.Default.Check,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            "Berkas tersimpan",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.accent,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
 
                 if (busy) {
                     LinearProgressIndicator(

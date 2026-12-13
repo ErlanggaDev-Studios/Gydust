@@ -3,6 +3,10 @@ package id.tinta.app.ui.components
 import android.graphics.BitmapFactory
 
 import androidx.compose.foundation.Image
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -56,6 +61,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.tinta.app.data.Book
@@ -174,6 +180,8 @@ fun TintaTextField(
     singleLine: Boolean = true,
     minLines: Int = 1,
     placeholder: String? = null,
+    /** Tombol X untuk mengosongkan isian. Tampil hanya bila ada teks. */
+    clearable: Boolean = false,
 ) {
     val colors = LocalTintaColors.current
     OutlinedTextField(
@@ -182,6 +190,20 @@ fun TintaTextField(
         label = { Text(label, style = MaterialTheme.typography.labelLarge) },
         placeholder = placeholder?.let {
             { Text(it, style = MaterialTheme.typography.bodyLarge, color = colors.muted) }
+        },
+        trailingIcon = if (clearable && value.isNotEmpty()) {
+            {
+                IconButton(onClick = { onValueChange("") }) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = "Kosongkan $label",
+                        tint = colors.muted,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        } else {
+            null
         },
         modifier = modifier.fillMaxWidth(),
         singleLine = singleLine,
@@ -198,6 +220,40 @@ fun TintaTextField(
             cursorColor = colors.accent,
         ),
     )
+}
+
+/**
+ * Bingkai yang bergetar sekali ke kiri dan kanan selama [millis].
+ * Dipakai saat judul wajib diisi tetapi masih kosong. Tidak ada efek lain.
+ */
+@Composable
+fun ShakeBox(
+    shake: Int,
+    modifier: Modifier = Modifier,
+    millis: Int = 240,
+    content: @Composable () -> Unit,
+) {
+    val half = millis / 2
+    // Nilai target berganti tiap [shake] naik, jadi animasi diputar ulang.
+    val step = if (shake == 0) 0f else 1f
+    val progress by animateFloatAsState(
+        targetValue = step,
+        animationSpec = if (shake == 0) {
+            tween(durationMillis = 0)
+        } else {
+            keyframes {
+                durationMillis = millis
+                // Kanan, kiri, lalu berhenti. Hanya tiga gerak pendek.
+                0f at 0 using LinearEasing
+                1f at half using LinearEasing
+                -1f at half + half / 2 using LinearEasing
+                0f at millis using LinearEasing
+            }
+        },
+        label = "shakeX",
+    )
+    val offset = progress * 7f
+    Box(modifier.graphicsLayer { translationX = offset * density }) { content() }
 }
 
 @Composable

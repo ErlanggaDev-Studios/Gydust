@@ -165,6 +165,7 @@ fun SearchScreen(
                     onValueChange = { query = it },
                     label = "Kata atau pola",
                     placeholder = "Cari di semua naskah",
+                    clearable = true,
                 )
             }
             item {
@@ -302,6 +303,7 @@ fun SearchScreen(
                                 onValueChange = { replacement = it },
                                 label = "Ganti dengan",
                                 placeholder = "Boleh kosong",
+                                clearable = true,
                             )
                         }
                         TextButton(

@@ -83,6 +83,7 @@ import id.tinta.app.ui.components.EmptyPanel
 import id.tinta.app.ui.components.ExportSheet
 import id.tinta.app.ui.components.IconAction
 import id.tinta.app.ui.components.PrimaryButton
+import id.tinta.app.ui.components.ShakeBox
 import id.tinta.app.ui.components.TagPill
 import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
@@ -620,6 +621,8 @@ private fun BookEditorDialog(
     var cover by remember(initial?.id) { mutableIntStateOf(initial?.cover ?: 0) }
     val titleFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { titleFocus.requestFocus() } }
+    // Dinaikkan tiap kali Simpan ditekan dengan judul kosong, untuk memicu getaran.
+    var shake by remember { mutableIntStateOf(0) }
     val typedTags = remember(tags) { parseTags(tags) }
 
     AlertDialog(
@@ -635,13 +638,24 @@ private fun BookEditorDialog(
         },
         text = {
             Column {
-                TintaTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = "Judul buku",
-                    placeholder = "",
-                    modifier = Modifier.focusRequester(titleFocus),
-                )
+                ShakeBox(shake = shake) {
+                    TintaTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        label = "Judul buku",
+                        placeholder = "",
+                        clearable = true,
+                        modifier = Modifier.focusRequester(titleFocus),
+                    )
+                }
+                if (shake > 0 && title.isBlank()) {
+                    Text(
+                        "Judul belum diisi.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.muted,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
                 if (defaultAuthor.isNotBlank()) {
                     Text(
                         "Penulis: $defaultAuthor (dari Setelan)",
@@ -667,6 +681,7 @@ private fun BookEditorDialog(
                 Spacer(Modifier.height(10.dp))
                 TintaTextField(
                     value = tags,
+                    clearable = true,
                     // Samakan ejaan tag yang diketik dengan tag lama, agar tidak ada "Fiksi" dan "fiksi".
                     onValueChange = { raw ->
                         tags = raw.split(",").joinToString(", ") { part ->
@@ -754,12 +769,18 @@ private fun BookEditorDialog(
             }
         },
         confirmButton = {
-            // Tombol Simpan redup sampai judul punya minimal satu huruf.
+            // Tombol tetap bisa diketuk saat judul kosong, supaya kolom judul bergetar
+            // dan pengguna tahu apa yang kurang. Tombol tampil redup.
             TextButton(
-                onClick = { onSubmit(title, author, parseTags(tags), cover) },
-                enabled = title.isNotBlank(),
+                onClick = {
+                    if (title.isBlank()) {
+                        shake += 1
+                    } else {
+                        onSubmit(title, author, parseTags(tags), cover)
+                    }
+                },
                 colors = ButtonDefaults.textButtonColors(
-                    contentColor = colors.accent,
+                    contentColor = if (title.isNotBlank()) colors.accent else colors.muted.copy(alpha = 0.4f),
                     disabledContentColor = colors.muted.copy(alpha = 0.4f),
                 ),
             ) {
