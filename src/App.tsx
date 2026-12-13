@@ -38,11 +38,13 @@ export default function App() {
     root.style.setProperty("--page-width", `${settings.pageWidth}px`);
     root.style.setProperty(
       "--editor-font",
-      settings.font === "serif"
-        ? "var(--font-serif)"
-        : settings.font === "sans"
-          ? "var(--font-sans)"
-          : "var(--font-mono)",
+      settings.customFont
+        ? `"${settings.customFont}", var(--font-serif)`
+        : settings.font === "serif"
+          ? "var(--font-serif)"
+          : settings.font === "sans"
+            ? "var(--font-sans)"
+            : "var(--font-mono)",
     );
     const meta = document.querySelector('meta[name="theme-color"]');
     meta?.setAttribute(

@@ -6,6 +6,7 @@ export const SCHEMA_VERSION = 1;
 export const DEFAULT_SETTINGS: Settings = {
   theme: "paper",
   font: "serif",
+  customFont: "",
   fontSize: 19,
   lineHeight: 1.75,
   paragraphSpacing: 10,

@@ -14,6 +14,7 @@ import {
 import { useStore } from "../lib/store";
 import { PageHeader } from "../components/PageHeader";
 import { ConfirmDialog } from "../components/Modal";
+import { FontPacksSection } from "../components/FontPacksSection";
 import { downloadFile, dateStamp } from "../lib/text";
 import { exportLibrary } from "../lib/export";
 import { navigate } from "../lib/router";
@@ -291,6 +292,8 @@ export function SettingsScreen() {
             </div>
           </div>
         </section>
+
+        <FontPacksSection />
 
         <section className="settings-section">
           <header className="settings-head">

@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "packs": [
+    {
+      "key": "klasik",
+      "label": "Klasik Buku",
+      "detail": "Novel dan naskah sastra. Bersih, hangat, tegas.",
+      "fonts": [
+        "Source Serif 4",
+        "Vollkorn",
+        "Libre Baskerville"
+      ],
+      "bytes": 586199,
+      "sha256": "c6f918b1eefcca05b6fd55f59eb816ac2a858edea5d6c2ae62c352af54f605f4",
+      "url": [
+        "https://github.com/ErlanggaDev-Studios/Tinta/releases/download/fontpack-v1/klasik.tintafont"
+      ]
+    },
+    {
+      "key": "puisi",
+      "label": "Puisi & Surat",
+      "detail": "Tipis dan anggun untuk puisi, surat, dan fragmen pendek.",
+      "fonts": [
+        "Cormorant Garamond",
+        "Spectral",
+        "IM Fell English"
+      ],
+      "bytes": 950366,
+      "sha256": "7400b5f0bb5b3591161fd772864056f7eb59f70b36421b6e4542ba5a10c1ce68",
+      "url": [
+        "https://github.com/ErlanggaDev-Studios/Tinta/releases/download/fontpack-v1/puisi.tintafont"
+      ]
+    },
+    {
+      "key": "catatan",
+      "label": "Tulisan Cepat",
+      "detail": "Bentuk huruf sangat jelas. Nyaman untuk menulis lama.",
+      "fonts": [
+        "Atkinson Hyperlegible"
+      ],
+      "bytes": 93243,
+      "sha256": "2b9a524ac3daaa4e6d1ca19eb90c29290febdb33c4e89568b250cdd6e14f8230",
+      "url": [
+        "https://github.com/ErlanggaDev-Studios/Tinta/releases/download/fontpack-v1/catatan.tintafont"
+      ]
+    },
+    {
+      "key": "nonfiksi",
+      "label": "Naskah Klasik",
+      "detail": "Kokoh untuk non-fiksi, esai, dan catatan panjang.",
+      "fonts": [
+        "Fraunces",
+        "Bitter"
+      ],
+      "bytes": 285056,
+      "sha256": "60aa1f0463172f6bf36f1efb20b03bdd57b575d4ee8c4f0be83744d02447ac48",
+      "url": [
+        "https://github.com/ErlanggaDev-Studios/Tinta/releases/download/fontpack-v1/nonfiksi.tintafont"
+      ]
+    },
+    {
+      "key": "judul",
+      "label": "Aksen Judul",
+      "detail": "Untuk judul bab dan judul buku yang kuat.",
+      "fonts": [
+        "Josefin Sans",
+        "Cinzel",
+        "Fraunces"
+      ],
+      "bytes": 197232,
+      "sha256": "3ca3ff562bcb8c37908b18e590a77e26679e53196dc645950c6ddec10c18c85f",
+      "url": [
+        "https://github.com/ErlanggaDev-Studios/Tinta/releases/download/fontpack-v1/judul.tintafont"
+      ]
+    }
+  ]
+}
