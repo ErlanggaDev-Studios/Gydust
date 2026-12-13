@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -46,6 +48,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +57,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -274,8 +279,13 @@ fun LibraryScreen(
     }
 
     if (showCreate || editing != null) {
+        val knownTags = data.books
+            .flatMap { it.tags }
+            .distinctBy { it.lowercase() }
+            .take(12)
         BookEditorDialog(
             initial = editing,
+            knownTags = knownTags,
             onDismiss = {
                 showCreate = false
                 editing = null
@@ -478,6 +488,7 @@ private fun BookRow(
 @Composable
 private fun BookEditorDialog(
     initial: Book?,
+    knownTags: List<String>,
     defaultAuthor: String,
     onDismiss: () -> Unit,
     onSubmit: (String, String, List<String>, Int) -> Unit,
@@ -487,6 +498,9 @@ private fun BookEditorDialog(
     var author by remember(initial?.id) { mutableStateOf(initial?.author.orEmpty()) }
     var tags by remember(initial?.id) { mutableStateOf(initial?.tags?.joinToString(", ").orEmpty()) }
     var cover by remember(initial?.id) { mutableIntStateOf(initial?.cover ?: 0) }
+    val titleFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { titleFocus.requestFocus() } }
+    val typedTags = remember(tags) { parseTags(tags) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -506,6 +520,7 @@ private fun BookEditorDialog(
                     onValueChange = { title = it },
                     label = "Judul buku",
                     placeholder = "Misalnya: Catatan perjalanan",
+                    modifier = Modifier.focusRequester(titleFocus),
                 )
                 Spacer(Modifier.height(10.dp))
                 TintaTextField(
@@ -521,6 +536,31 @@ private fun BookEditorDialog(
                     label = "Tag (pisahkan dengan koma)",
                     placeholder = "jurnal, draf",
                 )
+                Text(
+                    "Spasi ganda dan tag kembar dirapikan otomatis. Maksimal enam tag.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.muted,
+                )
+                val suggestions = knownTags.filterNot { known ->
+                    typedTags.any { it.equals(known, ignoreCase = true) }
+                }
+                if (suggestions.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Tag yang pernah dipakai", style = MaterialTheme.typography.labelSmall, color = colors.muted)
+                    Spacer(Modifier.height(5.dp))
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        suggestions.forEach { tag ->
+                            Box(Modifier.clickable { tags = (typedTags + tag).joinToString(", ") }) {
+                                TagPill(tag)
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(16.dp))
                 Text("Sampul", style = MaterialTheme.typography.labelLarge, color = colors.ink)
                 Spacer(Modifier.height(9.dp))
@@ -549,7 +589,7 @@ private fun BookEditorDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onSubmit(title, author, tags.split(","), cover) },
+                onClick = { onSubmit(title, author, parseTags(tags), cover) },
                 enabled = title.isNotBlank(),
             ) {
                 Text("Simpan", color = if (title.isNotBlank()) colors.accent else colors.muted)
@@ -560,3 +600,11 @@ private fun BookEditorDialog(
         },
     )
 }
+
+/** Rapikan tag: buang spasi pinggir dan entri kosong, satukan yang kembar. */
+private fun parseTags(raw: String): List<String> =
+    raw.split(",")
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinctBy { it.lowercase() }
+        .take(6)

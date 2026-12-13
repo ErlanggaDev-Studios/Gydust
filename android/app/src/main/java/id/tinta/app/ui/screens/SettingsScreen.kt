@@ -61,13 +61,16 @@ import id.tinta.app.data.TintaStore
 import id.tinta.app.export.BookExport
 import id.tinta.app.export.ExportFonts
 import id.tinta.app.ui.components.ConfirmDialog
+import id.tinta.app.ui.components.DangerButton
 import id.tinta.app.ui.components.ExportSheet
 import id.tinta.app.ui.components.PrimaryButton
+import id.tinta.app.ui.components.TypeToConfirmDialog
 import id.tinta.app.ui.components.SecondaryButton
 import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.ui.theme.TintaPalettes
+import id.tinta.app.util.Text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -109,6 +112,34 @@ fun SettingsScreen(
             }.onFailure {
                 Toast.makeText(context, "Gagal menyimpan cadangan.", Toast.LENGTH_SHORT).show()
             }
+        }
+    }
+
+    val backupFolderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+            store.updateSettings {
+                it.copy(
+                    autoBackup = true,
+                    backupFolder = uri.toString(),
+                    backupDocUri = "",
+                    lastBackupAt = 0L,
+                )
+            }
+            val saved = store.backupNow()
+            Toast.makeText(
+                context,
+                if (saved) "Cadangan otomatis aktif."
+                else "Folder dipilih, tetapi cadangan belum bisa ditulis.",
+                Toast.LENGTH_LONG,
+            ).show()
         }
     }
 
@@ -517,6 +548,13 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
+                        "DOCX dan HTML memakai huruf standar berkasnya, jadi huruf ekspor tidak " +
+                            "berlaku di kedua format itu. PDF, EPUB, dan gambar tetap mengikuti huruf pilihan.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.muted,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
                         "Huruf bawaan: Literata, EB Garamond, Lora, Merriweather, Crimson Pro. " +
                             "Semuanya berlisensi SIL Open Font License.",
                         style = MaterialTheme.typography.labelSmall,
@@ -557,6 +595,74 @@ fun SettingsScreen(
                         onClick = { showExport = true },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        "Cadangan otomatis harian",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.ink,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Tinta menulis satu berkas cadangan ke folder pilihanmu setiap hari, " +
+                            "misalnya Documents/TintaBackup. Tulisan tetap aman saat aplikasi di-uninstall " +
+                            "atau data aplikasi dibersihkan.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.muted,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    SettingSwitch(
+                        label = "Aktifkan cadangan harian",
+                        detail = "Satu berkas tinta-cadangan.json, ditimpa dengan isi terbaru.",
+                        checked = settings.autoBackup,
+                        onChange = { on ->
+                            if (on && settings.backupFolder.isBlank()) {
+                                backupFolderLauncher.launch(null)
+                            } else {
+                                store.updateSettings { it.copy(autoBackup = on) }
+                            }
+                        },
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        when {
+                            settings.lastBackupAt > 0 ->
+                                "Cadangan terakhir: ${Text.relative(settings.lastBackupAt)}"
+                            settings.backupFolder.isNotBlank() -> "Cadangan terakhir: belum pernah"
+                            else -> "Cadangan terakhir: folder belum dipilih"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.muted,
+                    )
+                    if (settings.backupFolder.isNotBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            "Folder: ${backupFolderLabel(settings.backupFolder)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.muted,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SecondaryButton(
+                            if (settings.backupFolder.isBlank()) "Pilih folder" else "Ganti folder",
+                            onClick = { backupFolderLauncher.launch(null) },
+                            modifier = Modifier.weight(1f),
+                        )
+                        SecondaryButton(
+                            "Cadangkan sekarang",
+                            onClick = {
+                                if (settings.backupFolder.isBlank()) {
+                                    backupFolderLauncher.launch(null)
+                                } else if (store.backupNow()) {
+                                    Toast.makeText(context, "Cadangan harian diperbarui.", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    Toast.makeText(context, "Cadangan gagal ditulis.", Toast.LENGTH_LONG).show()
+                                }
+                            },
+                            enabled = settings.backupFolder.isNotBlank(),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                     Row(
                         Modifier
@@ -581,18 +687,34 @@ fun SettingsScreen(
                 }
             }
 
+            item { SectionLabel("Zona bahaya") }
             item {
-                SecondaryButton(
-                    text = "Hapus semua data",
-                    onClick = { confirmReset = true },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                SettingCard {
+                    Text(
+                        "Hapus semua data",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.danger,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Seluruh buku, naskah, riwayat, dan statistik dihapus dari perangkat. " +
+                            "Buat cadangan lebih dulu.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.muted,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    DangerButton(
+                        text = "Hapus semua data",
+                        onClick = { confirmReset = true },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
 
             item { SectionLabel("Tentang") }
             item {
                 SettingCard {
-                    Text("Tinta 1.1.1", style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                    Text("Tinta 1.2.0", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "Editor menulis untuk naskah panjang. Tulis buku, cerpen, puisi, atau catatan " +
@@ -646,11 +768,12 @@ fun SettingsScreen(
     }
 
     if (confirmReset) {
-        ConfirmDialog(
+        TypeToConfirmDialog(
             title = "Hapus semua data?",
-            message = "Seluruh buku, naskah, riwayat, dan statistik akan dihapus dari perangkat. Buat cadangan JSON terlebih dahulu jika masih diperlukan.",
-            confirmLabel = "Hapus semua",
-            destructive = true,
+            message = "Seluruh buku, naskah, riwayat, dan statistik akan dihapus dari perangkat. " +
+                "Buat cadangan JSON terlebih dahulu jika masih diperlukan.",
+            keyword = "HAPUS",
+            confirmLabel = "Hapus permanen",
             onDismiss = { confirmReset = false },
             onConfirm = {
                 store.resetAll()
@@ -704,6 +827,12 @@ private fun LinkRow(label: String, value: String, onClick: () -> Unit) {
             color = colors.accent,
         )
     }
+}
+
+/** Nama folder SAF yang bisa dibaca: "primary:Documents/TintaBackup" menjadi "Documents/TintaBackup". */
+private fun backupFolderLabel(uri: String): String {
+    val path = Uri.parse(uri).lastPathSegment.orEmpty()
+    return path.substringAfterLast(':').ifBlank { path.ifBlank { uri } }
 }
 
 /** Buka tautan di peramban. Kalau tidak ada peramban, abaikan saja. */

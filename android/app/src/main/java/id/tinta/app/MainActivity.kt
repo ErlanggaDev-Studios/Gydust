@@ -25,6 +25,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        store.requestAutoBackup()
+    }
+
+    override fun onPause() {
+        // Simpan segera saat Home/Recent ditekan atau aplikasi pindah ke latar,
+        // jadi beberapa kata terakhir tidak hilang bila proses dimatikan mendadak.
+        store.flush()
+        super.onPause()
+    }
+
     override fun onStop() {
         store.flush()
         super.onStop()

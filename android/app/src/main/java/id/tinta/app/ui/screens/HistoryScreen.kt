@@ -129,7 +129,7 @@ fun HistoryScreen(
                         color = colors.ink,
                     )
                     Text(
-                        "${snapshots.size} dari 40",
+                        "${snapshots.size} versi · manual selalu disimpan",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.muted,
                     )

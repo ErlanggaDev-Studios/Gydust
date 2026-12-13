@@ -28,6 +28,10 @@ import java.util.UUID
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+private const val MAX_SNAPSHOTS = 40
+private const val CURRENT_SCHEMA = 2
+private const val DAY_MILLIS = 24L * 60L * 60L * 1000L
+
 class TintaStore(context: Context) {
     private val appContext = context.applicationContext
     private val file = File(context.filesDir, "tinta.json")
@@ -144,7 +148,7 @@ class TintaStore(context: Context) {
                 books = data.books + Book(
                     id = id,
                     title = title.ifBlank { "Tanpa judul" },
-                    tags = tags.map { it.trim() }.filter { it.isNotEmpty() }.take(6),
+                    tags = normalizeTags(tags),
                     cover = cover,
                     createdAt = stamp,
                     updatedAt = stamp,
@@ -161,7 +165,7 @@ class TintaStore(context: Context) {
                     if (it.id == id) it.copy(
                         title = title.ifBlank { "Tanpa judul" },
                         author = author.trim(),
-                        tags = tags.map { tag -> tag.trim() }.filter { tag -> tag.isNotEmpty() }.take(6),
+                        tags = normalizeTags(tags),
                         cover = cover,
                         updatedAt = now(),
                     ) else it
@@ -477,10 +481,35 @@ class TintaStore(context: Context) {
         update { data -> data.copy(settings = data.settings.copy(lastDocId = id)) }
     }
 
+    /** Spasi dipangkas, entri kosong dibuang, dan tag kembar (tanpa beda huruf) disatukan. */
+    private fun normalizeTags(tags: List<String>): List<String> =
+        tags.map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
+            .take(6)
+
+    /**
+     * Versi pengaman sebelum pemulihan atau penggantian massal.
+     *
+     * Isi yang sama tidak membuat kartu kembar: versi manual hanya menaikkan label
+     * versi terakhir. Saat kuota tercapai, versi MANUAL tidak ikut tergeser; hanya
+     * versi otomatis yang dipotong sampai total 40.
+     */
     private fun withSnapshot(data: AppData, chapter: Chapter, kind: String): AppData {
         if (chapter.body.isBlank()) return data
-        val latest = data.snapshots.filter { it.chapterId == chapter.id }.maxByOrNull { it.createdAt }
-        if (kind == "auto" && latest != null && latest.body == chapter.body && latest.spans == chapter.spans) {
+        val own = data.snapshots.filter { it.chapterId == chapter.id }
+        val latest = own.maxByOrNull { it.createdAt }
+        val same = latest != null &&
+            latest.body == chapter.body &&
+            latest.spans == chapter.spans &&
+            latest.title == chapter.title
+        if (same) {
+            if (kind == "manual" && latest.kind != "manual") {
+                val promoted = latest.copy(kind = "manual", createdAt = now())
+                return data.copy(
+                    snapshots = data.snapshots.map { if (it.id == promoted.id) promoted else it }
+                )
+            }
             return data
         }
         val snapshot = Snapshot(
@@ -493,9 +522,12 @@ class TintaStore(context: Context) {
             spans = chapter.spans,
         )
         val others = data.snapshots.filterNot { it.chapterId == chapter.id }
-        val kept = (listOf(snapshot) + data.snapshots.filter { it.chapterId == chapter.id })
-            .sortedByDescending { it.createdAt }
-            .take(40)
+        val merged = (listOf(snapshot) + own).sortedByDescending { it.createdAt }
+        val manual = merged.filter { it.kind == "manual" }
+        val automatic = merged
+            .filterNot { it.kind == "manual" }
+            .take((MAX_SNAPSHOTS - manual.size).coerceAtLeast(0))
+        val kept = (manual + automatic).sortedByDescending { it.createdAt }
         return data.copy(snapshots = others + kept)
     }
 
@@ -619,8 +651,44 @@ class TintaStore(context: Context) {
 
     fun exportJson(): String = json.encodeToString(
         AppData.serializer(),
-        _state.value.copy(settings = _state.value.settings.copy(lastDocId = null))
+        // Versi skema ikut di dalam berkas, supaya pemulihan lintas versi APK
+        // bisa memilih migrasi yang benar.
+        _state.value.copy(
+            schema = CURRENT_SCHEMA,
+            settings = _state.value.settings.copy(lastDocId = null),
+        )
     )
+
+    /** Tulis cadangan ke folder SAF yang sudah dipilih. */
+    fun backupNow(): Boolean {
+        val settings = _state.value.settings
+        if (settings.backupFolder.isBlank()) return false
+        return runCatching {
+            val uri = AutoBackup.write(
+                appContext,
+                settings.backupFolder,
+                settings.backupDocUri,
+                exportJson(),
+            ) ?: return false
+            updateSettings {
+                it.copy(lastBackupAt = System.currentTimeMillis(), backupDocUri = uri.toString())
+            }
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun backupIfDue() {
+        val settings = _state.value.settings
+        if (!settings.autoBackup || settings.backupFolder.isBlank()) return
+        val last = settings.lastBackupAt
+        if (last > 0 && System.currentTimeMillis() - last < DAY_MILLIS) return
+        runCatching { backupNow() }
+    }
+
+    /** Dipanggil saat aplikasi tampil lagi; menulis cadangan harian di latar belakang. */
+    fun requestAutoBackup() {
+        scope.launch { backupIfDue() }
+    }
 
     private fun JsonObject.text(key: String): String? =
         (this[key] as? JsonPrimitive)?.contentOrNull
@@ -773,7 +841,9 @@ class TintaStore(context: Context) {
         val data = when {
             root["chapters"] is JsonArray -> {
                 val parsed = json.decodeFromJsonElement(AppData.serializer(), root)
-                require(parsed.schema in 1..2) { "Versi cadangan tidak dikenal." }
+                require(parsed.schema in 1..CURRENT_SCHEMA) {
+                    "Cadangan ini berasal dari versi Tinta yang lebih baru. Perbarui aplikasi dulu."
+                }
                 require(parsed.books.isNotEmpty() || parsed.chapters.isEmpty()) {
                     "Cadangan tidak berisi buku."
                 }

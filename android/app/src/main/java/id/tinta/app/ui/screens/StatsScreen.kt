@@ -18,12 +18,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.tinta.app.data.TintaStore
+import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.util.Text
@@ -60,6 +70,7 @@ fun StatsScreen(store: TintaStore, onBack: () -> Unit) {
     val activeDays = data.daily.count { it.words > 0 }
     val week = (6 downTo 0).map { today.minusDays(it.toLong()) }
     val weekMax = week.maxOf { daily[it.toString()] ?: 0 }.coerceAtLeast(1)
+    var editGoal by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = colors.bg,
@@ -91,6 +102,15 @@ fun StatsScreen(store: TintaStore, onBack: () -> Unit) {
                             color = colors.muted,
                             modifier = Modifier.padding(bottom = 5.dp),
                         )
+                        Spacer(Modifier.weight(1f))
+                        IconButton(onClick = { editGoal = true }) {
+                            Icon(
+                                Icons.Default.Edit,
+                                contentDescription = "Ubah target harian",
+                                tint = colors.accent,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                     Spacer(Modifier.height(10.dp))
                     LinearProgressIndicator(
@@ -286,6 +306,69 @@ fun StatsScreen(store: TintaStore, onBack: () -> Unit) {
             }
         }
     }
+
+    if (editGoal) {
+        GoalDialog(
+            current = goal,
+            onDismiss = { editGoal = false },
+            onSave = { value ->
+                store.updateSettings { it.copy(dailyGoal = value) }
+                editGoal = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun GoalDialog(
+    current: Int,
+    onDismiss: () -> Unit,
+    onSave: (Int) -> Unit,
+) {
+    val colors = LocalTintaColors.current
+    var draft by remember { mutableStateOf(current.toString()) }
+    val parsed = draft.trim().toIntOrNull()
+    val valid = parsed != null && parsed in 50..10_000
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        titleContentColor = colors.ink,
+        textContentColor = colors.muted,
+        title = { Text("Target harian", style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column {
+                Text(
+                    "Target ini juga dipakai di Setelan dan menentukan warna peta panas.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.muted,
+                )
+                Spacer(Modifier.height(12.dp))
+                TintaTextField(
+                    value = draft,
+                    onValueChange = { draft = it.filter { char -> char.isDigit() }.take(5) },
+                    label = "Kata per hari",
+                    placeholder = "500",
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (valid) "Antara 50 dan 10.000 kata." else "Isi angka 50 sampai 10.000.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (valid) colors.muted else colors.danger,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { parsed?.let(onSave) },
+                enabled = valid,
+            ) {
+                Text("Simpan", color = if (valid) colors.accent else colors.muted)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Batal", color = colors.muted) }
+        },
+    )
 }
 
 private fun dayLabel(day: LocalDate): String =

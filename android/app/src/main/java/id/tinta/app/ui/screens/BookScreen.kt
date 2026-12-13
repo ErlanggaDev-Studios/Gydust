@@ -48,6 +48,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -350,13 +353,13 @@ fun BookScreen(
                         }
                     }
                 }
-            }
 
-            item {
-                SecondaryAddButton(
-                    text = "Tambah bab",
-                    onClick = { showAddChapter = true },
-                )
+                item {
+                    SecondaryAddButton(
+                        text = "Tambah bab",
+                        onClick = { showAddChapter = true },
+                    )
+                }
             }
         }
     }
@@ -739,6 +742,8 @@ private fun AddChapterDialog(
     val colors = LocalTintaColors.current
     var title by remember { mutableStateOf("") }
     var volumeId by remember { mutableStateOf<String?>(volumes.firstOrNull()?.id) }
+    val titleFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { titleFocus.requestFocus() } }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -753,6 +758,7 @@ private fun AddChapterDialog(
                     onValueChange = { title = it },
                     label = "Judul bab",
                     placeholder = "Bisa diubah nanti",
+                    modifier = Modifier.focusRequester(titleFocus),
                 )
                 if (volumes.isNotEmpty()) {
                     Spacer(Modifier.height(16.dp))

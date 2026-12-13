@@ -29,6 +29,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +54,7 @@ import id.tinta.app.ui.components.TintaTopBar
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.ui.theme.TintaColors
 import id.tinta.app.util.Text
+import kotlinx.coroutines.delay
 import kotlin.math.max
 import kotlin.math.min
 
@@ -82,25 +84,35 @@ fun SearchScreen(
     var bookFilter by remember { mutableStateOf<String?>(null) }
     var confirmReplace by remember { mutableStateOf(false) }
 
-    val pattern = remember(query, regexMode, caseSensitive) {
-        if (query.isBlank()) null
+    // Jeda singkat mencegah pola regex setengah jadi dijalankan di setiap ketikan.
+    var debouncedQuery by remember { mutableStateOf("") }
+    LaunchedEffect(query) {
+        delay(280)
+        debouncedQuery = query
+    }
+
+    val pattern = remember(debouncedQuery, regexMode, caseSensitive) {
+        if (debouncedQuery.isBlank()) null
         else runCatching {
             Regex(
-                if (regexMode) query else Regex.escape(query),
+                if (regexMode) debouncedQuery else Regex.escape(debouncedQuery),
                 if (caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE),
             )
         }.getOrNull()
     }
     // Pola yang cocok dengan teks kosong membuat pencarian tidak berguna dan lambat.
     val zeroWidth = pattern?.matches("") == true
-    val invalid = query.isNotBlank() && (pattern == null || zeroWidth)
+    val invalid = debouncedQuery.isNotBlank() && (pattern == null || zeroWidth)
 
     val hits = remember(pattern, data.chapters, bookFilter) {
         if (pattern == null || zeroWidth) emptyList()
         else data.chapters
             .filter { it.deletedAt == null && (bookFilter == null || it.bookId == bookFilter) }
             .mapNotNull { chapter ->
-                val matches = pattern.findAll(chapter.body).take(MAX_PER_CHAPTER + 1).toList()
+                // Pola yang sudah valid pun bisa ditolak mesin regex; jangan sampai layar membeku.
+                val matches = runCatching {
+                    pattern.findAll(chapter.body).take(MAX_PER_CHAPTER + 1).toList()
+                }.getOrDefault(emptyList())
                 if (matches.isEmpty()) null
                 else {
                     val first = matches.first().range.first
@@ -273,9 +285,18 @@ fun SearchScreen(
     }
 
     if (confirmReplace) {
+        val affectedBooks = hits
+            .map { it.chapter.bookId }
+            .distinct()
+            .mapNotNull { id -> data.books.firstOrNull { it.id == id }?.title }
+        val bookText = affectedBooks.take(4).joinToString(", ") +
+            if (affectedBooks.size > 4) ", dan ${affectedBooks.size - 4} buku lain" else ""
         ConfirmDialog(
             title = "Ganti $total kecocokan?",
-            message = "Perubahan berlaku di ${hits.size} naskah. Versi sebelum penggantian disimpan ke riwayat masing-masing naskah.",
+            message = "Teks akan diganti di ${hits.size} naskah" +
+                (if (bookFilter == null) " pada ${affectedBooks.size} buku: $bookText"
+                else " di buku ${affectedBooks.firstOrNull() ?: "ini"}") +
+                ". Versi sebelum penggantian otomatis disimpan ke Riwayat masing-masing naskah.",
             confirmLabel = "Ganti semua",
             destructive = true,
             onDismiss = { confirmReplace = false },
