@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.Image
@@ -735,11 +736,16 @@ private fun BookEditorDialog(
             }
         },
         confirmButton = {
+            // Tombol Simpan redup sampai judul punya minimal satu huruf.
             TextButton(
                 onClick = { onSubmit(title, author, parseTags(tags), cover) },
                 enabled = title.isNotBlank(),
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = colors.accent,
+                    disabledContentColor = colors.muted.copy(alpha = 0.4f),
+                ),
             ) {
-                Text("Simpan", color = if (title.isNotBlank()) colors.accent else colors.muted)
+                Text("Simpan")
             }
         },
         dismissButton = {
