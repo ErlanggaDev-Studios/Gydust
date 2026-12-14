@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.tinta.app.data.TintaStore
+import id.tinta.app.export.ExportFolder
 import id.tinta.app.export.BookExport
 import id.tinta.app.export.ExportFonts
 import id.tinta.app.ui.components.ConfirmDialog
@@ -123,6 +124,25 @@ fun SettingsScreen(
             }.onFailure {
                 Toast.makeText(context, "Gagal menyimpan cadangan.", Toast.LENGTH_SHORT).show()
             }
+        }
+    }
+
+    val exportFolderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+            store.updateSettings { it.copy(exportFolder = uri.toString()) }
+            Toast.makeText(
+                context,
+                "Folder ekspor: ${ExportFolder.label(uri.toString())}.",
+                Toast.LENGTH_LONG,
+            ).show()
         }
     }
 
@@ -706,6 +726,52 @@ fun SettingsScreen(
                             color = colors.muted,
                         )
                     }
+                }
+            }
+
+            item { SectionLabel("Folder ekspor") }
+            item {
+                SettingCard {
+                    Text("Semua ekspor ke satu folder", style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Pilih satu folder, misalnya Documents/Tinta atau folder Google Drive. " +
+                            "PDF, Word, EPUB, HTML, gambar, Markdown, dan TXT langsung masuk ke sana " +
+                            "tanpa dialog simpan. Berkas dengan nama sama ditimpa.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.muted,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        if (settings.exportFolder.isNotBlank()) {
+                            "Folder: ${ExportFolder.label(settings.exportFolder)}"
+                        } else {
+                            "Folder: belum dipilih. Tinta akan bertanya sekali saat ekspor pertama."
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (settings.exportFolder.isNotBlank()) colors.accent else colors.muted,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SecondaryButton(
+                            if (settings.exportFolder.isBlank()) "Pilih folder" else "Ganti folder",
+                            onClick = { exportFolderLauncher.launch(null) },
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (settings.exportFolder.isNotBlank()) {
+                            SecondaryButton(
+                                "Lepas",
+                                onClick = { store.updateSettings { it.copy(exportFolder = "") } },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Kalau dilepas, Tinta bertanya lokasi setiap kali ekspor.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.muted,
+                    )
                 }
             }
 
