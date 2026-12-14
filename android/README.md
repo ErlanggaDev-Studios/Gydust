@@ -1,8 +1,9 @@
 # Tinta — Android native
 
 Aplikasi menulis **Kotlin + Jetpack Compose** yang berjalan sepenuhnya di perangkat:
-tidak ada WebView, akun, iklan, analytics, atau izin jaringan. Semua fitur yang ada terbuka
-tanpa paywall.
+tidak ada WebView, akun, iklan, atau analytics. Izin jaringan hanya dipakai untuk paket font
+dan sinkronisasi opsional yang dinyalakan pengguna. Semua fitur yang ada terbuka tanpa
+paywall.
 
 ## Build
 
@@ -71,6 +72,10 @@ berbeda: buat ulang keempat secret sekaligus dari satu keystore dengan
 - Statistik: grafik 7 hari dan kartu hari aktif.
 - Penyimpanan lokal JSON atomik di `filesDir/tinta.json`; simpan segera saat aplikasi
   dijeda, dan cadangan harian ke folder pilihan (SAF) beserta waktu cadangan terakhir.
+- Sinkronisasi (Setelan → Sinkronisasi): Google Drive folder aplikasi, Dropbox, WebDAV,
+  repo GitHub privat, atau perangkat lain lewat Wi-Fi dengan kode pasangan 6 angka.
+  Data digabung per `id` dan `updatedAt`, jadi tidak ada tulisan yang hilang.
+  Unggah otomatis saat aplikasi ditutup, tarik dan gabung saat dibuka.
 
 ## Struktur
 
@@ -94,7 +99,8 @@ setara (SQLite) adalah langkah berikutnya.
 - Belum dijalankan di emulator/perangkat pada lingkungan build ini; yang diverifikasi baru
   kompilasi, lint, penandatanganan debug, dan metadata APK. Lakukan smoke test di perangkat
   sebelum menganggapnya siap rilis.
-- Belum ada PDF/gambar/HTML/DOCX/EPUB, TTS, sinkronisasi cloud, atau bagikan multiperangkat.
+- Sinkronisasi sudah dikompilasi dan diuji logikanya lewat unit test, tetapi belum dijalankan
+  di dua perangkat atau ke akun cloud sungguhan pada lingkungan ini.
 - Belum ada tombol undo/redo khusus; teks memakai undo bawaan platform. Riwayat versi tetap
   tersedia.
 - Markdown adalah subset aman, bukan CommonMark penuh. Tidak ada upload gambar.

@@ -6,6 +6,8 @@ import id.tinta.app.ui.editor.ReplaceEdit
 import id.tinta.app.ui.editor.markdownToRich
 import id.tinta.app.ui.editor.normalizeSpans
 import id.tinta.app.ui.editor.spansAfterReplace
+import id.tinta.app.sync.Merge
+import id.tinta.app.sync.MergeReport
 import id.tinta.app.util.Text
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -728,7 +730,19 @@ class TintaStore(context: Context) {
         // bisa memilih migrasi yang benar.
         _state.value.copy(
             schema = CURRENT_SCHEMA,
-            settings = _state.value.settings.copy(lastDocId = null),
+            settings = _state.value.settings.copy(
+                lastDocId = null,
+                // Kata sandi dan token tidak ikut ke berkas cadangan atau cloud.
+                // Berkas ini bisa dibagikan atau tersimpan di repo publik.
+                sync = _state.value.settings.sync.copy(
+                    webdavPassword = "",
+                    githubToken = "",
+                    clientSecret = "",
+                    accessToken = "",
+                    refreshToken = "",
+                    tokenExpiresAt = 0L,
+                ),
+            ),
         )
     )
 
@@ -985,10 +999,14 @@ class TintaStore(context: Context) {
     private fun decodeBase64(value: String): ByteArray =
         android.util.Base64.decode(value.trim(), android.util.Base64.DEFAULT)
 
-    fun importJson(text: String): Result<Unit> = runCatching {
+    /**
+     * Baca teks cadangan menjadi [AppData]. Bentuk web (`docs`) dan Android
+     * (`chapters`) sama-sama diterima, jadi sinkronisasi bisa memakai berkas lama.
+     */
+    private fun parseBackup(text: String): AppData {
         val root = json.parseToJsonElement(text) as? JsonObject
             ?: throw IllegalArgumentException("Berkas cadangan tidak valid.")
-        val data = when {
+        return when {
             root["chapters"] is JsonArray -> {
                 val parsed = json.decodeFromJsonElement(AppData.serializer(), root)
                 require(parsed.schema in 1..CURRENT_SCHEMA) {
@@ -1002,8 +1020,28 @@ class TintaStore(context: Context) {
             root["docs"] is JsonArray -> fromWebBackup(root)
             else -> throw IllegalArgumentException("Berkas ini bukan cadangan Tinta.")
         }
+    }
+
+    fun importJson(text: String): Result<Unit> = runCatching {
+        val data = parseBackup(text)
         saveNow(data)
         _state.value = data
+    }
+
+    /**
+     * Gabungkan cadangan dari perangkat atau cloud lain ke pustaka ini.
+     * Tidak ada tulisan yang dihapus; hanya data yang lebih baru menimpa.
+     */
+    fun applySyncJson(text: String): Result<MergeReport> = runCatching {
+        val remote = parseBackup(text)
+        synchronized(writeLock) {
+            val local = _state.value
+            val merged = Merge.merge(local, remote)
+            val report = Merge.report(local, merged)
+            if (merged != local) saveNow(merged)
+            _state.value = merged
+            report
+        }
     }
 
     fun resetAll() {
