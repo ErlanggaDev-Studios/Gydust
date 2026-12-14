@@ -2,8 +2,9 @@
 
 Aplikasi menulis **Android native** dengan Kotlin dan Jetpack Compose. Buku, bagian, bab,
 editor tanpa gangguan dengan simpan otomatis, riwayat versi, pencarian lintas buku,
-statistik, Markdown, tema, dan ekspor lokal — semuanya terbuka. Tanpa akun, iklan,
-analitik, izin jaringan, atau versi Pro.
+statistik, Markdown, tema, ekspor lokal, dan sinkronisasi opsional — semuanya terbuka.
+Tanpa akun, iklan, analitik, atau versi Pro. Jaringan hanya dipakai untuk paket font dan
+sinkronisasi yang kamu nyalakan sendiri.
 
 Dibangun ulang secara **clean-room** dari fitur publik aplikasi menulis. Nama, palet, ikon,
 sampul, dan seluruh teks dibuat untuk Tinta. Tidak ada kode, aset, logo, font, atau teks
@@ -79,7 +80,28 @@ Atau buka `android/` di Android Studio. Detail arsitektur, CI, dan batas versi a
 - Cari & ganti lintas buku: filter buku, beda huruf, regex, konfirmasi ganti massal.
 - Statistik: target harian, runtutan, total kata, peta panas 12 minggu.
 - Bagikan teks, simpan Markdown, cadangkan/pulihkan JSON penuh.
-- Penyimpanan lokal atomik di `filesDir/tinta.json`; tanpa database, tanpa jaringan.
+- Sinkronisasi cadangan JSON ke Google Drive (folder aplikasi tersembunyi), Dropbox,
+  WebDAV, repo GitHub privat, atau perangkat lain di Wi-Fi yang sama. Unggah diam-diam
+  saat aplikasi ditutup dan gabung otomatis saat dibuka. Tidak ada server Tinta.
+- Penyimpanan lokal atomik di `filesDir/tinta.json`; tanpa database, tanpa server.
+
+## Sinkronisasi
+
+Setelan → **Sinkronisasi** menawarkan empat tujuan. Semua bersifat pilihan dan mati secara
+bawaan; Tinta tidak punya server sendiri.
+
+| Tujuan | Yang perlu disiapkan |
+| --- | --- |
+| WebDAV | Alamat berkas di server (Nextcloud, Synology, dan lain-lain), nama pengguna, kata sandi aplikasi. |
+| Google Drive | OAuth client tipe **Desktop app** dari Google Cloud Console, Google Drive API aktif, redirect `http://127.0.0.1:53682/`. Berkas masuk ke folder aplikasi tersembunyi. |
+| Dropbox | App di Dropbox App Console dengan izin `files.content.read` dan `files.content.write`, redirect `http://localhost:53682/`, lalu App key. |
+| GitHub | Token halus dengan izin **Contents: Read and write** pada satu repo privat, pemilik/nama repo, dan cabang. |
+| Jaringan lokal | Dua perangkat di Wi-Fi yang sama. Satu menjadi tuan rumah dan menampilkan kode 6 angka; perangkat lain mencari, memasukkan kode, lalu memilih **Ambil & gabung** atau **Kirim**. |
+
+Satu berkas JSON diunggah utuh. Saat mengunduh, Tinta menggabungkan data: buku, bab, dan
+riwayat digabung menurut `id`, dan data dengan `updatedAt` lebih baru menang. Statistik
+harian memakai angka terbesar, dan setelan perangkat tidak diubah. Tombol **Uji** hanya
+membaca berkas tanpa menulis apa pun.
 
 ## Batas yang diketahui
 
@@ -87,8 +109,11 @@ Atau buka `android/` di Android Studio. Detail arsitektur, CI, dan batas versi a
   lingkungan ini. Lakukan smoke test perangkat sebelum menganggapnya siap rilis.
 - Paket font baru diuji lewat unit test dan uji jaringan terpisah. Tampilan unduhan belum
   dilihat di perangkat.
-- Belum ada PDF/gambar/HTML/DOCX/EPUB, TTS, atau sinkronisasi cloud. Tidak ada kunci aplikasi
-  palsu; JSON lokal tidak dienkripsi.
+- Sinkronisasi sudah dibangun tetapi belum dijalankan di dua perangkat atau ke akun cloud
+  sungguhan pada lingkungan ini. Uji sambungan dari layar Sinkronisasi sebelum dipakai.
+- Satu berkas JSON ditulis utuh setiap sinkronisasi. Gambar sampul tidak ikut karena
+  tersimpan sebagai berkas terpisah, bukan di dalam JSON.
+- Tidak ada kunci aplikasi palsu; JSON lokal dan token sinkronisasi tidak dienkripsi.
 - Belum ada tombol undo/redo khusus; teks memakai undo platform dan riwayat versi.
 - Markdown adalah subset aman, bukan CommonMark penuh.
 

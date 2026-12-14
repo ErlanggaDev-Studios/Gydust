@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.tinta.app.data.TintaStore
+import id.tinta.app.sync.SyncManager
 import id.tinta.app.ui.TintaApp
 import id.tinta.app.ui.theme.TintaTheme
 
@@ -28,6 +29,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         store.requestAutoBackup()
+        // Tarik dan gabung cadangan cloud bila pengguna menyalakan sinkronisasi.
+        SyncManager.autoOnOpen(applicationContext, store)
     }
 
     override fun onPause() {
@@ -42,6 +45,8 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         store.flush()
         store.backupOnBackground()
+        // Unggah diam-diam saat aplikasi ditinggalkan, sesuai janji BYOC.
+        SyncManager.autoOnClose(applicationContext, store)
         super.onStop()
     }
 }
