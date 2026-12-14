@@ -744,20 +744,6 @@ class TintaStore(context: Context) {
         val json = exportJson()
         return synchronized(backupLock) {
             val known = setOf(settings.backupDocUri).filter { it.isNotBlank() }.toSet()
-            if (lastBackupJson == null) {
-                // Aplikasi baru dibuka atau folder baru dipilih: pakai berkas yang ada.
-                val found = runCatching {
-                    AutoBackup.existing(appContext, settings.backupFolder, known)
-                }.getOrNull()
-                if (found != null) {
-                    return@synchronized writeBackup(settings.backupFolder, found, json)
-                }
-                // Sudah pernah mencadangkan tetapi berkasnya hilang dari folder:
-                // cukup buat satu berkas baru dengan URI lama diganti.
-                if (settings.lastBackupAt > 0) {
-                    updateSettings { it.copy(backupDocUri = "") }
-                }
-            }
             val uri = runCatching {
                 AutoBackup.write(appContext, settings.backupFolder, settings.backupDocUri, json, known)
             }.getOrNull()
@@ -772,23 +758,6 @@ class TintaStore(context: Context) {
             }
             true
         }
-    }
-
-    /** Tulis [json] ke berkas cadangan yang sudah ada dan catat waktunya. */
-    private fun writeBackup(folder: String, existing: android.net.Uri, json: String): Boolean {
-        val uri = runCatching {
-            AutoBackup.write(appContext, folder, existing.toString(), json)
-        }.getOrNull()
-        if (uri == null) {
-            lastBackupFailure = "Cadangan gagal ditulis. Periksa folder atau jaringan."
-            return false
-        }
-        lastBackupJson = json
-        lastBackupFailure = ""
-        updateSettings {
-            it.copy(lastBackupAt = System.currentTimeMillis(), backupDocUri = uri.toString())
-        }
-        return true
     }
 
     /** Pesan kegagalan cadangan terakhir, kosong berarti tidak ada masalah. */
@@ -834,9 +803,40 @@ class TintaStore(context: Context) {
         scope.launch { runCatching { backupIfChanged() } }
     }
 
+    /**
+     * Pakai cadangan di folder bila isinya lebih lengkap dari data sekarang.
+     * Dipakai sebelum cadangan pertama menimpa berkas lama atau kembarannya.
+     */
+    private fun adoptRicherBackup() {
+        val settings = _state.value.settings
+        if (settings.backupFolder.isBlank()) return
+        val candidates = listOfNotNull(
+            runCatching { AutoBackup.readDuplicate(appContext, settings.backupFolder) }.getOrNull(),
+            lastBackupJson,
+        )
+        for (text in candidates) {
+            val loaded = runCatching {
+                json.decodeFromString(AppData.serializer(), text)
+            }.getOrNull() ?: continue
+            val current = _state.value
+            val worth = loaded.chapters.size > current.chapters.size ||
+                (loaded.chapters.size == current.chapters.size &&
+                    loaded.schema > current.schema)
+            if (!worth) continue
+            // Data yang ada sekarang disimpan sebagai salinan supaya tetap bisa dipulihkan.
+            runCatching {
+                file.copyTo(File(file.parentFile, "tinta-sebelum-cadangan.json"), overwrite = true)
+            }
+            _state.value = loaded.copy(schema = CURRENT_SCHEMA)
+            // Simpan segera, karena berkas lama mungkin milik pemakaian sebelumnya.
+            flush()
+            return
+        }
+    }
+
     /** Samakan berkas cadangan dengan data sekarang, dipakai sesudah folder dipilih. */
     fun backupFresh(): Boolean {
-        lastBackupJson = null
+        adoptRicherBackup()
         return backupNow()
     }
 
