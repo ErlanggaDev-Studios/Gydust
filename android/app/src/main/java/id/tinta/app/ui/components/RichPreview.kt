@@ -36,8 +36,19 @@ import id.tinta.app.ui.theme.LocalTintaColors
 import kotlin.math.max
 import kotlin.math.min
 
-/** Satu baris berformat, dibaca dari teks murni + rentang gaya. */
-fun inlineRich(body: String, spans: List<StyleSpan>, line: TextLine): AnnotatedString =
+/**
+ * Satu baris berformat, dibaca dari teks murni + rentang gaya.
+ *
+ * [wholeLine] dipakai untuk baris judul: gaya tebal yang menempel di mana pun
+ * pada baris berlaku untuk seluruh baris, sama seperti di editor. Kode sebaris
+ * tetap pada rentangnya sendiri.
+ */
+fun inlineRich(
+    body: String,
+    spans: List<StyleSpan>,
+    line: TextLine,
+    wholeLine: Boolean = false,
+): AnnotatedString =
     buildAnnotatedString {
         append(body.substring(line.start, line.end))
         for (span in spans) {
@@ -45,14 +56,16 @@ fun inlineRich(body: String, spans: List<StyleSpan>, line: TextLine): AnnotatedS
             val from = max(span.start, line.start) - line.start
             val to = min(span.end, line.end) - line.start
             if (to <= from) continue
+            val spread = wholeLine && span.style == RichStyle.BOLD
+            val style = when (span.style) {
+                RichStyle.BOLD -> SpanStyle(fontWeight = FontWeight.SemiBold)
+                RichStyle.ITALIC -> SpanStyle(fontStyle = FontStyle.Italic)
+                else -> SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp)
+            }
             addStyle(
-                when (span.style) {
-                    RichStyle.BOLD -> SpanStyle(fontWeight = FontWeight.SemiBold)
-                    RichStyle.ITALIC -> SpanStyle(fontStyle = FontStyle.Italic)
-                    else -> SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp)
-                },
-                from,
-                to,
+                style,
+                if (spread) 0 else from,
+                if (spread) line.end - line.start else to,
             )
         }
     }
@@ -78,8 +91,9 @@ fun RichPreview(
             return@Column
         }
         for (line in linesOf(body)) {
-            val text = inlineRich(body, spans, line)
-            when (lineStyleOf(spans, line)) {
+            val lineStyle = lineStyleOf(spans, line)
+            val text = inlineRich(body, spans, line, wholeLine = lineStyle == RichStyle.HEADING)
+            when (lineStyle) {
                 RichStyle.HEADING -> Text(
                     text,
                     style = MaterialTheme.typography.headlineSmall,

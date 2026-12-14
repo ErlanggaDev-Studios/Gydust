@@ -1,5 +1,6 @@
 package id.tinta.app.ui.screens
 
+import android.graphics.BitmapFactory
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -27,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Crop
@@ -39,12 +41,15 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.Image
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -60,6 +65,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,9 +84,11 @@ import id.tinta.app.ui.components.EmptyPanel
 import id.tinta.app.ui.components.ExportSheet
 import id.tinta.app.ui.components.IconAction
 import id.tinta.app.ui.components.PrimaryButton
+import id.tinta.app.ui.components.ShakeBox
 import id.tinta.app.ui.components.TagPill
 import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
+import id.tinta.app.ui.components.UndoSnackbar
 import id.tinta.app.ui.components.coverMenuLabel
 import id.tinta.app.ui.theme.CoverGradients
 import id.tinta.app.ui.theme.LocalTintaColors
@@ -98,6 +108,10 @@ fun LibraryScreen(
     var showCreate by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Book?>(null) }
     var deleting by remember { mutableStateOf<Book?>(null) }
+    // Urungkan hapus buku: pesan + aksi yang dijalankan bila tombolnya diketuk.
+    val snackbar = remember { SnackbarHostState() }
+    var undoMessage by remember { mutableStateOf("") }
+    var pendingUndo by remember { mutableStateOf<(() -> Unit)?>(null) }
     var exporting by remember { mutableStateOf<Book?>(null) }
     // Buku dan gambar yang sedang diatur potongannya sebelum disimpan sebagai sampul.
     var cropTarget by remember { mutableStateOf<Book?>(null) }
@@ -134,8 +148,14 @@ fun LibraryScreen(
         System.currentTimeMillis() - lastBackupAt >= BACKUP_REMINDER_DAYS * DAY_MILLIS
 
     fun backupNow() {
-        if (data.settings.backupFolder.isNotBlank() && store.backupNow()) {
+        if (data.settings.backupFolder.isNotBlank() && store.backupFresh()) {
             Toast.makeText(context, "Cadangan diperbarui di folder pilihan.", Toast.LENGTH_SHORT).show()
+        } else if (data.settings.backupFolder.isNotBlank()) {
+            Toast.makeText(
+                context,
+                store.backupFailure().ifBlank { "Cadangan gagal ditulis." },
+                Toast.LENGTH_LONG,
+            ).show()
         } else {
             backupText = store.exportJson()
             backupLauncher.launch("tinta-cadangan.json")
@@ -143,18 +163,29 @@ fun LibraryScreen(
     }
 
     var coverTarget by remember { mutableStateOf<Book?>(null) }
+    // Gambar sampul yang dipilih dari dialog buku baru, menunggu disimpan bersama buku.
+    var draftCover by remember { mutableStateOf<ByteArray?>(null) }
+    var draftSource by remember { mutableStateOf<ByteArray?>(null) }
+    var draftCropping by remember { mutableStateOf(false) }
+    // true bila pemilih galeri dibuka untuk buku yang belum disimpan.
+    var draftPicking by remember { mutableStateOf(false) }
     val coverPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         val target = coverTarget
         coverTarget = null
-        if (uri == null || target == null) return@rememberLauncherForActivityResult
+        val forDraft = draftPicking
+        draftPicking = false
+        if (uri == null) return@rememberLauncherForActivityResult
         val bytes = runCatching {
             context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
         }.getOrNull()
         if (bytes == null) {
             Toast.makeText(context, "Gambar tidak bisa dibaca.", Toast.LENGTH_LONG).show()
-        } else {
+        } else if (forDraft) {
+            draftSource = bytes
+            draftCropping = true
+        } else if (target != null) {
             cropTarget = target
             cropBytes = bytes
         }
@@ -162,6 +193,13 @@ fun LibraryScreen(
 
     Scaffold(
         containerColor = colors.bg,
+        snackbarHost = {
+            UndoSnackbar(
+                host = snackbar,
+                message = undoMessage,
+                onUndo = { pendingUndo?.invoke() },
+            )
+        },
         topBar = {
             TintaTopBar(
                 title = "Tinta",
@@ -320,6 +358,8 @@ fun LibraryScreen(
     }
 
     if (showCreate || editing != null) {
+                // Ejaan pertama yang tersimpan dipakai sebagai ejaan resmi tag.
+        // Ejaan pertama yang tersimpan dipakai sebagai ejaan resmi tag.
         val knownTags = data.books
             .flatMap { it.tags }
             .distinctBy { it.lowercase() }
@@ -332,16 +372,45 @@ fun LibraryScreen(
                 editing = null
             },
             defaultAuthor = data.settings.profile.penName,
+            cover = draftCover,
+            onPickCover = {
+                draftPicking = true
+                coverPicker.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            },
+            onClearCover = {
+                draftCover = null
+                draftSource = null
+            },
             onSubmit = { title, author, tags, cover ->
+                val saved = draftCover
+                val source = draftSource
+                draftCover = null
+                draftSource = null
                 if (editing == null) {
                     val id = store.createBook(title, tags, cover)
                     store.updateBook(id, title, tags, cover, author)
+                    if (saved != null) store.setBookCover(id, saved, source)
                     showCreate = false
                     onOpenBook(id)
                 } else {
                     store.updateBook(editing!!.id, title, tags, cover, author)
+                    if (saved != null) store.setBookCover(editing!!.id, saved, source)
                     editing = null
                 }
+            },
+        )
+    }
+
+    val draftImage = draftSource ?: draftCover
+    if (draftCropping && draftImage != null) {
+        CoverCropDialog(
+            image = draftImage,
+            onCancel = { draftCropping = false },
+            onConfirm = { cropped ->
+                draftCover = cropped
+                draftCropping = false
             },
         )
     }
@@ -354,8 +423,11 @@ fun LibraryScreen(
             destructive = true,
             onDismiss = { deleting = null },
             onConfirm = {
+                val backup = store.state.value
                 store.deleteBook(book.id)
                 deleting = null
+                undoMessage = "Buku “${book.title}” dihapus."
+                pendingUndo = { store.restoreBookSnapshot(backup) }
             },
         )
     }
@@ -571,6 +643,9 @@ private fun BookEditorDialog(
     initial: Book?,
     knownTags: List<String>,
     defaultAuthor: String,
+    cover: ByteArray?,
+    onPickCover: () -> Unit,
+    onClearCover: () -> Unit,
     onDismiss: () -> Unit,
     onSubmit: (String, String, List<String>, Int) -> Unit,
 ) {
@@ -578,9 +653,12 @@ private fun BookEditorDialog(
     var title by remember(initial?.id) { mutableStateOf(initial?.title.orEmpty()) }
     var author by remember(initial?.id) { mutableStateOf(initial?.author.orEmpty()) }
     var tags by remember(initial?.id) { mutableStateOf(initial?.tags?.joinToString(", ").orEmpty()) }
-    var cover by remember(initial?.id) { mutableIntStateOf(initial?.cover ?: 0) }
+    // Warna sampul (indeks gradien). Gambar sampul ada di parameter [cover].
+    var coverIndex by remember(initial?.id) { mutableIntStateOf(initial?.cover ?: 0) }
     val titleFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { titleFocus.requestFocus() } }
+    // Dinaikkan tiap kali Simpan ditekan dengan judul kosong, untuk memicu getaran.
+    var shake by remember { mutableIntStateOf(0) }
     val typedTags = remember(tags) { parseTags(tags) }
 
     AlertDialog(
@@ -596,36 +674,68 @@ private fun BookEditorDialog(
         },
         text = {
             Column {
-                TintaTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = "Judul buku",
-                    placeholder = "Misalnya: Catatan perjalanan",
-                    modifier = Modifier.focusRequester(titleFocus),
-                )
+                ShakeBox(shake = shake) {
+                    TintaTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        label = "Judul buku",
+                        placeholder = "",
+                        clearable = true,
+                        modifier = Modifier.focusRequester(titleFocus),
+                    )
+                }
+                if (shake > 0 && title.isBlank()) {
+                    Text(
+                        "Judul belum diisi.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.muted,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
+                if (defaultAuthor.isNotBlank()) {
+                    Text(
+                        "Penulis: $defaultAuthor (dari Setelan)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.muted,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
                 Spacer(Modifier.height(10.dp))
-                TintaTextField(
-                    value = author,
-                    onValueChange = { author = it },
-                    label = "Penulis",
-                    placeholder = if (defaultAuthor.isNotBlank()) defaultAuthor else "Tanpa penulis",
-                )
+                // Nama pena di Setelan dipakai langsung. Kolom penulis hanya muncul
+                // bila profil belum diisi, atau bila buku sudah punya nama sendiri.
+                val askAuthor = defaultAuthor.isBlank() ||
+                    initial == null || initial.author.isNotBlank()
+                if (askAuthor) {
+                    TintaTextField(
+                        value = author,
+                        onValueChange = { author = it },
+                        label = "Penulis",
+                        placeholder = "Tanpa penulis",
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
                 Spacer(Modifier.height(10.dp))
                 TintaTextField(
                     value = tags,
-                    onValueChange = { tags = it },
+                    clearable = true,
+                    // Samakan ejaan tag yang diketik dengan tag lama, agar tidak ada "Fiksi" dan "fiksi".
+                    onValueChange = { raw ->
+                        tags = raw.split(",").joinToString(", ") { part ->
+                            val trimmed = part.trimStart()
+                            knownTags.firstOrNull {
+                                it.length == trimmed.length && it.equals(trimmed, ignoreCase = true)
+                            } ?: part
+                        }
+                    },
                     label = "Tag (pisahkan dengan koma)",
-                    placeholder = "jurnal, draf",
+                    placeholder = "",
                 )
                 Text(
                     "Spasi ganda dan tag kembar dirapikan otomatis. Maksimal enam tag.",
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.muted,
                 )
-                val suggestions = knownTags.filterNot { known ->
-                    typedTags.any { it.equals(known, ignoreCase = true) }
-                }
-                if (suggestions.isNotEmpty()) {
+                if (knownTags.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     Text("Tag yang pernah dipakai", style = MaterialTheme.typography.labelSmall, color = colors.muted)
                     Spacer(Modifier.height(5.dp))
@@ -635,15 +745,41 @@ private fun BookEditorDialog(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        suggestions.forEach { tag ->
-                            Box(Modifier.clickable { tags = (typedTags + tag).joinToString(", ") }) {
-                                TagPill(tag)
+                        knownTags.forEach { tag ->
+                            // Ketuk: nyalakan. Ketuk lagi: matikan. Huruf besar/kecil tidak dibedakan.
+                            val on = typedTags.any { it.equals(tag, ignoreCase = true) }
+                            Box(
+                                Modifier.clickable {
+                                    tags = if (on) {
+                                        typedTags.filterNot { it.equals(tag, ignoreCase = true) }
+                                            .joinToString(", ")
+                                    } else {
+                                        (typedTags + tag).joinToString(", ")
+                                    }
+                                },
+                            ) {
+                                TagPill(tag, selected = on)
                             }
                         }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                Text("Sampul", style = MaterialTheme.typography.labelLarge, color = colors.ink)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Gambar sampul", style = MaterialTheme.typography.labelLarge, color = colors.ink)
+                    if (cover != null) {
+                        TextButton(onClick = onClearCover) {
+                            Text("Hapus gambar", color = colors.muted)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                CoverPickRow(cover = cover, onPick = onPickCover)
+                Spacer(Modifier.height(16.dp))
+                Text("Warna sampul", style = MaterialTheme.typography.labelLarge, color = colors.ink)
                 Spacer(Modifier.height(9.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CoverGradients.forEachIndexed { index, gradient ->
@@ -653,10 +789,10 @@ private fun BookEditorDialog(
                                 .clip(CircleShape)
                                 .background(Brush.linearGradient(gradient))
                                 .then(
-                                    if (cover == index) Modifier.border(2.dp, colors.accent, CircleShape)
+                                    if (coverIndex == index) Modifier.border(2.dp, colors.accent, CircleShape)
                                     else Modifier
                                 )
-                                .clickable { cover = index },
+                                .clickable { coverIndex = index },
                         )
                     }
                 }
@@ -669,11 +805,22 @@ private fun BookEditorDialog(
             }
         },
         confirmButton = {
+            // Tombol tetap bisa diketuk saat judul kosong, supaya kolom judul bergetar
+            // dan pengguna tahu apa yang kurang. Tombol tampil redup.
             TextButton(
-                onClick = { onSubmit(title, author, parseTags(tags), cover) },
-                enabled = title.isNotBlank(),
+                onClick = {
+                    if (title.isBlank()) {
+                        shake += 1
+                    } else {
+                        onSubmit(title, author, parseTags(tags), coverIndex)
+                    }
+                },
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = if (title.isNotBlank()) colors.accent else colors.muted.copy(alpha = 0.4f),
+                    disabledContentColor = colors.muted.copy(alpha = 0.4f),
+                ),
             ) {
-                Text("Simpan", color = if (title.isNotBlank()) colors.accent else colors.muted)
+                Text("Simpan")
             }
         },
         dismissButton = {
@@ -681,6 +828,56 @@ private fun BookEditorDialog(
         },
     )
 }
+
+/** Pilih gambar sampul dari galeri, atau ganti dan hapus bila sudah ada. */
+@Composable
+private fun CoverPickRow(cover: ByteArray?, onPick: () -> Unit) {
+    val colors = LocalTintaColors.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onPick)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val image = remember(cover) { cover?.let { decodeCover(it) } }
+        Box(
+            Modifier
+                .size(64.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(colors.bg),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (image != null) {
+                Image(
+                    bitmap = image,
+                    contentDescription = "Gambar sampul",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(
+                    Icons.Default.AddPhotoAlternate,
+                    contentDescription = null,
+                    tint = colors.muted,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(
+            if (cover == null) "Pilih dari galeri" else "Ganti sampul",
+            style = MaterialTheme.typography.bodyLarge,
+            color = colors.ink,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/** Baca gambar untuk pratinjau kecil. Gagal baca tidak menghentikan dialog. */
+private fun decodeCover(bytes: ByteArray): ImageBitmap? =
+    runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull()
 
 /** Rapikan tag: buang spasi pinggir dan entri kosong, satukan yang kembar. */
 private fun parseTags(raw: String): List<String> =

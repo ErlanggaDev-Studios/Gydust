@@ -45,6 +45,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -78,6 +79,7 @@ import id.tinta.app.ui.components.PrimaryButton
 import id.tinta.app.ui.components.TagPill
 import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
+import id.tinta.app.ui.components.UndoSnackbar
 import id.tinta.app.ui.components.coverMenuLabel
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.util.Text
@@ -96,6 +98,10 @@ fun BookScreen(
     var showAddVolume by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var deleteBook by remember { mutableStateOf(false) }
+    // Urungkan hapus: pesan + aksi yang dijalankan bila tombolnya diketuk.
+    val snackbar = remember { SnackbarHostState() }
+    var undoMessage by remember { mutableStateOf("") }
+    var pendingUndo by remember { mutableStateOf<(() -> Unit)?>(null) }
     var deleteVolume by remember { mutableStateOf<String?>(null) }
     var deleteChapter by remember { mutableStateOf<Chapter?>(null) }
     var moveChapter by remember { mutableStateOf<Chapter?>(null) }
@@ -171,6 +177,13 @@ fun BookScreen(
 
     Scaffold(
         containerColor = colors.bg,
+        snackbarHost = {
+            UndoSnackbar(
+                host = snackbar,
+                message = undoMessage,
+                onUndo = { pendingUndo?.invoke() },
+            )
+        },
         topBar = {
             TintaTopBar(
                 title = book.title,
@@ -434,8 +447,11 @@ fun BookScreen(
             destructive = true,
             onDismiss = { deleteBook = false },
             onConfirm = {
+                val backup = store.state.value
                 store.deleteBook(book.id)
                 deleteBook = false
+                undoMessage = "Buku “${book.title}” dihapus."
+                pendingUndo = { store.restoreBookSnapshot(backup) }
                 onBack()
             },
         )
@@ -466,6 +482,8 @@ fun BookScreen(
             onConfirm = {
                 store.deleteChapter(chapter.id)
                 deleteChapter = null
+                undoMessage = "“${chapter.title}” dipindah ke sampah."
+                pendingUndo = { store.restoreChapter(chapter.id) }
             },
         )
     }

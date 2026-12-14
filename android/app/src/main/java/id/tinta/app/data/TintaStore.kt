@@ -32,6 +32,9 @@ private const val MAX_SNAPSHOTS = 40
 private const val CURRENT_SCHEMA = 2
 private const val DAY_MILLIS = 24L * 60L * 60L * 1000L
 
+/** Jeda cadangan otomatis sesudah ada perubahan, supaya tidak menulis terlalu sering. */
+private const val BACKUP_DEBOUNCE_MILLIS = 30_000L
+
 class TintaStore(context: Context) {
     private val appContext = context.applicationContext
     private val file = File(context.filesDir, "tinta.json")
@@ -42,7 +45,12 @@ class TintaStore(context: Context) {
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var saveJob: Job? = null
+    private var backupJob: Job? = null
     private val writeLock = Any()
+    // Cadangan otomatis tidak boleh dua-duanya menulis berkas pada waktu bersamaan.
+    private val backupLock = Any()
+    @Volatile private var lastBackupJson: String? = null
+    @Volatile private var lastBackupFailure = ""
 
     private val _state = MutableStateFlow(load())
     val state: StateFlow<AppData> = _state.asStateFlow()
@@ -121,6 +129,7 @@ class TintaStore(context: Context) {
         val next = transform(_state.value)
         _state.value = next
         scheduleSave()
+        scheduleBackup()
     }
 
     private fun now(): Long = System.currentTimeMillis()
@@ -564,14 +573,26 @@ class TintaStore(context: Context) {
         }
     }
 
+    /**
+     * Ganti teks di semua naskah terpilih. [tag] membatasi ke buku yang punya tag itu.
+     * Kata kunci kosong hanya diperbolehkan bila [tag] diisi: hasilnya 0 perubahan.
+     */
     fun replaceAll(
         query: String,
         replacement: String,
         regex: Boolean,
         caseSensitive: Boolean,
         bookId: String?,
+        tag: String? = null,
     ): Int {
         if (query.isEmpty()) return 0
+        // Tag tanpa kata kunci tidak bisa mengganti apa pun.
+        val allowedBooks = tag?.let { wanted ->
+            _state.value.books.filter { book ->
+                book.tags.any { it.equals(wanted, ignoreCase = true) }
+            }.map { it.id }.toSet()
+        }
+        lastReplace = null
         val pattern = try {
             val options = if (caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)
             if (regex) Regex(query, options) else Regex(Regex.escape(query), options)
@@ -584,6 +605,7 @@ class TintaStore(context: Context) {
             val changed = mutableListOf<Chapter>()
             val kept = data.chapters.map { chapter ->
                 if (chapter.deletedAt != null || (bookId != null && chapter.bookId != bookId)) return@map chapter
+                if (allowedBooks != null && chapter.bookId !in allowedBooks) return@map chapter
                 val replaced = replaceWithEdits(pattern, chapter.body, replacement) ?: return@map chapter
                 count += replaced.edits.size
                 val updated = chapter.copy(
@@ -599,7 +621,58 @@ class TintaStore(context: Context) {
             changed.forEach { next = withSnapshot(next, it, "sebelum-ganti") }
             next
         }
+        if (count > 0) lastReplace = count
         return count
+    }
+
+    /**
+     * Jumlah perubahan pada penggantian teks massal terakhir.
+     * Angka bukan nol berarti tombol Urungkan tersedia.
+     */
+    var lastReplace: Int? = null
+        private set
+
+    /** Ambil kembali isi naskah sebelum penggantian massal terakhir. */
+    fun undoReplace(): Int {
+        val newest = _state.value.snapshots
+            .filter { it.kind == "sebelum-ganti" }
+            .groupBy { it.chapterId }
+            .mapNotNull { (_, versions) -> versions.maxByOrNull { it.createdAt } }
+        var restored = 0
+        for (version in newest) {
+            val chapter = chapterOf(_state.value, version.chapterId) ?: continue
+            updateChapterBody(version.chapterId, version.body, version.spans)
+            if (version.title.isNotBlank()) updateChapterTitle(chapter.id, version.title)
+            // Buang versi itu agar Urungkan berikutnya tidak mengembalikan hal sama.
+            update { data ->
+                data.copy(snapshots = data.snapshots.filterNot { it.id == version.id })
+            }
+            restored += 1
+        }
+        lastReplace = null
+        return restored
+    }
+
+    /** Pasang kembali buku beserta bab, bagian, dan riwayatnya dari salinan [state]. */
+    fun restoreBookSnapshot(state: AppData) {
+        update { data ->
+            val missingBooks = state.books.filter { saved -> data.books.none { it.id == saved.id } }
+            if (missingBooks.isEmpty()) return@update data
+            val ids = missingBooks.map { it.id }.toSet()
+            data.copy(
+                books = data.books + missingBooks,
+                chapters = data.chapters.filterNot { it.bookId in ids } +
+                    state.chapters.filter { it.bookId in ids },
+                snapshots = data.snapshots + state.snapshots.filter { snap ->
+                    state.chapters.any { it.id == snap.chapterId && it.bookId in ids }
+                },
+                settings = data.settings.copy(
+                    lastDocId = state.settings.lastDocId?.takeIf { doc ->
+                        state.chapters.any { it.id == doc && it.bookId in ids }
+                    } ?: data.settings.lastDocId,
+                ),
+            )
+        }
     }
 
     /** Ganti semua kecocokan dan catat posisi lama/baru tiap bagian. */
@@ -659,35 +732,112 @@ class TintaStore(context: Context) {
         )
     )
 
-    /** Tulis cadangan ke folder SAF yang sudah dipilih. */
+    /**
+     * Tulis cadangan ke folder SAF yang sudah dipilih.
+     *
+     * Satu berkas `tinta-cadangan.json` selalu ditimpa, termasuk berkas kembar
+     * dari versi lama. Nama berkas baru hanya dibuat bila belum ada sama sekali.
+     */
     fun backupNow(): Boolean {
         val settings = _state.value.settings
         if (settings.backupFolder.isBlank()) return false
-        return runCatching {
-            val uri = AutoBackup.write(
-                appContext,
-                settings.backupFolder,
-                settings.backupDocUri,
-                exportJson(),
-            ) ?: return false
+        val json = exportJson()
+        return synchronized(backupLock) {
+            val known = setOf(settings.backupDocUri).filter { it.isNotBlank() }.toSet()
+            val uri = runCatching {
+                AutoBackup.write(appContext, settings.backupFolder, settings.backupDocUri, json, known)
+            }.getOrNull()
+            if (uri == null) {
+                lastBackupFailure = "Cadangan gagal ditulis. Periksa folder atau jaringan."
+                return@synchronized false
+            }
+            lastBackupJson = json
+            lastBackupFailure = ""
             updateSettings {
                 it.copy(lastBackupAt = System.currentTimeMillis(), backupDocUri = uri.toString())
             }
             true
-        }.getOrDefault(false)
+        }
     }
 
-    private fun backupIfDue() {
+    /** Pesan kegagalan cadangan terakhir, kosong berarti tidak ada masalah. */
+    fun backupFailure(): String = lastBackupFailure
+
+    /**
+     * Cadangkan sekarang bila isinya berubah sejak cadangan terakhir.
+     * Mengembalikan true bila tidak ada yang perlu ditulis.
+     */
+    private fun backupIfChanged(): Boolean {
+        val settings = _state.value.settings
+        if (!settings.autoBackup || settings.backupFolder.isBlank()) return true
+        if (exportJson() == lastBackupJson) return true
+        return backupNow()
+    }
+
+    /**
+     * Jadwalkan cadangan sesudah jeda singkat. Setiap perubahan menunda jadwal,
+     * jadi menulis lancar menghasilkan satu cadangan, bukan banyak.
+     */
+    private fun scheduleBackup() {
         val settings = _state.value.settings
         if (!settings.autoBackup || settings.backupFolder.isBlank()) return
-        val last = settings.lastBackupAt
-        if (last > 0 && System.currentTimeMillis() - last < DAY_MILLIS) return
-        runCatching { backupNow() }
+        backupJob?.cancel()
+        backupJob = scope.launch {
+            delay(BACKUP_DEBOUNCE_MILLIS)
+            runCatching { backupIfChanged() }
+        }
     }
 
-    /** Dipanggil saat aplikasi tampil lagi; menulis cadangan harian di latar belakang. */
+    /** Dipanggil saat aplikasi tampil lagi; menulis cadangan yang tertunda. */
     fun requestAutoBackup() {
-        scope.launch { backupIfDue() }
+        scope.launch { runCatching { backupIfChanged() } }
+    }
+
+    /**
+     * Dipanggil saat aplikasi ke latar: simpan ke berkas, lalu cadangkan segera
+     * bila ada perubahan. Berjalan di thread lain supaya layar tidak tersendat.
+     */
+    fun backupOnBackground() {
+        val settings = _state.value.settings
+        if (!settings.autoBackup || settings.backupFolder.isBlank()) return
+        scope.launch { runCatching { backupIfChanged() } }
+    }
+
+    /**
+     * Pakai cadangan di folder bila isinya lebih lengkap dari data sekarang.
+     * Dipakai sebelum cadangan pertama menimpa berkas lama atau kembarannya.
+     */
+    private fun adoptRicherBackup() {
+        val settings = _state.value.settings
+        if (settings.backupFolder.isBlank()) return
+        val candidates = listOfNotNull(
+            runCatching { AutoBackup.readDuplicate(appContext, settings.backupFolder) }.getOrNull(),
+            lastBackupJson,
+        )
+        for (text in candidates) {
+            val loaded = runCatching {
+                json.decodeFromString(AppData.serializer(), text)
+            }.getOrNull() ?: continue
+            val current = _state.value
+            val worth = loaded.chapters.size > current.chapters.size ||
+                (loaded.chapters.size == current.chapters.size &&
+                    loaded.schema > current.schema)
+            if (!worth) continue
+            // Data yang ada sekarang disimpan sebagai salinan supaya tetap bisa dipulihkan.
+            runCatching {
+                file.copyTo(File(file.parentFile, "tinta-sebelum-cadangan.json"), overwrite = true)
+            }
+            _state.value = loaded.copy(schema = CURRENT_SCHEMA)
+            // Simpan segera, karena berkas lama mungkin milik pemakaian sebelumnya.
+            flush()
+            return
+        }
+    }
+
+    /** Samakan berkas cadangan dengan data sekarang, dipakai sesudah folder dipilih. */
+    fun backupFresh(): Boolean {
+        adoptRicherBackup()
+        return backupNow()
     }
 
     private fun JsonObject.text(key: String): String? =

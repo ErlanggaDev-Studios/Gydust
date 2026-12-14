@@ -34,11 +34,14 @@ class MainActivity : ComponentActivity() {
         // Simpan segera saat Home/Recent ditekan atau aplikasi pindah ke latar,
         // jadi beberapa kata terakhir tidak hilang bila proses dimatikan mendadak.
         store.flush()
+        // Cadangan ke folder pilihan ikut diperbarui tanpa menekan tombol apa pun.
+        store.backupOnBackground()
         super.onPause()
     }
 
     override fun onStop() {
         store.flush()
+        store.backupOnBackground()
         super.onStop()
     }
 }
