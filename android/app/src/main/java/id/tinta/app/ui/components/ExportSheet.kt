@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.automirrored.filled.TextSnippet
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
@@ -59,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.tinta.app.data.TintaStore
 import id.tinta.app.export.CoverRender
 import id.tinta.app.export.ExportDocument
+import id.tinta.app.export.ExportFolder
 import id.tinta.app.export.ExportFont
 import id.tinta.app.export.ExportFonts
 import id.tinta.app.export.ExportFormat
@@ -70,6 +73,7 @@ import id.tinta.app.export.usesFont
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.ui.theme.TintaColors
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -123,6 +127,12 @@ fun ExportSheet(
     var showTip by remember { mutableStateOf(!settings.seenExportFontTip) }
     var archive by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    // true sesudah berkas berhasil disimpan, supaya tombol menampilkan centang.
+    var done by remember { mutableStateOf(false) }
+    // Format yang menunggu folder ekspor dipilih pengguna.
+    var waitingFolder by remember { mutableStateOf<ExportFormat?>(null) }
+    // Format terakhir yang pernah diekspor, untuk tombol “Simpan ke lokasi lain”.
+    var lastFormat by remember { mutableStateOf<ExportFormat?>(null) }
     var missing by remember { mutableStateOf(emptyList<String>()) }
 
     // Panjang gambar diukur di luar thread UI. 0 berarti belum siap.
@@ -146,6 +156,12 @@ fun ExportSheet(
             emptyList()
         } else {
             withContext(Dispatchers.Default) { ExportFonts.missing(context, fontKey, sample) }
+        }
+    }
+
+    fun finishSaved(key: String, remember: Boolean) {
+        if (remember) {
+            store.updateSettings { it.copy(exportFont = key) }
         }
     }
 
@@ -178,9 +194,11 @@ fun ExportSheet(
                 busy = false
                 pending = null
                 saved.onSuccess {
-                    if (rememberFont) {
-                        store.updateSettings { it.copy(exportFont = pendingFont) }
-                    }
+                    finishSaved(pendingFont, rememberFont)
+                    // Tanda centang di tombol selama 1,2 detik, lalu sheet ditutup.
+                    done = true
+                    delay(DONE_MILLIS)
+                    done = false
                     Toast.makeText(context, "Berkas tersimpan.", Toast.LENGTH_SHORT).show()
                     onDismiss()
                 }.onFailure { error ->
@@ -194,11 +212,89 @@ fun ExportSheet(
         }
     }
 
+    // Folder ekspor sudah dipilih: tulis langsung ke sana, tanpa dialog simpan.
+    fun saveToFolder(format: ExportFormat, key: String, folder: String) {
+        val willArchive = format == ExportFormat.PNG && pngPages > 1
+        archive = willArchive
+        lastFormat = format
+        busy = true
+        scope.launch {
+            val saved = runCatching {
+                val bytes = withContext(Dispatchers.Default) {
+                    ExportWriter.build(
+                        context = context,
+                        document = resolved,
+                        format = format,
+                        theme = theme,
+                        archive = willArchive,
+                        fontKey = key,
+                    )
+                }
+                ExportFolder.write(
+                    context = context,
+                    treeUri = folder,
+                    mime = ExportWriter.mime(format, willArchive),
+                    name = ExportWriter.suggestedName(document.title, format, willArchive),
+                    bytes = bytes,
+                ).getOrThrow()
+            }
+            busy = false
+            saved.onSuccess {
+                finishSaved(key, rememberFont)
+                done = true
+                delay(DONE_MILLIS)
+                done = false
+                Toast.makeText(
+                    context,
+                    "Berkas tersimpan di ${ExportFolder.label(folder)}.",
+                    Toast.LENGTH_SHORT,
+                ).show()
+                onDismiss()
+            }.onFailure { error ->
+                Toast.makeText(
+                    context,
+                    error.message ?: "Gagal menyimpan berkas di folder ekspor.",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+    }
+
+    val folderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        val format = waitingFolder
+        waitingFolder = null
+        if (uri == null || format == null) return@rememberLauncherForActivityResult
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        }
+        store.updateSettings { it.copy(exportFolder = uri.toString()) }
+        saveToFolder(format, pendingFont, uri.toString())
+    }
+
     fun save(format: ExportFormat, key: String) {
+        pendingFont = key
+        val folder = settings.exportFolder
+        if (folder.isNotBlank()) {
+            saveToFolder(format, key, folder)
+            return
+        }
+        // Belum ada folder ekspor: minta sekali, lalu semua ekspor memakai folder itu.
+        waitingFolder = format
+        folderLauncher.launch(null)
+    }
+
+    /** Simpan dengan dialog berkas, dipakai bila pengguna ingin memilih lokasi lain. */
+    fun saveTo(format: ExportFormat, key: String) {
         val willArchive = format == ExportFormat.PNG && pngPages > 1
         archive = willArchive
         pending = format
         pendingFont = key
+        lastFormat = format
         launcher.launch(
             Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
@@ -259,6 +355,26 @@ fun ExportSheet(
                 }
                 Spacer(Modifier.height(14.dp))
 
+                if (done) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            Icons.Default.Check,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            "Berkas tersimpan",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.accent,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+
                 if (busy) {
                     LinearProgressIndicator(
                         modifier = Modifier.fillMaxWidth(),
@@ -286,10 +402,28 @@ fun ExportSheet(
 
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Berkas disimpan ke folder yang kamu pilih. Tidak ada data yang dikirim keluar.",
+                    if (settings.exportFolder.isNotBlank()) {
+                        "Disimpan langsung ke folder ${ExportFolder.label(settings.exportFolder)}. " +
+                            "Ubah folder di Setelan → Folder ekspor."
+                    } else {
+                        "Folder ekspor dipilih sekali, lalu semua berkas masuk ke sana sendiri. " +
+                            "Tidak ada data yang dikirim keluar."
+                    },
                     style = MaterialTheme.typography.labelSmall,
-                    color = colors.muted,
+                    color = if (settings.exportFolder.isNotBlank()) colors.accent else colors.muted,
                 )
+                if (settings.exportFolder.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    TextButton(
+                        onClick = {
+                            val format = lastFormat ?: ExportFormat.PDF
+                            saveTo(format, savedFont ?: ExportFonts.defaultKey())
+                        },
+                        enabled = !busy && !empty,
+                    ) {
+                        Text("Simpan ke lokasi lain…", color = colors.muted)
+                    }
+                }
             } else {
                 FontStep(
                     format = format,

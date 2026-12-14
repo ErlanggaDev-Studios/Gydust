@@ -98,6 +98,8 @@ data class Settings(
     /** URI berkas cadangan di folder itu, supaya penulisan berikutnya menimpa berkas yang sama. */
     val backupDocUri: String = "",
     val lastBackupAt: Long = 0L,
+    /** URI folder SAF untuk semua berkas ekspor. Kosong berarti tanya setiap ekspor. */
+    val exportFolder: String = "",
     /** Kunci font terpasang untuk editor. Kosong berarti ikut [font]. */
     val editorFontKey: String = "",
     /** Profil penulis dipakai sebagai nama penulis bawaan di setiap buku. */

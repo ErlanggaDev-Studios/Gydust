@@ -5,6 +5,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.OffsetMapping
@@ -149,7 +150,9 @@ fun spansAfterEdit(
             val line = oldLines.firstOrNull { span.start in it.start..it.end } ?: continue
             val anchor = mapStart(line.start)
             val moved = newLines.firstOrNull { anchor in it.start..it.end } ?: continue
-            result += StyleSpan(moved.start, moved.end, span.style)
+            // Hanya baris yang sedang diketik yang memanjang; baris lain tetap.
+            val grown = if (line.start == prefix) maxOf(moved.end, moved.start + max(0, changeNewEnd - prefix)) else moved.end
+            result += StyleSpan(moved.start, grown.coerceIn(moved.start, moved.end), span.style)
         } else {
             val start = mapStart(span.start)
             // Ujung yang hanya menyentuh titik sisip tidak ikut memanjang;
@@ -159,13 +162,47 @@ fun spansAfterEdit(
                 span.end >= oldEnd -> span.end + delta
                 else -> changeNewEnd
             }
+
             if (end > start) result += StyleSpan(start, end, span.style)
         }
     }
 
     if (changeNewEnd > prefix) {
+        // Baris judul, butir dan kutipan memakai satu bentuk huruf untuk seluruh
+        // baris: gaya yang menyala di kursor berlaku untuk baris itu, bukan
+        // menambah bentuk huruf baru di tengahnya.
+        val line = newLines.firstOrNull { prefix in it.start..it.end }
+        val blockStyle = line?.let { current ->
+            result.firstOrNull { it.style in lineRichStyles && it.start <= current.start && it.end >= current.end }
+        }?.style
         for (style in styles) {
-            if (style in inlineRichStyles) result += StyleSpan(prefix, changeNewEnd, style)
+            if (style !in inlineRichStyles) continue
+            if (blockStyle != null) {
+                val has = result.any {
+                    it.style == style && line != null && it.start <= line.start && it.end >= line.end
+                }
+                if (!has) result += StyleSpan(line!!.start, line.end, style)
+            } else {
+                result += StyleSpan(prefix, changeNewEnd, style)
+            }
+        }
+    }
+
+    // Huruf yang diketik di dalam baris bergaya (judul, butir, kutipan) ikut
+    // memakai bentuk huruf baris itu, supaya tidak ada dua bentuk di satu baris.
+    val edited = newLines.firstOrNull { prefix in it.start..it.end }
+    val editedBlock = edited?.let { current ->
+        result.firstOrNull {
+            it.style in lineRichStyles && it.start <= current.start && it.end >= current.end
+        }
+    }
+    if (edited != null && editedBlock != null) {
+        val inline = styles.singleOrNull { it in inlineRichStyles }
+        if (inline != null && result.none {
+                it.style == inline && it.start == editedBlock.start && it.end == editedBlock.end
+            }
+        ) {
+            result += StyleSpan(editedBlock.start, editedBlock.end, inline)
         }
     }
     return normalizeSpans(result, new.length)
@@ -302,6 +339,46 @@ private fun spanStyleFor(style: RichStyle, colors: TintaColors, baseSizeSp: Floa
         RichStyle.BULLET, RichStyle.QUOTE -> SpanStyle()
     }
 
+/**
+ * Gaya satu baris judul, butir atau kutipan.
+ *
+ * Kursor di dalam baris berjudul memakai gaya di posisinya sendiri, jadi huruf
+ * sesudah kursor akan tampak miring bila baris memakai dua bentuk huruf yang
+ * berbeda. Karena itu satu baris memakai satu bentuk huruf saja: bila ada gaya
+ * miring yang menempel di mana pun pada baris itu, seluruh baris menjadi miring.
+ * Huruf miring yang berdiri sendiri hanya tampil miring di pratinjau dan ekspor.
+ */
+private fun lineBlockStyle(
+    style: RichStyle,
+    colors: TintaColors,
+    baseSizeSp: Float,
+    spans: List<StyleSpan>,
+    line: TextLine,
+): SpanStyle {
+    val base = spanStyleFor(style, colors, baseSizeSp)
+    val inline = inlineStylesAt(spans, TextRange(line.start, line.end))
+    val weight = when {
+        RichStyle.BOLD in inline -> FontWeight.Bold
+        style == RichStyle.HEADING -> FontWeight.SemiBold
+        else -> null
+    }
+    val italic = when {
+        RichStyle.ITALIC in inline -> FontStyle.Italic
+        else -> null
+    }
+    val weightStyle = weight?.let { SpanStyle(fontWeight = it) } ?: SpanStyle()
+    val italicStyle = italic?.let { SpanStyle(fontStyle = it) } ?: SpanStyle()
+    // Bentuk huruf ringkas (FontSynthesis) memakai satu bentuk untuk satu huruf,
+    // jadi huruf di kedua sisi kursor tidak berbeda.
+    return SpanStyle(
+        fontSynthesis = FontSynthesis.None,
+        fontSize = base.fontSize,
+        letterSpacing = base.letterSpacing,
+        color = base.color,
+        background = base.background,
+    ).merge(weightStyle).merge(italicStyle)
+}
+
 private data class StyledRange(val start: Int, val end: Int, val style: SpanStyle)
 
 private class RichOffsetMapping(
@@ -334,8 +411,9 @@ fun richTransformed(
     val displayToOriginal = ArrayList<Int>(length + lines.size * 2)
     val ranges = mutableListOf<StyledRange>()
 
-    for (line in lines) {
-        val style = lineStyleOf(spans, line)
+    val styles = lines.map { line -> lineStyleOf(spans, line) }
+    for ((index, line) in lines.withIndex()) {
+        val style = styles[index]
         val prefix = when (style) {
             RichStyle.BULLET -> "• "
             RichStyle.QUOTE -> "│ "
@@ -365,7 +443,11 @@ fun richTransformed(
         val lineFrom = originalToDisplay[line.start]
         val lineTo = originalToDisplay[line.end]
         if (style != null && lineTo > lineFrom) {
-            ranges += StyledRange(lineFrom, lineTo, spanStyleFor(style, colors, baseSizeSp))
+            ranges += StyledRange(
+                lineFrom,
+                lineTo,
+                lineBlockStyle(style, colors, baseSizeSp, spans, line),
+            )
         }
     }
     originalToDisplay[length] = display.length
@@ -374,7 +456,13 @@ fun richTransformed(
         if (span.style !in inlineRichStyles) continue
         val from = originalToDisplay[span.start.coerceIn(0, length)]
         val to = originalToDisplay[span.end.coerceIn(0, length)]
-        if (to > from) ranges += StyledRange(from, to, spanStyleFor(span.style, colors, baseSizeSp))
+        if (to > from) {
+            ranges += StyledRange(
+                from,
+                to,
+                spanStyleFor(span.style, colors, baseSizeSp).copy(fontSynthesis = FontSynthesis.None),
+            )
+        }
     }
 
     while (displayToOriginal.size < display.length) displayToOriginal.add(length)

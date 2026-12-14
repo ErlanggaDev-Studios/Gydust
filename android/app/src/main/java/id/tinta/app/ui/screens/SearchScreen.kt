@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -26,11 +27,13 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,7 +52,10 @@ import id.tinta.app.data.Chapter
 import id.tinta.app.data.TintaStore
 import id.tinta.app.ui.components.ConfirmDialog
 import id.tinta.app.ui.components.EmptyPanel
+import id.tinta.app.ui.components.ShakeBox
+import id.tinta.app.ui.components.UndoSnackbar
 import id.tinta.app.ui.components.TintaTextField
+import id.tinta.app.ui.components.TagPill
 import id.tinta.app.ui.components.TintaTopBar
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.ui.theme.TintaColors
@@ -82,7 +88,26 @@ fun SearchScreen(
     var caseSensitive by remember { mutableStateOf(false) }
     var regexMode by remember { mutableStateOf(false) }
     var bookFilter by remember { mutableStateOf<String?>(null) }
+    // Tag pilihan. Buku yang punya tag ini ikut masuk, walau kata kunci kosong.
+    var tagFilter by remember { mutableStateOf<String?>(null) }
     var confirmReplace by remember { mutableStateOf(false) }
+    var invalidShake by remember { mutableIntStateOf(0) }
+    // Ganti pola yang salah memicu getar baru; pola yang sama tidak diulang.
+    var lastInvalid by remember { mutableStateOf("") }
+
+    // Urungkan ganti massal: pesan muncul sebentar dengan tombol Urungkan.
+    val snackbar = remember { SnackbarHostState() }
+    var undoMessage by remember { mutableStateOf("") }
+
+    val allTags = remember(data.books) {
+        data.books.flatMap { it.tags }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
+    }
+    val tagBooks = remember(tagFilter, data.books) {
+        tagFilter?.let { wanted ->
+            data.books.filter { book -> book.tags.any { it.equals(wanted, ignoreCase = true) } }
+        }.orEmpty()
+    }
+    val tagBookIds = remember(tagBooks) { tagBooks.map { it.id }.toSet() }
 
     // Jeda singkat mencegah pola regex setengah jadi dijalankan di setiap ketikan.
     var debouncedQuery by remember { mutableStateOf("") }
@@ -104,10 +129,27 @@ fun SearchScreen(
     val zeroWidth = pattern?.matches("") == true
     val invalid = debouncedQuery.isNotBlank() && (pattern == null || zeroWidth)
 
-    val hits = remember(pattern, data.chapters, bookFilter) {
+    // Getar baru hanya saat pola salah berbeda dari yang sudah digetarkan.
+    LaunchedEffect(invalid, debouncedQuery) {
+        val wrong = invalid && debouncedQuery != lastInvalid
+        if (wrong) {
+            lastInvalid = debouncedQuery
+            invalidShake += 1
+        } else if (!invalid) {
+            lastInvalid = ""
+        }
+    }
+
+    // Tag, buku, dan kata kunci dipakai bersamaan (AND).
+    val tagOnly = tagFilter != null && debouncedQuery.isBlank()
+    val hits = remember(pattern, data.chapters, bookFilter, tagFilter, tagBookIds) {
         if (pattern == null || zeroWidth) emptyList()
         else data.chapters
-            .filter { it.deletedAt == null && (bookFilter == null || it.bookId == bookFilter) }
+            .filter {
+                it.deletedAt == null &&
+                    (bookFilter == null || it.bookId == bookFilter) &&
+                    (tagFilter == null || it.bookId in tagBookIds)
+            }
             .mapNotNull { chapter ->
                 // Pola yang sudah valid pun bisa ditolak mesin regex; jangan sampai layar membeku.
                 val matches = runCatching {
@@ -133,9 +175,31 @@ fun SearchScreen(
 
     Scaffold(
         containerColor = colors.bg,
+        snackbarHost = {
+            UndoSnackbar(
+                host = snackbar,
+                message = undoMessage,
+                onUndo = {
+                    val restored = store.undoReplace()
+                    Toast.makeText(
+                        context,
+                        "$restored naskah dikembalikan.",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                },
+            )
+        },
         topBar = { TintaTopBar("Cari & ganti", subtitle = "Lintas buku", onBack = onBack) },
     ) { padding ->
+        val listState = rememberLazyListState()
+        // Saat kata kunci atau tag diganti, kembali ke atas supaya hasil pertama terlihat.
+        LaunchedEffect(debouncedQuery, tagFilter, bookFilter) {
+            if (debouncedQuery.isNotBlank() || tagFilter != null) {
+                listState.scrollToItem(0)
+            }
+        }
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -146,6 +210,9 @@ fun SearchScreen(
                     onValueChange = { query = it },
                     label = "Kata atau pola",
                     placeholder = "Cari di semua naskah",
+                    clearable = true,
+                    // X mengosongkan kata kunci dan langsung memperlihatkan hasil lagi.
+                    onClear = { debouncedQuery = "" },
                 )
             }
             item {
@@ -183,14 +250,79 @@ fun SearchScreen(
                 }
             }
 
+            if (allTags.isNotEmpty()) {
+                item {
+                    Column {
+                        Text("Filter tag", style = MaterialTheme.typography.labelSmall, color = colors.muted)
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            allTags.forEach { tag ->
+                                val on = tagFilter.equals(tag, ignoreCase = true) && tagFilter != null
+                                Box(
+                                    Modifier.clickable {
+                                        tagFilter = if (on) null else tag
+                                    },
+                                ) {
+                                    TagPill(tag, selected = on)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             if (invalid) {
                 item {
+                    // Pola baru yang salah memicu getar sekali, agar mata tertuju ke pesan.
+                    ShakeBox(shake = invalidShake) {
+                        Text(
+                            if (zeroWidth) "Pola tidak boleh cocok dengan teks kosong, misalnya .*"
+                            else "Pola regex tidak valid. Periksa tanda kurung dan garis miring.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.danger,
+                        )
+                    }
+                }
+            } else if (tagOnly) {
+                item {
                     Text(
-                        if (zeroWidth) "Pola tidak boleh cocok dengan teks kosong, misalnya .*"
-                        else "Pola regex tidak valid. Periksa tanda kurung dan garis miring.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.danger,
+                        "${tagBooks.size} buku berlabel “$tagFilter”. Ketuk kata kunci untuk mencari di dalamnya.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.muted,
                     )
+                }
+                if (tagBooks.isEmpty()) {
+                    item {
+                        EmptyPanel(
+                            title = "Tidak ada buku dengan tag ini",
+                            body = "Tambahkan tag itu ke sebuah buku lewat menu Ubah buku.",
+                        )
+                    }
+                } else {
+                    items(tagBooks, key = { "tag-" + it.id }) { book ->
+                        val chapters = data.chapters.filter {
+                            it.bookId == book.id && it.deletedAt == null
+                        }
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(colors.surface)
+                                .clickable { bookFilter = book.id }
+                                .padding(14.dp),
+                        ) {
+                            Text(book.title, style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                "${chapters.size} naskah • ${book.tags.joinToString(", ")}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.muted,
+                            )
+                        }
+                    }
                 }
             } else if (query.isNotBlank()) {
                 item {
@@ -221,6 +353,7 @@ fun SearchScreen(
                                 onValueChange = { replacement = it },
                                 label = "Ganti dengan",
                                 placeholder = "Boleh kosong",
+                                clearable = true,
                             )
                         }
                         TextButton(
@@ -294,8 +427,11 @@ fun SearchScreen(
         ConfirmDialog(
             title = "Ganti $total kecocokan?",
             message = "Teks akan diganti di ${hits.size} naskah" +
-                (if (bookFilter == null) " pada ${affectedBooks.size} buku: $bookText"
-                else " di buku ${affectedBooks.firstOrNull() ?: "ini"}") +
+                when {
+                    bookFilter != null -> " di buku ${affectedBooks.firstOrNull() ?: "ini"}"
+                    tagFilter != null -> " di ${affectedBooks.size} buku berlabel “$tagFilter”: $bookText"
+                    else -> " pada ${affectedBooks.size} buku: $bookText"
+                } +
                 ". Versi sebelum penggantian otomatis disimpan ke Riwayat masing-masing naskah.",
             confirmLabel = "Ganti semua",
             destructive = true,
@@ -308,11 +444,14 @@ fun SearchScreen(
                     regex = regexMode,
                     caseSensitive = caseSensitive,
                     bookId = bookFilter,
+                    tag = tagFilter,
                 )
                 if (changed < 0) {
                     Toast.makeText(context, "Pola regex tidak valid.", Toast.LENGTH_SHORT).show()
+                } else if (changed > 0) {
+                    undoMessage = "$changed kecocokan diganti."
                 } else {
-                    Toast.makeText(context, "$changed kecocokan diganti.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Tidak ada teks yang diganti.", Toast.LENGTH_SHORT).show()
                 }
             },
         )
