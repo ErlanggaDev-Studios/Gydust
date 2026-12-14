@@ -32,6 +32,9 @@ private const val MAX_SNAPSHOTS = 40
 private const val CURRENT_SCHEMA = 2
 private const val DAY_MILLIS = 24L * 60L * 60L * 1000L
 
+/** Jeda cadangan otomatis sesudah ada perubahan, supaya tidak menulis terlalu sering. */
+private const val BACKUP_DEBOUNCE_MILLIS = 30_000L
+
 class TintaStore(context: Context) {
     private val appContext = context.applicationContext
     private val file = File(context.filesDir, "tinta.json")
@@ -42,7 +45,12 @@ class TintaStore(context: Context) {
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var saveJob: Job? = null
+    private var backupJob: Job? = null
     private val writeLock = Any()
+    // Cadangan otomatis tidak boleh dua-duanya menulis berkas pada waktu bersamaan.
+    private val backupLock = Any()
+    @Volatile private var lastBackupJson: String? = null
+    @Volatile private var lastBackupFailure = ""
 
     private val _state = MutableStateFlow(load())
     val state: StateFlow<AppData> = _state.asStateFlow()
@@ -121,6 +129,7 @@ class TintaStore(context: Context) {
         val next = transform(_state.value)
         _state.value = next
         scheduleSave()
+        scheduleBackup()
     }
 
     private fun now(): Long = System.currentTimeMillis()
@@ -723,35 +732,112 @@ class TintaStore(context: Context) {
         )
     )
 
-    /** Tulis cadangan ke folder SAF yang sudah dipilih. */
+    /**
+     * Tulis cadangan ke folder SAF yang sudah dipilih.
+     *
+     * Satu berkas `tinta-cadangan.json` selalu ditimpa, termasuk berkas kembar
+     * dari versi lama. Nama berkas baru hanya dibuat bila belum ada sama sekali.
+     */
     fun backupNow(): Boolean {
         val settings = _state.value.settings
         if (settings.backupFolder.isBlank()) return false
-        return runCatching {
-            val uri = AutoBackup.write(
-                appContext,
-                settings.backupFolder,
-                settings.backupDocUri,
-                exportJson(),
-            ) ?: return false
+        val json = exportJson()
+        return synchronized(backupLock) {
+            val known = setOf(settings.backupDocUri).filter { it.isNotBlank() }.toSet()
+            if (lastBackupJson == null) {
+                // Aplikasi baru dibuka atau folder baru dipilih: pakai berkas yang ada.
+                val found = runCatching {
+                    AutoBackup.existing(appContext, settings.backupFolder, known)
+                }.getOrNull()
+                if (found != null) {
+                    return@synchronized writeBackup(settings.backupFolder, found, json)
+                }
+                // Sudah pernah mencadangkan tetapi berkasnya hilang dari folder:
+                // cukup buat satu berkas baru dengan URI lama diganti.
+                if (settings.lastBackupAt > 0) {
+                    updateSettings { it.copy(backupDocUri = "") }
+                }
+            }
+            val uri = runCatching {
+                AutoBackup.write(appContext, settings.backupFolder, settings.backupDocUri, json, known)
+            }.getOrNull()
+            if (uri == null) {
+                lastBackupFailure = "Cadangan gagal ditulis. Periksa folder atau jaringan."
+                return@synchronized false
+            }
+            lastBackupJson = json
+            lastBackupFailure = ""
             updateSettings {
                 it.copy(lastBackupAt = System.currentTimeMillis(), backupDocUri = uri.toString())
             }
             true
-        }.getOrDefault(false)
+        }
     }
 
-    private fun backupIfDue() {
+    /** Tulis [json] ke berkas cadangan yang sudah ada dan catat waktunya. */
+    private fun writeBackup(folder: String, existing: android.net.Uri, json: String): Boolean {
+        val uri = runCatching {
+            AutoBackup.write(appContext, folder, existing.toString(), json)
+        }.getOrNull()
+        if (uri == null) {
+            lastBackupFailure = "Cadangan gagal ditulis. Periksa folder atau jaringan."
+            return false
+        }
+        lastBackupJson = json
+        lastBackupFailure = ""
+        updateSettings {
+            it.copy(lastBackupAt = System.currentTimeMillis(), backupDocUri = uri.toString())
+        }
+        return true
+    }
+
+    /** Pesan kegagalan cadangan terakhir, kosong berarti tidak ada masalah. */
+    fun backupFailure(): String = lastBackupFailure
+
+    /**
+     * Cadangkan sekarang bila isinya berubah sejak cadangan terakhir.
+     * Mengembalikan true bila tidak ada yang perlu ditulis.
+     */
+    private fun backupIfChanged(): Boolean {
+        val settings = _state.value.settings
+        if (!settings.autoBackup || settings.backupFolder.isBlank()) return true
+        if (exportJson() == lastBackupJson) return true
+        return backupNow()
+    }
+
+    /**
+     * Jadwalkan cadangan sesudah jeda singkat. Setiap perubahan menunda jadwal,
+     * jadi menulis lancar menghasilkan satu cadangan, bukan banyak.
+     */
+    private fun scheduleBackup() {
         val settings = _state.value.settings
         if (!settings.autoBackup || settings.backupFolder.isBlank()) return
-        val last = settings.lastBackupAt
-        if (last > 0 && System.currentTimeMillis() - last < DAY_MILLIS) return
-        runCatching { backupNow() }
+        backupJob?.cancel()
+        backupJob = scope.launch {
+            delay(BACKUP_DEBOUNCE_MILLIS)
+            runCatching { backupIfChanged() }
+        }
     }
 
-    /** Dipanggil saat aplikasi tampil lagi; menulis cadangan harian di latar belakang. */
+    /** Dipanggil saat aplikasi tampil lagi; menulis cadangan yang tertunda. */
     fun requestAutoBackup() {
-        scope.launch { backupIfDue() }
+        scope.launch { runCatching { backupIfChanged() } }
+    }
+
+    /**
+     * Dipanggil saat aplikasi ke latar: simpan ke berkas, lalu cadangkan segera
+     * bila ada perubahan. Berjalan di thread lain supaya layar tidak tersendat.
+     */
+    fun backupOnBackground() {
+        val settings = _state.value.settings
+        if (!settings.autoBackup || settings.backupFolder.isBlank()) return
+        scope.launch { runCatching { backupIfChanged() } }
+    }
+
+    /** Samakan berkas cadangan dengan data sekarang, dipakai sesudah folder dipilih. */
+    fun backupFresh(): Boolean {
+        lastBackupJson = null
+        return backupNow()
     }
 
     private fun JsonObject.text(key: String): String? =
