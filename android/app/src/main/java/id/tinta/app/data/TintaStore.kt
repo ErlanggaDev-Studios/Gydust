@@ -624,22 +624,25 @@ class TintaStore(context: Context) {
         private set
 
     /** Ambil kembali isi naskah sebelum penggantian massal terakhir. */
-    fun undoReplace(): Int = _state.value.snapshots
-        .filter { it.kind == "sebelum-ganti" }
-        .groupBy { it.chapterId }
-        .values
-        .sumOf { versions ->
-            val newest = versions.maxByOrNull { it.createdAt } ?: return@sumOf 0
-            val chapter = chapterOf(_state.value, newest.chapterId) ?: return@sumOf 0
-            updateChapterBody(newest.chapterId, newest.body, newest.spans)
-            if (newest.title.isNotBlank()) updateChapterTitle(chapter.id, newest.title)
+    fun undoReplace(): Int {
+        val newest = _state.value.snapshots
+            .filter { it.kind == "sebelum-ganti" }
+            .groupBy { it.chapterId }
+            .mapNotNull { (_, versions) -> versions.maxByOrNull { it.createdAt } }
+        var restored = 0
+        for (version in newest) {
+            val chapter = chapterOf(_state.value, version.chapterId) ?: continue
+            updateChapterBody(version.chapterId, version.body, version.spans)
+            if (version.title.isNotBlank()) updateChapterTitle(chapter.id, version.title)
             // Buang versi itu agar Urungkan berikutnya tidak mengembalikan hal sama.
             update { data ->
-                data.copy(snapshots = data.snapshots.filterNot { it.id == newest.id })
+                data.copy(snapshots = data.snapshots.filterNot { it.id == version.id })
             }
-            1
+            restored += 1
         }
-        .also { lastReplace = null }
+        lastReplace = null
+        return restored
+    }
 
     /** Pasang kembali buku beserta bab, bagian, dan riwayatnya dari salinan [state]. */
     fun restoreBookSnapshot(state: AppData) {

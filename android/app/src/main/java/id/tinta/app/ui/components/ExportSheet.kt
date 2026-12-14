@@ -76,9 +76,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Lama tanda centang tampil sebelum sheet ditutup. */
-private const val DONE_MILLIS = 1_200L
-
 private const val COVER_WIDTH = 900
 
 /**

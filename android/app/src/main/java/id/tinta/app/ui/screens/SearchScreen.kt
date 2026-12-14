@@ -99,16 +99,6 @@ fun SearchScreen(
     val snackbar = remember { SnackbarHostState() }
     var undoMessage by remember { mutableStateOf("") }
 
-    LaunchedEffect(invalid, debouncedQuery) {
-        val wrong = invalid && debouncedQuery != lastInvalid
-        if (wrong) {
-            lastInvalid = debouncedQuery
-            invalidShake += 1
-        } else if (!invalid) {
-            lastInvalid = ""
-        }
-    }
-
     val allTags = remember(data.books) {
         data.books.flatMap { it.tags }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
     }
@@ -138,6 +128,17 @@ fun SearchScreen(
     // Pola yang cocok dengan teks kosong membuat pencarian tidak berguna dan lambat.
     val zeroWidth = pattern?.matches("") == true
     val invalid = debouncedQuery.isNotBlank() && (pattern == null || zeroWidth)
+
+    // Getar baru hanya saat pola salah berbeda dari yang sudah digetarkan.
+    LaunchedEffect(invalid, debouncedQuery) {
+        val wrong = invalid && debouncedQuery != lastInvalid
+        if (wrong) {
+            lastInvalid = debouncedQuery
+            invalidShake += 1
+        } else if (!invalid) {
+            lastInvalid = ""
+        }
+    }
 
     // Tag, buku, dan kata kunci dipakai bersamaan (AND).
     val tagOnly = tagFilter != null && debouncedQuery.isBlank()

@@ -161,18 +161,25 @@ fun LibraryScreen(
     var draftCover by remember { mutableStateOf<ByteArray?>(null) }
     var draftSource by remember { mutableStateOf<ByteArray?>(null) }
     var draftCropping by remember { mutableStateOf(false) }
+    // true bila pemilih galeri dibuka untuk buku yang belum disimpan.
+    var draftPicking by remember { mutableStateOf(false) }
     val coverPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         val target = coverTarget
         coverTarget = null
-        if (uri == null || target == null) return@rememberLauncherForActivityResult
+        val forDraft = draftPicking
+        draftPicking = false
+        if (uri == null) return@rememberLauncherForActivityResult
         val bytes = runCatching {
             context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
         }.getOrNull()
         if (bytes == null) {
             Toast.makeText(context, "Gambar tidak bisa dibaca.", Toast.LENGTH_LONG).show()
-        } else {
+        } else if (forDraft) {
+            draftSource = bytes
+            draftCropping = true
+        } else if (target != null) {
             cropTarget = target
             cropBytes = bytes
         }
@@ -360,7 +367,12 @@ fun LibraryScreen(
             },
             defaultAuthor = data.settings.profile.penName,
             cover = draftCover,
-            onPickCover = { draftCropping = true },
+            onPickCover = {
+                draftPicking = true
+                coverPicker.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            },
             onClearCover = {
                 draftCover = null
                 draftSource = null
@@ -385,9 +397,10 @@ fun LibraryScreen(
         )
     }
 
-    if (draftCropping) {
+    val draftImage = draftSource ?: draftCover
+    if (draftCropping && draftImage != null) {
         CoverCropDialog(
-            image = draftSource ?: draftCover,
+            image = draftImage,
             onCancel = { draftCropping = false },
             onConfirm = { cropped ->
                 draftCover = cropped
@@ -634,7 +647,8 @@ private fun BookEditorDialog(
     var title by remember(initial?.id) { mutableStateOf(initial?.title.orEmpty()) }
     var author by remember(initial?.id) { mutableStateOf(initial?.author.orEmpty()) }
     var tags by remember(initial?.id) { mutableStateOf(initial?.tags?.joinToString(", ").orEmpty()) }
-    var cover by remember(initial?.id) { mutableIntStateOf(initial?.cover ?: 0) }
+    // Warna sampul (indeks gradien). Gambar sampul ada di parameter [cover].
+    var coverIndex by remember(initial?.id) { mutableIntStateOf(initial?.cover ?: 0) }
     val titleFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { titleFocus.requestFocus() } }
     // Dinaikkan tiap kali Simpan ditekan dengan judul kosong, untuk memicu getaran.
@@ -769,10 +783,10 @@ private fun BookEditorDialog(
                                 .clip(CircleShape)
                                 .background(Brush.linearGradient(gradient))
                                 .then(
-                                    if (cover == index) Modifier.border(2.dp, colors.accent, CircleShape)
+                                    if (coverIndex == index) Modifier.border(2.dp, colors.accent, CircleShape)
                                     else Modifier
                                 )
-                                .clickable { cover = index },
+                                .clickable { coverIndex = index },
                         )
                     }
                 }
@@ -792,7 +806,7 @@ private fun BookEditorDialog(
                     if (title.isBlank()) {
                         shake += 1
                     } else {
-                        onSubmit(title, author, parseTags(tags), cover)
+                        onSubmit(title, author, parseTags(tags), coverIndex)
                     }
                 },
                 colors = ButtonDefaults.textButtonColors(
