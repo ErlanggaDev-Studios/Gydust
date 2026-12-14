@@ -229,6 +229,44 @@ class RichTextTest {
     }
 
     @Test
+    fun `mengetik miring di baris judul tidak membelah bentuk huruf`() {
+        // Kursor di tengah baris berjudul tidak boleh membuat huruf setelahnya
+        // memakai bentuk huruf lain (miring). Gaya miring yang menyala berlaku
+        // untuk seluruh baris, jadi bentuk hurufnya tetap satu.
+        val heading = StyleSpan(0, 6, RichStyle.HEADING)
+        val after = spansAfterEdit("Judul ", "Judul miring", listOf(heading), setOf(RichStyle.ITALIC))
+        val debug = "after=$after"
+        assertTrue(debug, after.contains(StyleSpan(0, 12, RichStyle.HEADING)))
+        assertTrue(debug, after.contains(StyleSpan(0, 12, RichStyle.ITALIC)))
+        val result = richTransformed("Judul miring", after, Kertas, 19f)
+        assertEquals("Judul miring", result.text.text)
+        val styles = result.text.spanStyles
+        assertTrue("$debug styles=${styles.map { "${it.start}-${it.end}" }}", styles.map { it.start to it.end }.distinct().size == 1)
+        assertEquals(0, styles.first().start)
+        assertEquals(12, styles.last().end)
+        assertEquals(
+            androidx.compose.ui.text.font.FontStyle.Italic,
+            styles.first().item.fontStyle,
+        )
+        assertTrue(styles.all { it.item.fontSynthesis == androidx.compose.ui.text.font.FontSynthesis.None })
+    }
+
+    @Test
+    fun `mengetik tebal di baris judul tidak membelah bentuk huruf`() {
+        val heading = StyleSpan(0, 6, RichStyle.HEADING)
+        val after = spansAfterEdit("Judul ", "Judul tebal", listOf(heading), setOf(RichStyle.BOLD))
+        val debug = "after=$after"
+        assertTrue(debug, after.contains(StyleSpan(0, 11, RichStyle.BOLD)))
+        val styles = richTransformed("Judul tebal", after, Kertas, 19f).text.spanStyles
+        assertTrue("$debug styles=${styles.map { "${it.start}-${it.end}" }}", styles.map { it.start to it.end }.distinct().size == 1)
+        assertEquals(
+            androidx.compose.ui.text.font.FontWeight.Bold,
+            styles.first().item.fontWeight,
+        )
+        assertTrue(styles.all { it.item.fontSynthesis == androidx.compose.ui.text.font.FontSynthesis.None })
+    }
+
+    @Test
     fun `ekspor mengubah rentang menjadi markdown`() {
         val body = "Judul\n\nhalo tebal"
         val spans = listOf(
