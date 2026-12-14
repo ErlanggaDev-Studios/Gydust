@@ -148,8 +148,14 @@ fun LibraryScreen(
         System.currentTimeMillis() - lastBackupAt >= BACKUP_REMINDER_DAYS * DAY_MILLIS
 
     fun backupNow() {
-        if (data.settings.backupFolder.isNotBlank() && store.backupNow()) {
+        if (data.settings.backupFolder.isNotBlank() && store.backupFresh()) {
             Toast.makeText(context, "Cadangan diperbarui di folder pilihan.", Toast.LENGTH_SHORT).show()
+        } else if (data.settings.backupFolder.isNotBlank()) {
+            Toast.makeText(
+                context,
+                store.backupFailure().ifBlank { "Cadangan gagal ditulis." },
+                Toast.LENGTH_LONG,
+            ).show()
         } else {
             backupText = store.exportJson()
             backupLauncher.launch("tinta-cadangan.json")

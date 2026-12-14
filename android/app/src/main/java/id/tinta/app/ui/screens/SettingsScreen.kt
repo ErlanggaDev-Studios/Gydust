@@ -141,10 +141,10 @@ fun SettingsScreen(
                     autoBackup = true,
                     backupFolder = uri.toString(),
                     backupDocUri = "",
-                    lastBackupAt = 0L,
                 )
             }
-            val saved = store.backupNow()
+            // Berkas yang sudah ada di folder itu ditimpa, bukan dibuat baru.
+            val saved = store.backupFresh()
             Toast.makeText(
                 context,
                 if (saved) "Cadangan otomatis aktif."
@@ -594,6 +594,7 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = if (settings.lastBackupAt > 0) colors.muted else colors.danger,
                     )
+
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         // Tombol berubah jadi centang 1,2 detik setelah berkas tersimpan.
@@ -620,22 +621,25 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        "Cadangan otomatis harian",
+                        "Cadangan otomatis",
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.ink,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Tinta menulis satu berkas cadangan ke folder pilihanmu setiap hari, " +
-                            "misalnya Documents/TintaBackup. Tulisan tetap aman saat aplikasi di-uninstall " +
-                            "atau data aplikasi dibersihkan.",
+                        "Tinta menulis satu berkas cadangan ke folder pilihanmu, misalnya " +
+                            "Documents/TintaBackup atau folder Google Drive. Berkas itu ditimpa " +
+                            "otomatis tiap ada perubahan dan saat aplikasi ditutup, tanpa menekan simpan. " +
+                            "Tulisan tetap aman saat aplikasi di-uninstall atau data aplikasi dibersihkan.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.muted,
                     )
                     Spacer(Modifier.height(10.dp))
                     SettingSwitch(
-                        label = "Aktifkan cadangan harian",
-                        detail = "Satu berkas tinta-cadangan.json, ditimpa dengan isi terbaru.",
+                        label = "Aktifkan cadangan otomatis",
+                        detail = "Satu berkas tinta-cadangan.json di folder itu. " +
+                            "Tinta menimpanya sendiri tiap ada perubahan dan saat aplikasi ditutup, " +
+                            "jadi berkas tidak berganda.",
                         checked = settings.autoBackup,
                         onChange = { on ->
                             if (on && settings.backupFolder.isBlank()) {
@@ -667,10 +671,14 @@ fun SettingsScreen(
                             onClick = {
                                 if (settings.backupFolder.isBlank()) {
                                     backupFolderLauncher.launch(null)
-                                } else if (store.backupNow()) {
-                                    Toast.makeText(context, "Cadangan harian diperbarui.", Toast.LENGTH_SHORT).show()
+                                } else if (store.backupFresh()) {
+                                    Toast.makeText(context, "Cadangan diperbarui.", Toast.LENGTH_SHORT).show()
                                 } else {
-                                    Toast.makeText(context, "Cadangan gagal ditulis.", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(
+                                        context,
+                                        store.backupFailure().ifBlank { "Cadangan gagal ditulis." },
+                                        Toast.LENGTH_LONG,
+                                    ).show()
                                 }
                             },
                             enabled = settings.backupFolder.isNotBlank(),
