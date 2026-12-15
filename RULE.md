@@ -87,5 +87,6 @@ Jangan menaruh token atau kata sandi di log, pesan galat, atau commit.
 ## Android
 
 - `versionCode` dan `versionName` di `android/app/build.gradle.kts` naik bersama.
-- Nomor yang sama dipakai di `package.json`, `Settings.tsx`, `SettingsScreen.kt`,
+- Nomor yang sama dipakai di `package.json`, `src/screens/Settings.tsx`,
+  `android/app/src/main/java/id/tinta/app/ui/screens/SettingsScreen.kt`,
   dan nama berkas artefak di `.github/workflows/android.yml`.
