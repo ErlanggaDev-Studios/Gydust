@@ -104,6 +104,42 @@ data class Settings(
     val editorFontKey: String = "",
     /** Profil penulis dipakai sebagai nama penulis bawaan di setiap buku. */
     val profile: AuthorProfile = AuthorProfile(),
+    /** Setelan sinkronisasi. Semua kredensial disimpan di berkas JSON lokal ini. */
+    val sync: SyncSettings = SyncSettings(),
+)
+
+/**
+ * Setelan sinkronisasi cadangan JSON ke cloud milik pengguna.
+ *
+ * Token OAuth disimpan sebagai teks biasa di `filesDir/tinta.json`, sama seperti
+ * isi naskah. Tidak ada akun Tinta dan tidak ada server perantara.
+ */
+@Serializable
+data class SyncSettings(
+    val enabled: Boolean = false,
+    /** Kunci penyedia: off, webdav, drive, dropbox, github, lan. */
+    val provider: String = "off",
+    /** Unggah diam-diam saat aplikasi ditutup. */
+    val uploadOnClose: Boolean = true,
+    /** Tarik dan gabung saat aplikasi dibuka. */
+    val mergeOnOpen: Boolean = true,
+    val webdavUrl: String = "",
+    val webdavUser: String = "",
+    val webdavPassword: String = "",
+    val githubRepo: String = "",
+    val githubPath: String = "tinta.json",
+    val githubBranch: String = "main",
+    val githubToken: String = "",
+    /** Client ID aplikasi OAuth milik pengguna (Google Cloud atau Dropbox App Console). */
+    val clientId: String = "",
+    /** Hanya untuk Google tipe "Desktop app". Dropbox dengan PKCE boleh kosong. */
+    val clientSecret: String = "",
+    val accessToken: String = "",
+    val refreshToken: String = "",
+    val tokenExpiresAt: Long = 0L,
+    val lastSyncAt: Long = 0L,
+    /** Pesan galat terakhir. Kosong berarti sinkronisasi terakhir berhasil. */
+    val lastError: String = "",
 )
 
 @Serializable

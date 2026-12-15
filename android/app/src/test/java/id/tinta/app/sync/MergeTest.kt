@@ -1,0 +1,217 @@
+package id.tinta.app.sync
+
+import id.tinta.app.data.AppData
+import id.tinta.app.data.Book
+import id.tinta.app.data.Chapter
+import id.tinta.app.data.DayStat
+import id.tinta.app.data.Settings
+import id.tinta.app.data.Snapshot
+import id.tinta.app.data.Volume
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MergeTest {
+    private fun book(
+        id: String = "b1",
+        updatedAt: Long = 10L,
+        volumes: List<Volume> = emptyList(),
+    ) = Book(id = id, title = "Buku $id", volumes = volumes, createdAt = 1L, updatedAt = updatedAt)
+
+    private fun chapter(
+        id: String,
+        body: String = "",
+        bookId: String = "b1",
+        volumeId: String? = null,
+        updatedAt: Long = 10L,
+        deletedAt: Long? = null,
+    ) = Chapter(
+        id = id,
+        bookId = bookId,
+        volumeId = volumeId,
+        title = "Bab $id",
+        body = body,
+        createdAt = 1L,
+        updatedAt = updatedAt,
+        deletedAt = deletedAt,
+    )
+
+    @Test
+    fun `remote chapter with newer stamp wins`() {
+        val local = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "lama", updatedAt = 10)))
+        val remote = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "baru", updatedAt = 20)))
+        val merged = Merge.merge(local, remote)
+        assertEquals("baru", merged.chapters.single().body)
+    }
+
+    @Test
+    fun `local chapter with newer stamp is kept`() {
+        val local = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "lokal", updatedAt = 30)))
+        val remote = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "lama", updatedAt = 20)))
+        val merged = Merge.merge(local, remote)
+        assertEquals("lokal", merged.chapters.single().body)
+    }
+
+    @Test
+    fun `equal stamps keep local data`() {
+        val local = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "lokal", updatedAt = 20)))
+        val remote = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "remote", updatedAt = 20)))
+        assertEquals("lokal", Merge.merge(local, remote).chapters.single().body)
+    }
+
+    @Test
+    fun `chapters from both sides are kept`() {
+        val local = AppData(books = listOf(book()), chapters = listOf(chapter("c1")))
+        val remote = AppData(books = listOf(book()), chapters = listOf(chapter("c2")))
+        val merged = Merge.merge(local, remote)
+        assertEquals(listOf("c1", "c2"), merged.chapters.map { it.id })
+    }
+
+    @Test
+    fun `newer tombstone hides chapter`() {
+        val local = AppData(books = listOf(book()), chapters = listOf(chapter("c1", updatedAt = 10)))
+        val remote = AppData(
+            books = listOf(book()),
+            chapters = listOf(chapter("c1", updatedAt = 20, deletedAt = 20)),
+        )
+        val merged = Merge.merge(local, remote)
+        assertEquals(20L, merged.chapters.single().deletedAt)
+    }
+
+    @Test
+    fun `older tombstone does not hide newer edit`() {
+        val local = AppData(
+            books = listOf(book()),
+            chapters = listOf(chapter("c1", updatedAt = 30)),
+        )
+        val remote = AppData(
+            books = listOf(book()),
+            chapters = listOf(chapter("c1", updatedAt = 20, deletedAt = 20)),
+        )
+        assertNull(Merge.merge(local, remote).chapters.single().deletedAt)
+    }
+
+    @Test
+    fun `volumes from both sides are united`() {
+        val local = AppData(
+            books = listOf(book(updatedAt = 30, volumes = listOf(Volume("v1", "Satu")))),
+        )
+        val remote = AppData(
+            books = listOf(book(updatedAt = 20, volumes = listOf(Volume("v2", "Dua")))),
+        )
+        val merged = Merge.merge(local, remote)
+        assertEquals(listOf("v1", "v2"), merged.books.single().volumes.map { it.id })
+        assertEquals("Buku b1", merged.books.single().title)
+    }
+
+    @Test
+    fun `chapter pointing to a missing volume is detached`() {
+        val local = AppData(books = listOf(book()), chapters = listOf(chapter("c1", volumeId = "v9")))
+        assertNull(Merge.merge(local, AppData()).chapters.single().volumeId)
+    }
+
+    @Test
+    fun `chapter without its book is dropped`() {
+        val local = AppData(books = emptyList(), chapters = listOf(chapter("c1", bookId = "ghost")))
+        assertTrue(Merge.merge(local, AppData()).chapters.isEmpty())
+    }
+
+    @Test
+    fun `daily words take the larger value`() {
+        val local = AppData(daily = listOf(DayStat("2026-01-01", 100), DayStat("2026-01-02", 50)))
+        val remote = AppData(daily = listOf(DayStat("2026-01-01", 80), DayStat("2026-01-03", 20)))
+        val merged = Merge.merge(local, remote)
+        assertEquals(
+            listOf("2026-01-01" to 100, "2026-01-02" to 50, "2026-01-03" to 20),
+            merged.daily.map { it.date to it.words },
+        )
+    }
+
+    @Test
+    fun `settings stay with the local device`() {
+        val local = AppData(settings = Settings(theme = "malam", dailyGoal = 900))
+        val remote = AppData(settings = Settings(theme = "kertas", dailyGoal = 200))
+        val merged = Merge.merge(local, remote)
+        assertEquals("malam", merged.settings.theme)
+        assertEquals(900, merged.settings.dailyGoal)
+    }
+
+    @Test
+    fun `sync config is not copied from the other device`() {
+        val local = AppData(settings = Settings(sync = Settings().sync.copy(provider = "github")))
+        val remote = AppData(settings = Settings(sync = Settings().sync.copy(provider = "dropbox")))
+        assertEquals("github", Merge.merge(local, remote).settings.sync.provider)
+    }
+
+    @Test
+    fun `snapshots are united and capped`() {
+        val local = AppData(
+            books = listOf(book()),
+            chapters = listOf(chapter("c1")),
+            snapshots = (1..30).map {
+                Snapshot(id = "s$it", chapterId = "c1", body = "a", createdAt = it.toLong())
+            },
+        )
+        val remote = AppData(
+            books = listOf(book()),
+            chapters = listOf(chapter("c1")),
+            snapshots = (31..50).map {
+                Snapshot(id = "s$it", chapterId = "c1", body = "b", createdAt = it.toLong())
+            },
+        )
+        val merged = Merge.merge(local, remote)
+        assertEquals(40, merged.snapshots.size)
+        assertEquals("s50", merged.snapshots.first().id)
+    }
+
+    @Test
+    fun `merging twice gives the same result`() {
+        val local = AppData(
+            books = listOf(book()),
+            chapters = listOf(chapter("c1", body = "lokal", updatedAt = 10)),
+        )
+        val remote = AppData(
+            books = listOf(book(updatedAt = 30)),
+            chapters = listOf(
+                chapter("c1", body = "jauh", updatedAt = 20),
+                chapter("c2", bookId = "b1"),
+            ),
+        )
+        val once = Merge.merge(local, remote)
+        val twice = Merge.merge(once, remote)
+        assertEquals(once, twice)
+    }
+
+    @Test
+    fun `report counts what changed`() {
+        val local = AppData(books = listOf(book()), chapters = listOf(chapter("c1", updatedAt = 10)))
+        val remote = AppData(
+            books = listOf(book(id = "b2", updatedAt = 20)),
+            chapters = listOf(
+                chapter("c1", body = "baru", updatedAt = 20),
+                chapter("c2", bookId = "b2"),
+            ),
+        )
+        val merged = Merge.merge(local, remote)
+        val report = Merge.report(local, merged)
+        assertTrue(report.changed)
+        assertEquals(1, report.newBooks)
+        assertEquals(1, report.newChapters)
+        assertEquals(1, report.changedChapters)
+        assertFalse(Merge.report(local, local).changed)
+    }
+
+    @Test
+    fun `last opened chapter survives when it still exists`() {
+        val local = AppData(
+            books = listOf(book()),
+            chapters = listOf(chapter("c1")),
+            settings = Settings(lastDocId = "c1"),
+        )
+        assertEquals("c1", Merge.merge(local, AppData()).settings.lastDocId)
+        val gone = Merge.merge(local, AppData(books = listOf(book()), chapters = emptyList()))
+        assertEquals("c1", gone.settings.lastDocId)
+    }
+}
