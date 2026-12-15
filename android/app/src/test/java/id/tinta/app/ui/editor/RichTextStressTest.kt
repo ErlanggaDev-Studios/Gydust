@@ -293,10 +293,8 @@ class RichTextStressTest {
 
     // --- 5. Markdown dan data gaya baris ganda ---------------------------------
 
-    // Catatan bug asli (RichText.kt normalizeSpans:56-72, RichTextMarkdown.kt lineStyleOf):
-    // dua rentang baris sejenis yang menumpuk di baris 1 digabung menjadi satu rentang yang
-    // menutupi baris 2, sehingga baris 2 ikut menjadi judul/butir. Kedua uji di bawah sengaja
-    // memakai rentang yang menumpuk *persis di baris 1* -> gagal karena bug asli.
+    // Regresi: dua rentang baris sejenis yang menumpuk di baris 1 tidak boleh digabung
+    // menjadi satu rentang yang menutupi baris 2 (RichText.kt normalizeSpans, lineStyleOf).
     @Test
     fun `dua rentang judul yang menumpuk tidak membuat baris berikutnya judul di markdown`() {
         val text = "Judul\nisi"
@@ -333,6 +331,89 @@ class RichTextStressTest {
             new,
             "Baris 1 (\"satu dua\") tetap judul; \"baru\" di baris 2 tetap tebal.",
         )
+    }
+
+    @Test
+    fun `satu baris kosong berjudul di antara teks tidak membuat baris lain berjudul`() {
+        val text = "satu\n\ndua"
+        val on = toggleLineStyle(emptyList(), text, TextRange(5), RichStyle.HEADING)
+        assertEquals("Baris 2 (kosong, indeks 5..5) jadi judul", RichStyle.HEADING, lineStyleOf(on, linesOf(text)[1]))
+        assertEquals("Baris 1 tidak boleh ikut judul", null, lineStyleOf(on, linesOf(text)[0]))
+        assertEquals("Baris 3 tidak boleh ikut judul", null, lineStyleOf(on, linesOf(text)[2]))
+        assertEquals("Markdown baris 1", "satu", richToMarkdown(text, on).split('\n')[0])
+        assertEquals("Markdown baris 3", "dua", richToMarkdown(text, on).split('\n')[2])
+        // Ketik di baris kosong berjudul lalu Enter: baris 3 tidak ikut judul.
+        val typed = spansAfterEdit(text, "satu\njudul\ndua", on, setOf(RichStyle.HEADING))
+        val after = spansAfterEdit("satu\njudul\ndua", "satu\njudul\n\ndua", typed, setOf(RichStyle.HEADING))
+        assertEquals("Baris 2 tetap judul", RichStyle.HEADING, lineStyleOf(after, linesOf("satu\njudul\n\ndua")[1]))
+        assertEquals("Baris 3 (kosong) bukan judul", null, lineStyleOf(after, linesOf("satu\njudul\n\ndua")[2]))
+        assertEquals("Baris 4 bukan judul", null, lineStyleOf(after, linesOf("satu\njudul\n\ndua")[3]))
+    }
+
+    @Test
+    fun `seleksi beberapa baris hanya memberi judul pada baris yang dipilih`() {
+        val text = "satu\ndua\ntiga"
+        val on = toggleLineStyle(emptyList(), text, TextRange(0, 8), RichStyle.HEADING)
+        assertSpans(
+            listOf(StyleSpan(0, 4, RichStyle.HEADING), StyleSpan(5, 8, RichStyle.HEADING)),
+            on,
+            text,
+            "Seleksi 0..8 (baris 1 dan 2): baris 3 tidak boleh ikut judul.",
+        )
+        val offSpans = toggleLineStyle(on, text, TextRange(0, 8), RichStyle.HEADING)
+        assertTrue("Menekan H2 lagi melepas judul kedua baris terpilih. spans=$offSpans", offSpans.isEmpty())
+        // Seleksi berakhir tepat di awal baris 3 (indeks 9 = awal \"tiga\"): baris 3 tidak ikut.
+        val partial = toggleLineStyle(emptyList(), text, TextRange(0, 9), RichStyle.HEADING)
+        assertEquals("Baris 3 tidak boleh ikut judul", null, lineStyleOf(partial, linesOf(text)[2]))
+    }
+
+    @Test
+    fun `menghapus seluruh baris judul tidak meninggalkan judul pada baris lain`() {
+        val old = "Judul\nisi\npenutup"
+        val spans = listOf(StyleSpan(0, 5, RichStyle.HEADING))
+        // Hapus "Judul" (0..5) tanpa menghapus baris barunya: baris judul kosong di
+        // awal tetap baris 1; "isi" di baris 2 tidak ikut judul.
+        val after = spansAfterEdit(old, "\nisi\npenutup", spans, off)
+        assertEquals("Baris 2 bukan judul", null, lineStyleOf(after, linesOf("\nisi\npenutup")[1]))
+        assertEquals("Baris 3 bukan judul", null, lineStyleOf(after, linesOf("\nisi\npenutup")[2]))
+        assertTrue("Rentang judul tidak boleh menyentuh baris 2. spans=$after", after.all { it.end <= 5 })
+        // Hapus judul beserta baris barunya (0..6): judul ikut hilang.
+        val joined = spansAfterEdit(old, "isi\npenutup", spans, off)
+        assertTrue("Tidak boleh ada judul tersisa setelah baris judul dihapus. spans=$joined", joined.none { it.style == RichStyle.HEADING })
+        assertEquals("Markdown tanpa judul", "isi\npenutup", richToMarkdown("isi\npenutup", joined))
+        // Hapus judul beserta baris barunya: sisa biasas.
+        val after2 = spansAfterEdit(old, "isi", listOf(StyleSpan(0, 5, RichStyle.HEADING), bold(6, 9)), off)
+        assertTrue("Judul dibuang", after2.none { it.style == RichStyle.HEADING })
+        assertTrue("Tebal di baris 2 hilang", after2.any { it.style == RichStyle.BOLD })
+        // Hapus teks di baris kedua tidak membuat baris judul melebar.
+        val after3 = spansAfterEdit("Judul\nisi", "Judul\n", spans, off)
+        assertSpans(listOf(StyleSpan(0, 5, RichStyle.HEADING)), after3, "Judul\n", "Baris judul tidak melebar setelah baris 2 dihapus.")
+    }
+
+    @Test
+    fun `undo dan ketik ulang pada baris judul mengembalikan rentang yang sama`() {
+        val start = "Judul"
+        val spans = toggleLineStyle(emptyList(), start, TextRange(0), RichStyle.HEADING)
+        val typed = spansAfterEdit(start, "Judul baru", spans, off)
+        val undo = spansAfterEdit("Judul baru", start, typed, off)
+        assertSpans(spans, undo, start, "Undo kembali ke \"Judul\" harus sama dengan sebelum mengetik.")
+        val retype = spansAfterEdit(start, "Judul baru", undo, off)
+        assertSpans(typed, retype, "Judul baru", "Ketik ulang harus sama dengan hasil sebelumnya.")
+        assertSpans(listOf(StyleSpan(0, 10, RichStyle.HEADING)), retype, "Judul baru", "Judul mencakup seluruh baris.")
+        assertEquals("Markdown baris judul", "## Judul baru\nparagraf", richToMarkdown("Judul baru\nparagraf", retype))
+    }
+
+    @Test
+    fun `markdown baris sesudah judul tidak ikut judul atau penanda`() {
+        val text = "Judul\nisi biasa\n**bukan tebal**"
+        val spans = listOf(StyleSpan(0, 5, RichStyle.HEADING), bold(6, 9))
+        val lines = richToMarkdown(text, spans).split('\n')
+        assertEquals("Baris 1 jadi judul", "## Judul", lines[0])
+        assertEquals("Baris 2 biasa dengan tebal", "**isi** biasa", lines[1])
+        assertEquals("Baris 3 tetap teks", "**bukan tebal**", lines[2])
+        // Judul dengan baris kosong sesudahnya.
+        val withBlank = richToMarkdown("Judul\n\nisi", listOf(StyleSpan(0, 5, RichStyle.HEADING)))
+        assertEquals("Judul, baris kosong, lalu paragraf", "## Judul\n\nisi", withBlank)
     }
 
     @Test
