@@ -11,7 +11,7 @@ import id.tinta.app.ui.editor.normalizeSpans
  * Penanda hanya ada di hasil ekspor, tidak pernah di naskah.
  */
 fun richToMarkdown(body: String, spans: List<StyleSpan>): String {
-    val safe = normalizeSpans(spans, body.length)
+    val safe = normalizeSpans(spans, body)
     return linesOf(body).joinToString("\n") { line ->
         val prefix = when (lineStyleOf(safe, line)) {
             RichStyle.HEADING -> "## "
