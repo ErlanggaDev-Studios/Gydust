@@ -85,6 +85,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onTrash: () -> Unit,
     onFontPacks: () -> Unit,
+    onSync: () -> Unit,
 ) {
     val data by store.state.collectAsStateWithLifecycle()
     val colors = LocalTintaColors.current
@@ -729,6 +730,38 @@ fun SettingsScreen(
                 }
             }
 
+            item { SectionLabel("Sinkronisasi") }
+            item {
+                SettingCard {
+                    Text("Cadangan ke cloud sendiri", style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Salin cadangan JSON ke Google Drive, Dropbox, WebDAV, repo GitHub privat, " +
+                            "atau perangkat lain di Wi-Fi yang sama. Tidak ada server Tinta.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.muted,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        when {
+                            !settings.sync.enabled -> "Belum aktif"
+                            settings.sync.lastError.isNotBlank() -> "Gagal: ${settings.sync.lastError}"
+                            settings.sync.lastSyncAt > 0 ->
+                                "Sinkron terakhir: ${Text.relative(settings.sync.lastSyncAt)}"
+                            else -> "Aktif, belum pernah sinkron"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (settings.sync.lastError.isBlank()) colors.accent else colors.danger,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    SecondaryButton(
+                        "Atur sinkronisasi",
+                        onClick = onSync,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
             item { SectionLabel("Folder ekspor") }
             item {
                 SettingCard {
@@ -802,7 +835,7 @@ fun SettingsScreen(
             item { SectionLabel("Tentang") }
             item {
                 SettingCard {
-                    Text("Tinta 1.2.0", style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                    Text("Tinta 1.3.0", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "Editor menulis untuk naskah panjang. Tulis buku, cerpen, puisi, atau catatan " +

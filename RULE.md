@@ -64,9 +64,19 @@ mengizinkan penyebaran ulang.
 
 ## Jaringan
 
-Tinta offline. Izin `INTERNET` hanya untuk mengunduh paket font lewat tombol
-"Unduh" di Setelan → Paket font. Jangan menambah pemanggilan jaringan lain
-(analitik, iklan, sinkronisasi, telemetri).
+Izin `INTERNET` dipakai untuk tiga hal, semuanya dipicu pengguna:
+
+1. Mengunduh paket font lewat tombol "Unduh" di Setelan → Paket font.
+2. Sinkronisasi cadangan ke penyedia yang dipilih di Setelan → Sinkronisasi
+   (Google Drive, Dropbox, WebDAV, GitHub, atau perangkat lain di Wi-Fi).
+3. Sinkronisasi otomatis saat aplikasi dibuka atau ditutup, hanya bila pengguna
+   menyalakan sakelar di layar Sinkronisasi.
+
+Tetaplah offline secara bawaan: `sync.enabled` bernilai `false` dan `provider`
+bernilai `off`. Jangan menambah analitik, iklan, telemetri, atau panggilan
+jaringan yang berjalan tanpa tindakan pengguna.
+
+Jangan menaruh token atau kata sandi di log, pesan galat, atau commit.
 
 ## Git
 

@@ -21,6 +21,7 @@ import id.tinta.app.ui.screens.SearchScreen
 import id.tinta.app.ui.screens.FontPacksScreen
 import id.tinta.app.ui.screens.SettingsScreen
 import id.tinta.app.ui.screens.StatsScreen
+import id.tinta.app.ui.screens.SyncScreen
 import id.tinta.app.ui.screens.TrashScreen
 import id.tinta.app.ui.theme.LocalTintaColors
 
@@ -105,7 +106,11 @@ fun TintaApp(store: TintaStore) {
                     onBack = { nav.popBackStack() },
                     onTrash = { nav.navigate("trash") },
                     onFontPacks = { nav.navigate("fontpacks") },
+                    onSync = { nav.navigate("sync") },
                 )
+            }
+            composable("sync") {
+                SyncScreen(store = store, onBack = { nav.popBackStack() })
             }
             composable("fontpacks") {
                 FontPacksScreen(store = store, onBack = { nav.popBackStack() })
