@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -45,6 +45,11 @@ import id.tinta.app.data.TintaStore
 import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
 import id.tinta.app.ui.components.AnimatedCount
+import id.tinta.app.ui.components.EntranceFrom
+import id.tinta.app.ui.components.GrowFromBottom
+import id.tinta.app.ui.components.entrance
+import id.tinta.app.ui.components.rememberEntranceGate
+import id.tinta.app.ui.components.rememberMotionEnabled
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.util.Text
 import java.time.LocalDate
@@ -53,6 +58,8 @@ import java.time.LocalDate
 fun StatsScreen(store: TintaStore, onBack: () -> Unit) {
     val data by store.state.collectAsStateWithLifecycle()
     val colors = LocalTintaColors.current
+    val motion = rememberMotionEnabled()
+    val entrance = rememberEntranceGate(motion, maxIndex = 10, durationMillis = 300, staggerMillis = 38)
     val alive = data.chapters.filter { it.deletedAt == null }
     val totalWords = alive.sumOf { Text.wordCount(it.body) }
     val daily = data.daily.associate { it.date to it.words }
@@ -85,17 +92,19 @@ fun StatsScreen(store: TintaStore, onBack: () -> Unit) {
             item {
                 Column(
                     Modifier
+                        .entrance(play = entrance, index = 0, from = EntranceFrom.TOP, distance = 18.dp)
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(colors.surface)
                         .padding(18.dp)
                 ) {
                     Row(verticalAlignment = Alignment.Bottom) {
-                        // Angka bergulir saat target hari ini tercapai.
+                        // Angka bergulir naik dari nol saat layar pertama tampil.
                         AnimatedCount(
                             target = todayWords,
                             style = MaterialTheme.typography.headlineLarge,
                             color = colors.ink,
+                            fromZero = motion,
                         )
                         Spacer(Modifier.width(7.dp))
                         Text(
@@ -135,13 +144,19 @@ fun StatsScreen(store: TintaStore, onBack: () -> Unit) {
             }
 
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    Modifier.entrance(play = entrance, index = 1, from = EntranceFrom.TOP, distance = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                     StatCard("Runtutan", "$streak hari", "hari berisi tulisan", Modifier.weight(1f))
                     StatCard("Hari aktif", "$activeDays", "hari ada tulisan", Modifier.weight(1f))
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.TOP, distance = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                     StatCard("Total kata", "$totalWords", "seluruh pustaka", Modifier.weight(1f))
                     StatCard("Naskah", "${alive.size}", "aktif", Modifier.weight(1f))
                     StatCard("Buku", "${data.books.size}", "di rak", Modifier.weight(1f))
@@ -151,6 +166,7 @@ fun StatsScreen(store: TintaStore, onBack: () -> Unit) {
             item {
                 Column(
                     Modifier
+                        .entrance(play = entrance, index = 3, from = EntranceFrom.TOP, distance = 18.dp)
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(colors.surface)
@@ -169,7 +185,7 @@ fun StatsScreen(store: TintaStore, onBack: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.Bottom,
                     ) {
-                        week.forEach { day ->
+                        week.forEachIndexed { barIndex, day ->
                             val words = daily[day.toString()] ?: 0
                             val barHeight = (10 + 70 * (words.toFloat() / weekMax)).dp
                             Column(
@@ -187,16 +203,23 @@ fun StatsScreen(store: TintaStore, onBack: () -> Unit) {
                                     Modifier.fillMaxWidth().height(80.dp),
                                     contentAlignment = Alignment.BottomCenter,
                                 ) {
-                                    Box(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .height(barHeight)
-                                            .clip(RoundedCornerShape(5.dp))
-                                            .background(
-                                                if (words > 0) colors.accent
-                                                else colors.border.copy(alpha = 0.30f)
-                                            )
-                                    )
+                                    GrowFromBottom(
+                                        play = entrance,
+                                        index = barIndex,
+                                        durationMillis = 320,
+                                        staggerMillis = 38,
+                                    ) {
+                                        Box(
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .height(barHeight)
+                                                .clip(RoundedCornerShape(5.dp))
+                                                .background(
+                                                    if (words > 0) colors.accent
+                                                    else colors.border.copy(alpha = 0.30f)
+                                                )
+                                        )
+                                    }
                                 }
                                 Spacer(Modifier.height(4.dp))
                                 Text(
@@ -213,6 +236,7 @@ fun StatsScreen(store: TintaStore, onBack: () -> Unit) {
             item {
                 Column(
                     Modifier
+                        .entrance(play = entrance, index = 4, from = EntranceFrom.TOP, distance = 18.dp)
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(colors.surface)
@@ -272,13 +296,16 @@ fun StatsScreen(store: TintaStore, onBack: () -> Unit) {
                     "Terakhir disentuh",
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.ink,
-                    modifier = Modifier.padding(top = 5.dp),
+                    modifier = Modifier
+                        .entrance(play = entrance, index = 5, from = EntranceFrom.START, distance = 12.dp)
+                        .padding(top = 5.dp),
                 )
             }
-            items(recent, key = { it.id }) { chapter ->
+            itemsIndexed(recent, key = { _, chapter -> chapter.id }) { index, chapter ->
                 val book = data.books.firstOrNull { it.id == chapter.bookId }
                 Row(
                     Modifier
+                        .entrance(play = entrance, index = index + 6, from = EntranceFrom.TOP, distance = 16.dp)
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .background(colors.surface)
@@ -333,6 +360,11 @@ private fun GoalDialog(
     val valid = parsed != null && parsed in 50..10_000
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.entrance(
+            from = EntranceFrom.BOTTOM,
+            distance = 18.dp,
+            durationMillis = 240,
+        ),
         containerColor = colors.surface,
         titleContentColor = colors.ink,
         textContentColor = colors.muted,

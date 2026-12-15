@@ -241,8 +241,10 @@ fun AnimatedCount(
     millis: Int = 220,
     style: TextStyle = MaterialTheme.typography.labelSmall,
     color: Color = LocalTintaColors.current.muted,
+    /** Mulai dari nol saat pertama tampil, dipakai layar Statistik. */
+    fromZero: Boolean = false,
 ) {
-    var shown by remember { mutableIntStateOf(target) }
+    var shown by remember { mutableIntStateOf(if (fromZero) 0 else target) }
     LaunchedEffect(target) {
         // Jangan animasi kalau selisih kecil: 60 kata per ketikan tidak perlu digulir.
         val from = shown
@@ -407,6 +409,11 @@ fun ConfirmDialog(
     val colors = LocalTintaColors.current
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.entrance(
+            from = EntranceFrom.BOTTOM,
+            distance = 16.dp,
+            durationMillis = 240,
+        ),
         containerColor = colors.surface,
         titleContentColor = colors.ink,
         textContentColor = colors.muted,
@@ -469,6 +476,11 @@ fun TypeToConfirmDialog(
     val matches = typed.trim().equals(keyword, ignoreCase = true)
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.entrance(
+            from = EntranceFrom.BOTTOM,
+            distance = 16.dp,
+            durationMillis = 240,
+        ),
         containerColor = colors.surface,
         titleContentColor = colors.ink,
         textContentColor = colors.muted,

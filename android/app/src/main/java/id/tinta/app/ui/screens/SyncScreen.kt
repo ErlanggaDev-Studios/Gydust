@@ -49,10 +49,14 @@ import id.tinta.app.sync.SyncDirection
 import id.tinta.app.sync.SyncManager
 import id.tinta.app.sync.SyncProvider
 import id.tinta.app.ui.components.DangerButton
+import id.tinta.app.ui.components.EntranceFrom
 import id.tinta.app.ui.components.PrimaryButton
 import id.tinta.app.ui.components.SecondaryButton
 import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
+import id.tinta.app.ui.components.entrance
+import id.tinta.app.ui.components.rememberEntranceGate
+import id.tinta.app.ui.components.rememberMotionEnabled
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.util.Text
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +76,13 @@ fun SyncScreen(store: TintaStore, onBack: () -> Unit) {
     val colors = LocalTintaColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val motion = rememberMotionEnabled()
+    val entrance = rememberEntranceGate(
+        animate = motion,
+        key = settings.provider,
+        maxIndex = 8,
+        staggerMillis = 34,
+    )
     val provider = SyncProvider.of(settings.provider)
     var discovery by remember { mutableStateOf<NsdManager.DiscoveryListener?>(null) }
     var devices by remember { mutableStateOf<List<LanDevice>>(emptyList()) }
@@ -111,6 +122,7 @@ fun SyncScreen(store: TintaStore, onBack: () -> Unit) {
             item {
                 Column(
                     Modifier
+                        .entrance(play = entrance, index = 0, from = EntranceFrom.END, distance = 18.dp)
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(colors.accentSoft)
@@ -132,9 +144,9 @@ fun SyncScreen(store: TintaStore, onBack: () -> Unit) {
                 }
             }
 
-            item { SectionLabel("Penyedia") }
+            item { SectionLabel("Penyedia", Modifier.entrance(play = entrance, index = 1, from = EntranceFrom.END, distance = 12.dp)) }
             item {
-                Card {
+                Card(Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.END, distance = 16.dp)) {
                     Row(
                         Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -189,9 +201,9 @@ fun SyncScreen(store: TintaStore, onBack: () -> Unit) {
             }
 
             if (provider == SyncProvider.WEBDAV) {
-                item { SectionLabel("WebDAV") }
+                item { SectionLabel("WebDAV", Modifier.entrance(play = entrance, index = 3, from = EntranceFrom.END, distance = 12.dp)) }
                 item {
-                    Card {
+                    Card(Modifier.entrance(play = entrance, index = 4, from = EntranceFrom.END, distance = 16.dp)) {
                         TintaTextField(
                             value = settings.webdavUrl,
                             onValueChange = { value -> update { it.copy(webdavUrl = value.trim()) } },
@@ -219,9 +231,9 @@ fun SyncScreen(store: TintaStore, onBack: () -> Unit) {
             }
 
             if (provider == SyncProvider.GITHUB) {
-                item { SectionLabel("GitHub") }
+                item { SectionLabel("GitHub", Modifier.entrance(play = entrance, index = 3, from = EntranceFrom.END, distance = 12.dp)) }
                 item {
-                    Card {
+                    Card(Modifier.entrance(play = entrance, index = 4, from = EntranceFrom.END, distance = 16.dp)) {
                         TintaTextField(
                             value = settings.githubRepo,
                             onValueChange = { value -> update { it.copy(githubRepo = value.trim()) } },
@@ -259,9 +271,9 @@ fun SyncScreen(store: TintaStore, onBack: () -> Unit) {
 
             if (provider == SyncProvider.DRIVE || provider == SyncProvider.DROPBOX) {
                 val google = provider == SyncProvider.DRIVE
-                item { SectionLabel(if (google) "Google Drive" else "Dropbox") }
+                item { SectionLabel(if (google) "Google Drive" else "Dropbox", Modifier.entrance(play = entrance, index = 3, from = EntranceFrom.END, distance = 12.dp)) }
                 item {
-                    Card {
+                    Card(Modifier.entrance(play = entrance, index = 4, from = EntranceFrom.END, distance = 16.dp)) {
                         TintaTextField(
                             value = settings.clientId,
                             onValueChange = { value -> update { it.copy(clientId = value.trim()) } },
@@ -316,9 +328,9 @@ fun SyncScreen(store: TintaStore, onBack: () -> Unit) {
             }
 
             if (provider == SyncProvider.LAN) {
-                item { SectionLabel("Jaringan lokal") }
+                item { SectionLabel("Jaringan lokal", Modifier.entrance(play = entrance, index = 3, from = EntranceFrom.END, distance = 12.dp)) }
                 item {
-                    Card {
+                    Card(Modifier.entrance(play = entrance, index = 4, from = EntranceFrom.END, distance = 16.dp)) {
                         Text(
                             "Tuan rumah",
                             style = MaterialTheme.typography.titleMedium,
@@ -493,9 +505,9 @@ fun SyncScreen(store: TintaStore, onBack: () -> Unit) {
             }
 
             if (provider != SyncProvider.OFF && provider != SyncProvider.LAN) {
-                item { SectionLabel("Jadwal") }
+                item { SectionLabel("Jadwal", Modifier.entrance(play = entrance, index = 5, from = EntranceFrom.END, distance = 12.dp)) }
                 item {
-                    Card {
+                    Card(Modifier.entrance(play = entrance, index = 6, from = EntranceFrom.END, distance = 16.dp)) {
                         SwitchRow(
                             title = "Unggah saat aplikasi ditutup",
                             detail = "Cadangan JSON dikirim diam-diam ke ${provider.label}.",
@@ -565,6 +577,7 @@ fun SyncScreen(store: TintaStore, onBack: () -> Unit) {
                         val error = status.message.ifBlank { settings.lastError }
                         Column(
                             Modifier
+                                .entrance(play = entrance, index = 7, from = EntranceFrom.END, distance = 14.dp)
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(colors.surface)
@@ -582,11 +595,13 @@ fun SyncScreen(store: TintaStore, onBack: () -> Unit) {
                 item {
                     DangerButton(
                         "Matikan sinkronisasi",
+                        modifier = Modifier
+                            .entrance(play = entrance, index = 8, from = EntranceFrom.END, distance = 14.dp)
+                            .fillMaxWidth(),
                         onClick = {
                             update { it.copy(enabled = false, provider = "off") }
                             toast("Sinkronisasi dimatikan. Data lokal tetap ada.")
                         },
-                        modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
@@ -602,10 +617,13 @@ fun SyncScreen(store: TintaStore, onBack: () -> Unit) {
 }
 
 @Composable
-private fun Card(content: @Composable ColumnScope.() -> Unit) {
+private fun Card(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val colors = LocalTintaColors.current
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(colors.surface)
@@ -615,12 +633,12 @@ private fun Card(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun SectionLabel(text: String) {
+private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text.uppercase(),
         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
         color = LocalTintaColors.current.muted,
-        modifier = Modifier.padding(start = 2.dp, top = 6.dp),
+        modifier = modifier.padding(start = 2.dp, top = 6.dp),
     )
 }
 

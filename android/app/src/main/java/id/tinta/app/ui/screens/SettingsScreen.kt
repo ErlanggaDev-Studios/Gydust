@@ -64,12 +64,16 @@ import id.tinta.app.export.ExportFonts
 import id.tinta.app.ui.components.ConfirmDialog
 import id.tinta.app.ui.components.DONE_MILLIS
 import id.tinta.app.ui.components.DangerButton
+import id.tinta.app.ui.components.EntranceFrom
 import id.tinta.app.ui.components.ExportSheet
 import id.tinta.app.ui.components.PrimaryButton
 import id.tinta.app.ui.components.TypeToConfirmDialog
 import id.tinta.app.ui.components.SecondaryButton
 import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
+import id.tinta.app.ui.components.entrance
+import id.tinta.app.ui.components.rememberEntranceGate
+import id.tinta.app.ui.components.rememberMotionEnabled
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.ui.theme.TintaPalettes
 import id.tinta.app.util.Text
@@ -90,6 +94,8 @@ fun SettingsScreen(
     val data by store.state.collectAsStateWithLifecycle()
     val colors = LocalTintaColors.current
     val context = LocalContext.current
+    val motion = rememberMotionEnabled()
+    val entrance = rememberEntranceGate(motion, maxIndex = 10, staggerMillis = 34)
     val settings = data.settings
     val profile = settings.profile
     var confirmReset by remember { mutableStateOf(false) }
@@ -248,6 +254,12 @@ fun SettingsScreen(
             item {
                 Column(
                     Modifier
+                        .entrance(
+                            play = entrance,
+                            index = 0,
+                            from = EntranceFrom.START,
+                            distance = 18.dp,
+                        )
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(colors.accentSoft)
@@ -267,9 +279,9 @@ fun SettingsScreen(
                 }
             }
 
-            item { SectionLabel("Profil penulis") }
+            item { SectionLabel("Profil penulis", Modifier.entrance(play = entrance, index = 1, from = EntranceFrom.START)) }
             item {
-                SettingCard {
+                SettingCard(modifier = Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.START)) {
                     Text("Nama pena", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -310,9 +322,9 @@ fun SettingsScreen(
                 }
             }
 
-            item { SectionLabel("Tampilan") }
+            item { SectionLabel("Tampilan", Modifier.entrance(play = entrance, index = 3, from = EntranceFrom.START)) }
             item {
-                SettingCard {
+                SettingCard(modifier = Modifier.entrance(play = entrance, index = 4, from = EntranceFrom.START)) {
                     Text("Tema", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -465,9 +477,9 @@ fun SettingsScreen(
                 }
             }
 
-            item { SectionLabel("Huruf ekspor") }
+            item { SectionLabel("Huruf ekspor", Modifier.entrance(play = entrance, index = 5, from = EntranceFrom.START)) }
             item {
-                SettingCard {
+                SettingCard(modifier = Modifier.entrance(play = entrance, index = 6, from = EntranceFrom.START)) {
                     Text("Huruf untuk berkas ekspor", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -595,9 +607,9 @@ fun SettingsScreen(
                 }
             }
 
-            item { SectionLabel("Data") }
+            item { SectionLabel("Data", Modifier.entrance(play = entrance, index = 7, from = EntranceFrom.START)) }
             item {
-                SettingCard {
+                SettingCard(modifier = Modifier.entrance(play = entrance, index = 8, from = EntranceFrom.START)) {
                     Text("Cadangan lokal", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -730,9 +742,9 @@ fun SettingsScreen(
                 }
             }
 
-            item { SectionLabel("Sinkronisasi") }
+            item { SectionLabel("Sinkronisasi", Modifier.entrance(play = entrance, index = 9, from = EntranceFrom.START)) }
             item {
-                SettingCard {
+                SettingCard(modifier = Modifier.entrance(play = entrance, index = 10, from = EntranceFrom.START)) {
                     Text("Cadangan ke cloud sendiri", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -762,9 +774,9 @@ fun SettingsScreen(
                 }
             }
 
-            item { SectionLabel("Folder ekspor") }
+            item { SectionLabel("Folder ekspor", Modifier.entrance(play = entrance, index = 11, from = EntranceFrom.START)) }
             item {
-                SettingCard {
+                SettingCard(modifier = Modifier.entrance(play = entrance, index = 12, from = EntranceFrom.START)) {
                     Text("Semua ekspor ke satu folder", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -808,9 +820,9 @@ fun SettingsScreen(
                 }
             }
 
-            item { SectionLabel("Zona bahaya") }
+            item { SectionLabel("Zona bahaya", Modifier.entrance(play = entrance, index = 13, from = EntranceFrom.START)) }
             item {
-                SettingCard {
+                SettingCard(modifier = Modifier.entrance(play = entrance, index = 14, from = EntranceFrom.START)) {
                     Text(
                         "Hapus semua data",
                         style = MaterialTheme.typography.titleMedium,
@@ -832,10 +844,10 @@ fun SettingsScreen(
                 }
             }
 
-            item { SectionLabel("Tentang") }
+            item { SectionLabel("Tentang", Modifier.entrance(play = entrance, index = 15, from = EntranceFrom.START)) }
             item {
-                SettingCard {
-                    Text("Tinta 1.3.0", style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                SettingCard(modifier = Modifier.entrance(play = entrance, index = 16, from = EntranceFrom.START)) {
+                    Text("Tinta 1.4.0", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "Editor menulis untuk naskah panjang. Tulis buku, cerpen, puisi, atau catatan " +
@@ -967,21 +979,24 @@ private fun openUrl(context: Context, url: String) {
 }
 
 @Composable
-private fun SectionLabel(text: String) {
+private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text.uppercase(),
         style = MaterialTheme.typography.labelSmall,
         color = LocalTintaColors.current.muted,
         fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(top = 8.dp, start = 2.dp),
+        modifier = modifier.padding(top = 8.dp, start = 2.dp),
     )
 }
 
 @Composable
-private fun SettingCard(content: @Composable ColumnScope.() -> Unit) {
+private fun SettingCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val colors = LocalTintaColors.current
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(colors.surface)

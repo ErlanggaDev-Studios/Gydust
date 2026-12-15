@@ -75,6 +75,11 @@ fun CoverCropDialog(
 
     AlertDialog(
         onDismissRequest = onCancel,
+        modifier = Modifier.entrance(
+            from = EntranceFrom.BOTTOM,
+            distance = 16.dp,
+            durationMillis = 240,
+        ),
         containerColor = colors.surface,
         titleContentColor = colors.ink,
         textContentColor = colors.muted,

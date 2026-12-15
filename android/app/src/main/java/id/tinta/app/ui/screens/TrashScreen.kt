@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -35,8 +35,12 @@ import id.tinta.app.data.Chapter
 import id.tinta.app.data.TintaStore
 import id.tinta.app.ui.components.ConfirmDialog
 import id.tinta.app.ui.components.EmptyPanel
+import id.tinta.app.ui.components.EntranceFrom
 import id.tinta.app.ui.components.IconAction
 import id.tinta.app.ui.components.TintaTopBar
+import id.tinta.app.ui.components.entrance
+import id.tinta.app.ui.components.rememberEntranceGate
+import id.tinta.app.ui.components.rememberMotionEnabled
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.util.Text
 
@@ -47,6 +51,8 @@ fun TrashScreen(
 ) {
     val data by store.state.collectAsStateWithLifecycle()
     val colors = LocalTintaColors.current
+    val motion = rememberMotionEnabled()
+    val entrance = rememberEntranceGate(motion, maxIndex = 9, staggerMillis = 36)
     val deleted = data.chapters
         .filter { it.deletedAt != null }
         .sortedByDescending { it.deletedAt }
@@ -75,12 +81,14 @@ fun TrashScreen(
         ) {
             if (deleted.isEmpty()) {
                 item {
-                    EmptyPanel(
-                        title = "Sampah kosong",
-                        body = "Naskah yang dipindahkan ke sampah akan muncul di sini dan bisa dipulihkan.",
-                        actionLabel = "Kembali",
-                        onAction = onBack,
-                    )
+                    Box(Modifier.entrance(play = entrance, index = 0, from = EntranceFrom.TOP, distance = 20.dp, springy = true)) {
+                        EmptyPanel(
+                            title = "Sampah kosong",
+                            body = "Naskah yang dipindahkan ke sampah akan muncul di sini dan bisa dipulihkan.",
+                            actionLabel = "Kembali",
+                            onAction = onBack,
+                        )
+                    }
                 }
             } else {
                 item {
@@ -88,12 +96,21 @@ fun TrashScreen(
                         "Naskah di sini tidak tampil di pustaka. Pemulihan mengembalikannya ke buku asal.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.muted,
+                        modifier = Modifier.entrance(play = entrance, index = 0, from = EntranceFrom.TOP, distance = 14.dp),
                     )
                 }
-                items(deleted, key = { it.id }) { chapter ->
+                itemsIndexed(deleted, key = { _, chapter -> chapter.id }) { index, chapter ->
                     val book = data.books.firstOrNull { it.id == chapter.bookId }
                     Column(
                         Modifier
+                            .entrance(
+                                play = entrance,
+                                index = index + 1,
+                                from = EntranceFrom.TOP,
+                                distance = 18.dp,
+                                durationMillis = 280,
+                                staggerMillis = 36,
+                            )
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(13.dp))
                             .background(colors.surface)

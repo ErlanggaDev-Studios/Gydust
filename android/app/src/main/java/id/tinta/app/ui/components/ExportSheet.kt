@@ -70,6 +70,9 @@ import id.tinta.app.export.ExportTypeface
 import id.tinta.app.export.ExportWriter
 import id.tinta.app.export.ImageExport
 import id.tinta.app.export.usesFont
+import id.tinta.app.ui.components.entrance
+import id.tinta.app.ui.components.rememberEntranceGate
+import id.tinta.app.ui.components.rememberMotionEnabled
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.ui.theme.TintaColors
 import kotlinx.coroutines.Dispatchers
@@ -127,6 +130,14 @@ fun ExportSheet(
     var showTip by remember { mutableStateOf(!settings.seenExportFontTip) }
     var archive by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    val motion = rememberMotionEnabled()
+    val sheetEntrance = rememberEntranceGate(
+        animate = motion,
+        key = step,
+        maxIndex = 9,
+        durationMillis = 260,
+        staggerMillis = 34,
+    )
     // true sesudah berkas berhasil disimpan, supaya tombol menampilkan centang.
     var done by remember { mutableStateOf(false) }
     // Format yang menunggu folder ekspor dipilih pengguna.
@@ -333,7 +344,12 @@ fun ExportSheet(
         ) {
             val format = step
             if (format == null) {
-                Text("Ekspor", style = MaterialTheme.typography.titleLarge, color = colors.ink)
+                Text(
+                    "Ekspor",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.ink,
+                    modifier = Modifier.entrance(play = sheetEntrance, index = 0, from = EntranceFrom.TOP, distance = 18.dp),
+                )
                 Spacer(Modifier.height(4.dp))
                 Text(
                     when {
@@ -343,6 +359,7 @@ fun ExportSheet(
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.muted,
+                    modifier = Modifier.entrance(play = sheetEntrance, index = 1, from = EntranceFrom.TOP, distance = 14.dp),
                 )
                 if (savedFont != null) {
                     Spacer(Modifier.height(4.dp))
@@ -351,6 +368,7 @@ fun ExportSheet(
                             "Matikan “Tanya setiap ekspor” di Setelan untuk memilih ulang.",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.accent,
+                        modifier = Modifier.entrance(play = sheetEntrance, index = 2, from = EntranceFrom.TOP, distance = 12.dp),
                     )
                 }
                 Spacer(Modifier.height(14.dp))
@@ -390,13 +408,21 @@ fun ExportSheet(
                     Spacer(Modifier.height(6.dp))
                 }
 
-                ExportFormat.entries.forEach { entry ->
+                ExportFormat.entries.forEachIndexed { index, entry ->
                     val waitingForPages = entry == ExportFormat.PNG && pngPages == 0
                     ExportRow(
                         format = entry,
                         pngPages = pngPages,
                         enabled = !busy && !empty && !waitingForPages,
                         onClick = { choose(entry) },
+                        modifier = Modifier.entrance(
+                            play = sheetEntrance,
+                            index = index + 3,
+                            from = EntranceFrom.TOP,
+                            distance = 16.dp,
+                            durationMillis = 260,
+                            staggerMillis = 34,
+                        ),
                     )
                 }
 
@@ -411,6 +437,14 @@ fun ExportSheet(
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = if (settings.exportFolder.isNotBlank()) colors.accent else colors.muted,
+                    modifier = Modifier.entrance(
+                        play = sheetEntrance,
+                        index = 4,
+                        from = EntranceFrom.TOP,
+                        distance = 16.dp,
+                        durationMillis = 260,
+                        staggerMillis = 34,
+                    ),
                 )
                 if (settings.exportFolder.isNotBlank()) {
                     Spacer(Modifier.height(6.dp))
@@ -425,20 +459,30 @@ fun ExportSheet(
                     }
                 }
             } else {
-                FontStep(
-                    format = format,
-                    fonts = fonts,
-                    selected = fontKey,
-                    missing = missing,
-                    rememberFont = rememberFont,
-                    busy = busy,
-                    waiting = format == ExportFormat.PNG && pngPages == 0,
-                    onSelect = { fontKey = it },
-                    onRemember = { rememberFont = it },
-                    onHelp = { showHelp = true },
-                    onBack = { step = null },
-                    onExport = { save(format, fontKey) },
-                )
+                Box(
+                    Modifier.entrance(
+                        play = sheetEntrance,
+                        index = 0,
+                        from = EntranceFrom.TOP,
+                        distance = 18.dp,
+                        durationMillis = 260,
+                    ),
+                ) {
+                    FontStep(
+                        format = format,
+                        fonts = fonts,
+                        selected = fontKey,
+                        missing = missing,
+                        rememberFont = rememberFont,
+                        busy = busy,
+                        waiting = format == ExportFormat.PNG && pngPages == 0,
+                        onSelect = { fontKey = it },
+                        onRemember = { rememberFont = it },
+                        onHelp = { showHelp = true },
+                        onBack = { step = null },
+                        onExport = { save(format, fontKey) },
+                    )
+                }
             }
         }
     }
@@ -450,6 +494,11 @@ fun ExportSheet(
     if (showTip && step != null) {
         AlertDialog(
             onDismissRequest = { dismissTip() },
+            modifier = Modifier.entrance(
+                from = EntranceFrom.BOTTOM,
+                distance = 16.dp,
+                durationMillis = 240,
+            ),
             containerColor = colors.surface,
             titleContentColor = colors.ink,
             textContentColor = colors.muted,
@@ -681,6 +730,11 @@ private fun HelpDialog(onDismiss: () -> Unit) {
     val colors = LocalTintaColors.current
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.entrance(
+            from = EntranceFrom.BOTTOM,
+            distance = 16.dp,
+            durationMillis = 240,
+        ),
         containerColor = colors.surface,
         titleContentColor = colors.ink,
         textContentColor = colors.muted,
@@ -738,6 +792,7 @@ private fun ExportRow(
     pngPages: Int,
     enabled: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = LocalTintaColors.current
     val detail = when {
@@ -747,7 +802,7 @@ private fun ExportRow(
         else -> format.detail
     }
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .clickable(enabled = enabled, onClick = onClick)
