@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -81,6 +81,7 @@ import id.tinta.app.ui.components.BookCover
 import id.tinta.app.ui.components.ConfirmDialog
 import id.tinta.app.ui.components.CoverCropDialog
 import id.tinta.app.ui.components.EmptyPanel
+import id.tinta.app.ui.components.EntranceFrom
 import id.tinta.app.ui.components.ExportSheet
 import id.tinta.app.ui.components.IconAction
 import id.tinta.app.ui.components.PrimaryButton
@@ -90,6 +91,9 @@ import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
 import id.tinta.app.ui.components.UndoSnackbar
 import id.tinta.app.ui.components.coverMenuLabel
+import id.tinta.app.ui.components.entrance
+import id.tinta.app.ui.components.rememberEntranceGate
+import id.tinta.app.ui.components.rememberMotionEnabled
 import id.tinta.app.ui.theme.CoverGradients
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.util.Text
@@ -105,6 +109,8 @@ fun LibraryScreen(
 ) {
     val data by store.state.collectAsStateWithLifecycle()
     val colors = LocalTintaColors.current
+    val motion = rememberMotionEnabled()
+    val entrance = rememberEntranceGate(motion, durationMillis = 300, staggerMillis = 40)
     var showCreate by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Book?>(null) }
     var deleting by remember { mutableStateOf<Book?>(null) }
@@ -222,84 +228,142 @@ fun LibraryScreen(
         ) {
             if (backupOverdue) {
                 item {
-                    BackupReminderCard(
-                        lastBackupAt = lastBackupAt,
-                        onBackup = { backupNow() },
-                    )
+                    Box(
+                        Modifier.entrance(
+                            play = entrance,
+                            index = 0,
+                            from = EntranceFrom.TOP,
+                            distance = 22.dp,
+                            springy = true,
+                        ),
+                    ) {
+                        BackupReminderCard(
+                            lastBackupAt = lastBackupAt,
+                            onBackup = { backupNow() },
+                        )
+                    }
                 }
             }
 
             if (lastChapter != null && lastBook != null) {
                 item {
-                    ResumeCard(
-                        book = lastBook,
-                        chapterTitle = if (lastChapter.title.isBlank()) "Tanpa judul" else lastChapter.title,
-                        updated = Text.relative(lastChapter.updatedAt),
-                        onClick = { onOpenChapter(lastChapter.id) },
-                    )
+                    Box(
+                        Modifier.entrance(
+                            play = entrance,
+                            index = 1,
+                            from = EntranceFrom.TOP,
+                            distance = 22.dp,
+                            springy = true,
+                        ),
+                    ) {
+                        ResumeCard(
+                            book = lastBook,
+                            chapterTitle = if (lastChapter.title.isBlank()) "Tanpa judul" else lastChapter.title,
+                            updated = Text.relative(lastChapter.updatedAt),
+                            onClick = { onOpenChapter(lastChapter.id) },
+                        )
+                    }
                 }
             }
 
             item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp, bottom = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                Box(
+                    Modifier.entrance(
+                        play = entrance,
+                        index = 2,
+                        from = EntranceFrom.TOP,
+                        distance = 16.dp,
+                    ),
                 ) {
-                    Text("Rak buku", style = MaterialTheme.typography.headlineSmall, color = colors.ink)
-                    Text("${data.books.size} buku", style = MaterialTheme.typography.labelSmall, color = colors.muted)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp, bottom = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Rak buku", style = MaterialTheme.typography.headlineSmall, color = colors.ink)
+                        Text("${data.books.size} buku", style = MaterialTheme.typography.labelSmall, color = colors.muted)
+                    }
                 }
             }
 
             if (data.books.isEmpty()) {
                 item {
-                    EmptyPanel(
-                        title = "Rakmu masih kosong",
-                        body = "Mulai satu buku. Tidak perlu judul yang sempurna — judul bisa diubah kapan saja.",
-                        actionLabel = "Buat buku pertama",
-                        onAction = { showCreate = true },
-                    )
+                    Box(
+                        Modifier.entrance(
+                            play = entrance,
+                            index = 3,
+                            from = EntranceFrom.TOP,
+                            distance = 22.dp,
+                            springy = true,
+                        ),
+                    ) {
+                        EmptyPanel(
+                            title = "Rakmu masih kosong",
+                            body = "Mulai satu buku. Tidak perlu judul yang sempurna — judul bisa diubah kapan saja.",
+                            actionLabel = "Buat buku pertama",
+                            onAction = { showCreate = true },
+                        )
+                    }
                 }
             } else {
-                items(data.books, key = { it.id }) { book ->
+                itemsIndexed(data.books, key = { _, book -> book.id }) { index, book ->
                     val chapters = data.chapters.filter { it.bookId == book.id && it.deletedAt == null }
-                    BookRow(
-                        book = book,
-                        author = store.authorFor(book),
-                        chapterCount = chapters.size,
-                        wordCount = chapters.sumOf { Text.wordCount(it.body) },
-                        onClick = { onOpenBook(book.id) },
-                        onEdit = { editing = book },
-                        onCover = {
-                            coverTarget = book
-                            coverPicker.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
-                        },
-                        onAdjustCover = {
-                            val source = store.coverSource(book.id)
-                            if (source == null) {
-                                Toast.makeText(context, "Gambar sampul tidak terbaca.", Toast.LENGTH_LONG).show()
-                            } else {
-                                cropTarget = book
-                                cropBytes = source
-                            }
-                        },
-                        onRemoveCover = { store.removeBookCover(book.id) },
-                        onExport = {
-                            ExportCoverStore.load(context, book, store.authorFor(book))
-                            exporting = book
-                        },
-                        onDelete = { deleting = book },
-                    )
+                    Box(
+                        Modifier.entrance(
+                            play = entrance,
+                            index = index + 3,
+                            from = EntranceFrom.TOP,
+                            distance = 24.dp,
+                            durationMillis = 300,
+                            staggerMillis = 40,
+                            springy = true,
+                        ),
+                    ) {
+                        BookRow(
+                            book = book,
+                            author = store.authorFor(book),
+                            chapterCount = chapters.size,
+                            wordCount = chapters.sumOf { Text.wordCount(it.body) },
+                            onClick = { onOpenBook(book.id) },
+                            onEdit = { editing = book },
+                            onCover = {
+                                coverTarget = book
+                                coverPicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            onAdjustCover = {
+                                val source = store.coverSource(book.id)
+                                if (source == null) {
+                                    Toast.makeText(context, "Gambar sampul tidak terbaca.", Toast.LENGTH_LONG).show()
+                                } else {
+                                    cropTarget = book
+                                    cropBytes = source
+                                }
+                            },
+                            onRemoveCover = { store.removeBookCover(book.id) },
+                            onExport = {
+                                ExportCoverStore.load(context, book, store.authorFor(book))
+                                exporting = book
+                            },
+                            onDelete = { deleting = book },
+                        )
+                    }
                 }
             }
 
             item {
                 Box(
                     Modifier
+                        .entrance(
+                            play = entrance,
+                            index = data.books.size + 3,
+                            from = EntranceFrom.TOP,
+                            distance = 20.dp,
+                            springy = true,
+                        )
                         .fillMaxWidth()
                         .padding(top = 10.dp)
                         .clip(RoundedCornerShape(14.dp))
@@ -663,6 +727,11 @@ private fun BookEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.entrance(
+            from = EntranceFrom.BOTTOM,
+            distance = 18.dp,
+            durationMillis = 240,
+        ),
         containerColor = colors.surface,
         titleContentColor = colors.ink,
         textContentColor = colors.muted,

@@ -38,9 +38,13 @@ import id.tinta.app.data.TintaStore
 import id.tinta.app.export.ExportFonts
 import id.tinta.app.export.FontPack
 import id.tinta.app.export.FontPacks
+import id.tinta.app.ui.components.EntranceFrom
 import id.tinta.app.ui.components.PrimaryButton
 import id.tinta.app.ui.components.SecondaryButton
 import id.tinta.app.ui.components.TintaTopBar
+import id.tinta.app.ui.components.entrance
+import id.tinta.app.ui.components.rememberEntranceGate
+import id.tinta.app.ui.components.rememberMotionEnabled
 import id.tinta.app.ui.theme.LocalTintaColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -59,6 +63,8 @@ fun FontPacksScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val data by store.state.collectAsStateWithLifecycle()
+    val motion = rememberMotionEnabled()
+    val screenEntrance = rememberEntranceGate(motion, maxIndex = 2, staggerMillis = 36)
 
     var packs by remember { mutableStateOf<List<FontPack>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -71,6 +77,20 @@ fun FontPacksScreen(
     val installed = remember(refresh, data.settings.exportFont) {
         ExportFonts.custom(context).associateBy { it.label.lowercase() }
     }
+    // Daftar paket datang dari katalog; animasi dimulai saat daftar itu tiba.
+    val packEntrance = rememberEntranceGate(
+        animate = motion,
+        key = packs,
+        maxIndex = 8,
+        durationMillis = 280,
+        staggerMillis = 34,
+    )
+    val installedEntrance = rememberEntranceGate(
+        animate = motion,
+        key = installed.keys,
+        maxIndex = 4,
+        staggerMillis = 36,
+    )
 
     suspend fun load() {
         loading = true
@@ -128,6 +148,12 @@ fun FontPacksScreen(
                         "Setelah terpasang, font langsung bisa dipakai di editor dan ekspor.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.muted,
+                    modifier = Modifier.entrance(
+                        play = screenEntrance,
+                        index = 0,
+                        from = EntranceFrom.TOP,
+                        distance = 16.dp,
+                    ),
                 )
             }
 
@@ -160,13 +186,27 @@ fun FontPacksScreen(
                 }
             } else if (loading) {
                 item {
-                    Text("Memuat katalog…", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                    Text(
+                        "Memuat katalog…",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.muted,
+                        modifier = Modifier.entrance(play = screenEntrance, index = 1, from = EntranceFrom.TOP, distance = 12.dp),
+                    )
                 }
             } else if (packs.isNotEmpty()) {
-                packs.forEach { pack ->
+                packs.forEachIndexed { index, pack ->
                     item(key = pack.key) {
                         val value = progress[pack.key]
-                        PackCard {
+                        PackCard(
+                            modifier = Modifier.entrance(
+                                play = packEntrance,
+                                index = index,
+                                from = EntranceFrom.BOTTOM,
+                                distance = 20.dp,
+                                durationMillis = 280,
+                                staggerMillis = 34,
+                            ),
+                        ) {
                             Text(pack.label, style = MaterialTheme.typography.titleMedium, color = colors.ink)
                             Spacer(Modifier.height(3.dp))
                             Text(pack.detail, style = MaterialTheme.typography.bodyMedium, color = colors.muted)
@@ -241,7 +281,14 @@ fun FontPacksScreen(
 
             if (loadError != null) {
                 item {
-                    PackCard {
+                    PackCard(
+                        modifier = Modifier.entrance(
+                            play = packEntrance,
+                            index = 0,
+                            from = EntranceFrom.BOTTOM,
+                            distance = 16.dp,
+                        ),
+                    ) {
                         Text("Gagal memuat", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                         Spacer(Modifier.height(4.dp))
                         Text(loadError ?: "", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
@@ -252,9 +299,21 @@ fun FontPacksScreen(
             }
 
             if (installed.isNotEmpty()) {
-                item { SectionTitle("Font terpasang") }
                 item {
-                    PackCard {
+                    SectionTitle(
+                        "Font terpasang",
+                        Modifier.entrance(play = installedEntrance, index = 0, from = EntranceFrom.TOP, distance = 12.dp),
+                    )
+                }
+                item {
+                    PackCard(
+                        modifier = Modifier.entrance(
+                            play = installedEntrance,
+                            index = 1,
+                            from = EntranceFrom.TOP,
+                            distance = 16.dp,
+                        ),
+                    ) {
                         installed.values.sortedBy { it.label.lowercase() }.forEach { font ->
                             Row(
                                 Modifier
@@ -287,20 +346,23 @@ fun FontPacksScreen(
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text.uppercase(),
         style = MaterialTheme.typography.labelSmall,
         color = LocalTintaColors.current.muted,
-        modifier = Modifier.padding(top = 8.dp, start = 2.dp),
+        modifier = modifier.padding(top = 8.dp, start = 2.dp),
     )
 }
 
 @Composable
-private fun PackCard(content: @Composable () -> Unit) {
+private fun PackCard(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
     val colors = LocalTintaColors.current
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(colors.surface)

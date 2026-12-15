@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -73,6 +73,7 @@ import id.tinta.app.ui.components.BookCover
 import id.tinta.app.ui.components.ConfirmDialog
 import id.tinta.app.ui.components.CoverCropDialog
 import id.tinta.app.ui.components.EmptyPanel
+import id.tinta.app.ui.components.EntranceFrom
 import id.tinta.app.ui.components.ExportSheet
 import id.tinta.app.ui.components.IconAction
 import id.tinta.app.ui.components.PrimaryButton
@@ -81,6 +82,9 @@ import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
 import id.tinta.app.ui.components.UndoSnackbar
 import id.tinta.app.ui.components.coverMenuLabel
+import id.tinta.app.ui.components.entrance
+import id.tinta.app.ui.components.rememberEntranceGate
+import id.tinta.app.ui.components.rememberMotionEnabled
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.util.Text
 
@@ -93,6 +97,8 @@ fun BookScreen(
 ) {
     val data by store.state.collectAsStateWithLifecycle()
     val colors = LocalTintaColors.current
+    val motion = rememberMotionEnabled()
+    val entrance = rememberEntranceGate(motion, maxIndex = 9)
     val book = data.books.firstOrNull { it.id == bookId }
     var showAddChapter by remember { mutableStateOf(false) }
     var showAddVolume by remember { mutableStateOf(false) }
@@ -281,6 +287,13 @@ fun BookScreen(
             item {
                 Row(
                     modifier = Modifier
+                        .entrance(
+                            play = entrance,
+                            index = 0,
+                            from = EntranceFrom.TOP,
+                            distance = 22.dp,
+                            springy = true,
+                        )
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(colors.surface)
@@ -321,16 +334,34 @@ fun BookScreen(
 
             if (chapters.isEmpty()) {
                 item {
-                    EmptyPanel(
-                        title = "Belum ada bab",
-                        body = "Tambahkan bab pertama. Kamu bisa mulai menulis tanpa judul yang rapi.",
-                        actionLabel = "Tulis bab pertama",
-                        onAction = { showAddChapter = true },
-                    )
+                    Box(
+                        Modifier.entrance(
+                            play = entrance,
+                            index = 1,
+                            from = EntranceFrom.START,
+                            distance = 18.dp,
+                        ),
+                    ) {
+                        EmptyPanel(
+                            title = "Belum ada bab",
+                            body = "Tambahkan bab pertama. Kamu bisa mulai menulis tanpa judul yang rapi.",
+                            actionLabel = "Tulis bab pertama",
+                            onAction = { showAddChapter = true },
+                        )
+                    }
                 }
             } else {
-                items(entries, key = { entry -> entry.key }) { entry ->
-                    Column(Modifier.animateItem()) {
+                itemsIndexed(entries, key = { _, entry -> entry.key }) { index, entry ->
+                    Column(
+                        Modifier
+                            .animateItem()
+                            .entrance(
+                                play = entrance,
+                                index = index + 1,
+                                from = if (entry is StructureEntry.Header) EntranceFrom.START else EntranceFrom.TOP,
+                                distance = if (entry is StructureEntry.Header) 14.dp else 18.dp,
+                            ),
+                    ) {
                         when (entry) {
                             is StructureEntry.Header -> {
                                 val volume = book.volumes.firstOrNull { it.id == entry.volumeId }
@@ -368,10 +399,19 @@ fun BookScreen(
                 }
 
                 item {
-                    SecondaryAddButton(
-                        text = "Tambah bab",
-                        onClick = { showAddChapter = true },
-                    )
+                    Box(
+                        Modifier.entrance(
+                            play = entrance,
+                            index = entries.size + 1,
+                            from = EntranceFrom.TOP,
+                            distance = 16.dp,
+                        ),
+                    ) {
+                        SecondaryAddButton(
+                            text = "Tambah bab",
+                            onClick = { showAddChapter = true },
+                        )
+                    }
                 }
             }
         }
@@ -765,6 +805,11 @@ private fun AddChapterDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.entrance(
+            from = EntranceFrom.BOTTOM,
+            distance = 18.dp,
+            durationMillis = 240,
+        ),
         containerColor = colors.surface,
         titleContentColor = colors.ink,
         textContentColor = colors.muted,
@@ -830,6 +875,11 @@ private fun AuthorDialog(
     var author by remember(initial) { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.entrance(
+            from = EntranceFrom.BOTTOM,
+            distance = 18.dp,
+            durationMillis = 240,
+        ),
         containerColor = colors.surface,
         titleContentColor = colors.ink,
         title = { Text("Penulis buku", style = MaterialTheme.typography.titleLarge) },
@@ -867,6 +917,11 @@ private fun AddVolumeDialog(onDismiss: () -> Unit, onSubmit: (String) -> Unit) {
     var title by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.entrance(
+            from = EntranceFrom.BOTTOM,
+            distance = 18.dp,
+            durationMillis = 240,
+        ),
         containerColor = colors.surface,
         titleContentColor = colors.ink,
         title = { Text("Bagian baru", style = MaterialTheme.typography.titleLarge) },
@@ -910,6 +965,11 @@ private fun RenameVolumeDialog(
     var title by remember(initial) { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.entrance(
+            from = EntranceFrom.BOTTOM,
+            distance = 18.dp,
+            durationMillis = 240,
+        ),
         containerColor = colors.surface,
         titleContentColor = colors.ink,
         title = { Text("Ganti nama bagian", style = MaterialTheme.typography.titleLarge) },
@@ -946,6 +1006,11 @@ private fun MoveToBookDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.entrance(
+            from = EntranceFrom.BOTTOM,
+            distance = 18.dp,
+            durationMillis = 240,
+        ),
         containerColor = colors.surface,
         titleContentColor = colors.ink,
         title = { Text("Pindah ke buku lain", style = MaterialTheme.typography.titleLarge) },
@@ -1035,6 +1100,11 @@ private fun MoveChapterDialog(
     var selected by remember { mutableStateOf(currentVolumeId) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.entrance(
+            from = EntranceFrom.BOTTOM,
+            distance = 18.dp,
+            durationMillis = 240,
+        ),
         containerColor = colors.surface,
         titleContentColor = colors.ink,
         title = { Text("Pindah bagian", style = MaterialTheme.typography.titleLarge) },

@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -46,8 +46,12 @@ import id.tinta.app.data.Snapshot
 import id.tinta.app.data.TintaStore
 import id.tinta.app.ui.components.ConfirmDialog
 import id.tinta.app.ui.components.EmptyPanel
+import id.tinta.app.ui.components.EntranceFrom
 import id.tinta.app.ui.components.IconAction
 import id.tinta.app.ui.components.TintaTopBar
+import id.tinta.app.ui.components.entrance
+import id.tinta.app.ui.components.rememberEntranceGate
+import id.tinta.app.ui.components.rememberMotionEnabled
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.util.Diff
 import id.tinta.app.util.DiffKind
@@ -61,6 +65,8 @@ fun HistoryScreen(
 ) {
     val data by store.state.collectAsStateWithLifecycle()
     val colors = LocalTintaColors.current
+    val motion = rememberMotionEnabled()
+    val entrance = rememberEntranceGate(motion, maxIndex = 9, staggerMillis = 34)
     val chapter = data.chapters.firstOrNull { it.id == chapterId && it.deletedAt == null }
     var selected by remember { mutableStateOf<Snapshot?>(null) }
     var confirmRestore by remember { mutableStateOf<Snapshot?>(null) }
@@ -107,19 +113,26 @@ fun HistoryScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
-                VersionCard(
-                    label = "VERSI SEKARANG",
-                    time = Text.relative(chapter.updatedAt),
-                    words = Text.wordCount(chapter.body),
-                    body = chapter.body,
-                    accent = true,
-                    onClick = null,
-                )
+                Box(
+                    Modifier.entrance(play = entrance, index = 0, from = EntranceFrom.TOP, distance = 20.dp, springy = true),
+                ) {
+                    VersionCard(
+                        label = "VERSI SEKARANG",
+                        time = Text.relative(chapter.updatedAt),
+                        words = Text.wordCount(chapter.body),
+                        body = chapter.body,
+                        accent = true,
+                        onClick = null,
+                    )
+                }
             }
 
             item {
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 8.dp),
+                    Modifier
+                        .entrance(play = entrance, index = 1, from = EntranceFrom.START, distance = 12.dp)
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -138,28 +151,41 @@ fun HistoryScreen(
 
             if (snapshots.isEmpty()) {
                 item {
-                    EmptyPanel(
-                        title = "Belum ada versi lain",
-                        body = "Versi dibuat saat naskah dibuka, setiap dua menit saat menulis, dan saat kamu menekan +.",
-                        actionLabel = "Simpan versi sekarang",
-                        onAction = { store.manualSnapshot(chapterId) },
-                    )
+                    Box(Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.TOP, distance = 18.dp)) {
+                        EmptyPanel(
+                            title = "Belum ada versi lain",
+                            body = "Versi dibuat saat naskah dibuka, setiap dua menit saat menulis, dan saat kamu menekan +.",
+                            actionLabel = "Simpan versi sekarang",
+                            onAction = { store.manualSnapshot(chapterId) },
+                        )
+                    }
                 }
             } else {
-                items(snapshots, key = { it.id }) { snapshot ->
-                    VersionCard(
-                        label = when (snapshot.kind) {
-                            "manual" -> "MANUAL"
-                            "sebelum-pulih" -> "SEBELUM PULIH"
-                            "sebelum-ganti" -> "SEBELUM GANTI"
-                            else -> "OTOMATIS"
-                        },
-                        time = "${Text.shortDate(snapshot.createdAt)} · ${Text.timeOnly(snapshot.createdAt)}",
-                        words = Text.wordCount(snapshot.body),
-                        body = snapshot.body,
-                        accent = false,
-                        onClick = { selected = snapshot },
-                    )
+                itemsIndexed(snapshots, key = { _, snapshot -> snapshot.id }) { index, snapshot ->
+                    Box(
+                        Modifier.entrance(
+                            play = entrance,
+                            index = index + 2,
+                            from = EntranceFrom.TOP,
+                            distance = 18.dp,
+                            durationMillis = 280,
+                            staggerMillis = 34,
+                        ),
+                    ) {
+                        VersionCard(
+                            label = when (snapshot.kind) {
+                                "manual" -> "MANUAL"
+                                "sebelum-pulih" -> "SEBELUM PULIH"
+                                "sebelum-ganti" -> "SEBELUM GANTI"
+                                else -> "OTOMATIS"
+                            },
+                            time = "${Text.shortDate(snapshot.createdAt)} · ${Text.timeOnly(snapshot.createdAt)}",
+                            words = Text.wordCount(snapshot.body),
+                            body = snapshot.body,
+                            accent = false,
+                            onClick = { selected = snapshot },
+                        )
+                    }
                 }
             }
         }
@@ -249,7 +275,10 @@ private fun SnapshotDialog(
         Surface(
             color = colors.surface,
             shape = RoundedCornerShape(20.dp),
-            modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp),
+            modifier = Modifier
+                .entrance(from = EntranceFrom.BOTTOM, distance = 18.dp, durationMillis = 240)
+                .fillMaxWidth()
+                .heightIn(max = 620.dp),
         ) {
             Column(Modifier.padding(18.dp)) {
                 Text("Bandingkan versi", style = MaterialTheme.typography.titleLarge, color = colors.ink)

@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,11 +52,15 @@ import id.tinta.app.data.Chapter
 import id.tinta.app.data.TintaStore
 import id.tinta.app.ui.components.ConfirmDialog
 import id.tinta.app.ui.components.EmptyPanel
+import id.tinta.app.ui.components.EntranceFrom
 import id.tinta.app.ui.components.ShakeBox
 import id.tinta.app.ui.components.UndoSnackbar
 import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TagPill
 import id.tinta.app.ui.components.TintaTopBar
+import id.tinta.app.ui.components.entrance
+import id.tinta.app.ui.components.rememberEntranceGate
+import id.tinta.app.ui.components.rememberMotionEnabled
 import id.tinta.app.ui.theme.LocalTintaColors
 import id.tinta.app.ui.theme.TintaColors
 import id.tinta.app.util.Text
@@ -83,6 +87,8 @@ fun SearchScreen(
     val data by store.state.collectAsStateWithLifecycle()
     val colors = LocalTintaColors.current
     val context = LocalContext.current
+    val motion = rememberMotionEnabled()
+    val entrance = rememberEntranceGate(motion, maxIndex = 3, staggerMillis = 36)
     var query by remember { mutableStateOf("") }
     var replacement by remember { mutableStateOf("") }
     var caseSensitive by remember { mutableStateOf(false) }
@@ -172,6 +178,14 @@ fun SearchScreen(
             .take(MAX_HITS)
     }
     val total = hits.sumOf { it.count }
+    // Hasil muncul satu per satu setiap kata kunci atau filter berubah.
+    val resultGate = rememberEntranceGate(
+        animate = motion,
+        key = Triple(debouncedQuery, tagFilter, bookFilter),
+        maxIndex = 9,
+        durationMillis = 260,
+        staggerMillis = 34,
+    )
 
     Scaffold(
         containerColor = colors.bg,
@@ -211,13 +225,23 @@ fun SearchScreen(
                     label = "Kata atau pola",
                     placeholder = "Cari di semua naskah",
                     clearable = true,
+                    modifier = Modifier.entrance(
+                        play = entrance,
+                        index = 0,
+                        from = EntranceFrom.TOP,
+                        distance = 26.dp,
+                        durationMillis = 300,
+                    ),
                     // X mengosongkan kata kunci dan langsung memperlihatkan hasil lagi.
                     onClear = { debouncedQuery = "" },
                 )
             }
             item {
                 Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    modifier = Modifier
+                        .entrance(play = entrance, index = 1, from = EntranceFrom.TOP, distance = 18.dp, durationMillis = 280, staggerMillis = 36)
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -252,7 +276,9 @@ fun SearchScreen(
 
             if (allTags.isNotEmpty()) {
                 item {
-                    Column {
+                    Column(
+                        Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.TOP, distance = 16.dp, durationMillis = 280, staggerMillis = 36),
+                    ) {
                         Text("Filter tag", style = MaterialTheme.typography.labelSmall, color = colors.muted)
                         Spacer(Modifier.height(6.dp))
                         Row(
@@ -277,13 +303,18 @@ fun SearchScreen(
             if (invalid) {
                 item {
                     // Pola baru yang salah memicu getar sekali, agar mata tertuju ke pesan.
-                    ShakeBox(shake = invalidShake) {
-                        Text(
-                            if (zeroWidth) "Pola tidak boleh cocok dengan teks kosong, misalnya .*"
-                            else "Pola regex tidak valid. Periksa tanda kurung dan garis miring.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.danger,
-                        )
+                    Box(
+                        Modifier.entrance(play = resultGate, index = 0, from = EntranceFrom.TOP, distance = 14.dp, durationMillis = 240,
+                            staggerMillis = 34),
+                    ) {
+                        ShakeBox(shake = invalidShake) {
+                            Text(
+                                if (zeroWidth) "Pola tidak boleh cocok dengan teks kosong, misalnya .*"
+                                else "Pola regex tidak valid. Periksa tanda kurung dan garis miring.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.danger,
+                            )
+                        }
                     }
                 }
             } else if (tagOnly) {
@@ -292,22 +323,27 @@ fun SearchScreen(
                         "${tagBooks.size} buku berlabel “$tagFilter”. Ketuk kata kunci untuk mencari di dalamnya.",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.muted,
+                        modifier = Modifier.entrance(play = resultGate, index = 0, from = EntranceFrom.TOP, distance = 12.dp, durationMillis = 240, staggerMillis = 34),
                     )
                 }
                 if (tagBooks.isEmpty()) {
                     item {
-                        EmptyPanel(
-                            title = "Tidak ada buku dengan tag ini",
-                            body = "Tambahkan tag itu ke sebuah buku lewat menu Ubah buku.",
-                        )
+                        Box(Modifier.entrance(play = resultGate, index = 1, from = EntranceFrom.TOP, distance = 16.dp, durationMillis = 240, staggerMillis = 34)) {
+                            EmptyPanel(
+                                title = "Tidak ada buku dengan tag ini",
+                                body = "Tambahkan tag itu ke sebuah buku lewat menu Ubah buku.",
+                            )
+                        }
                     }
                 } else {
-                    items(tagBooks, key = { "tag-" + it.id }) { book ->
+                    itemsIndexed(tagBooks, key = { _, book -> "tag-" + book.id }) { index, book ->
                         val chapters = data.chapters.filter {
                             it.bookId == book.id && it.deletedAt == null
                         }
                         Column(
                             Modifier
+                                .entrance(play = resultGate, index = index + 1, from = EntranceFrom.TOP, distance = 16.dp, durationMillis = 240,
+                                    staggerMillis = 34)
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(colors.surface)
@@ -330,20 +366,24 @@ fun SearchScreen(
                         "$total kecocokan di ${hits.size} naskah",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.muted,
+                        modifier = Modifier.entrance(play = resultGate, index = 0, from = EntranceFrom.TOP, distance = 12.dp, durationMillis = 240, staggerMillis = 34),
                     )
                 }
             } else {
                 item {
-                    EmptyPanel(
-                        title = "Cari di seluruh pustaka",
-                        body = "Ketik kata untuk menemukan naskah. Nyalakan regex atau bedakan huruf besar-kecil bila perlu.",
-                    )
+                    Box(Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.TOP, distance = 18.dp)) {
+                        EmptyPanel(
+                            title = "Cari di seluruh pustaka",
+                            body = "Ketik kata untuk menemukan naskah. Nyalakan regex atau bedakan huruf besar-kecil bila perlu.",
+                        )
+                    }
                 }
             }
 
             if (query.isNotBlank() && !invalid) {
                 item {
                     Row(
+                        modifier = Modifier.entrance(play = resultGate, index = 1, from = EntranceFrom.TOP, distance = 14.dp, durationMillis = 240, staggerMillis = 34),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -370,10 +410,18 @@ fun SearchScreen(
                 }
             }
 
-            items(hits, key = { it.chapter.id }) { hit ->
+            itemsIndexed(hits, key = { _, hit -> hit.chapter.id }) { index, hit ->
                 val book = data.books.firstOrNull { it.id == hit.chapter.bookId }
                 Column(
                     modifier = Modifier
+                        .entrance(
+                            play = resultGate,
+                            index = index + 2,
+                            from = EntranceFrom.TOP,
+                            distance = 16.dp,
+                            durationMillis = 260,
+                            staggerMillis = 34,
+                        )
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(13.dp))
                         .background(colors.surface)
