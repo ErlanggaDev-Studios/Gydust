@@ -1,0 +1,497 @@
+import { useRef, useState } from "react";
+import { CloudOff } from "lucide-react";
+import { TopBar } from "../components/TopBar";
+import {
+  EASE_OUT,
+  EASE_SOFT,
+  EASE_STANDARD,
+  entranceStyle,
+  useEntranceGate,
+  useReducedMotion,
+} from "../lib/motion";
+import { back } from "../lib/router";
+import { useStore } from "../lib/store";
+import {
+  PROVIDERS,
+  SYNCHRONIZED_PROVIDERS,
+  oauthRedirectUri,
+  online,
+  providerInfo,
+  pullSync,
+  pushSync,
+  startOAuth,
+  syncNow,
+  testSync,
+} from "../lib/sync";
+import { relative } from "../lib/text";
+import { toast } from "../lib/toast";
+import type { SyncProviderKey } from "../lib/types";
+
+function Field({
+  label,
+  value,
+  onChange,
+  placeholder,
+  type = "text",
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  type?: string;
+}) {
+  return (
+    <label className="field">
+      <span className="field-label">{label}</span>
+      <input
+        className="input"
+        type={type}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        autoComplete="off"
+        spellCheck={false}
+      />
+    </label>
+  );
+}
+
+function SwitchRow({
+  title,
+  detail,
+  checked,
+  onChange,
+}: {
+  title: string;
+  detail: string;
+  checked: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <label className="switch-row">
+      <span className="switch-text">
+        <span className="switch-title">{title}</span>
+        <span className="switch-detail">{detail}</span>
+      </span>
+      <input
+        type="checkbox"
+        className="switch"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+    </label>
+  );
+}
+
+export function SyncScreen() {
+  const { data, getData, updateSync, applySync } = useStore();
+  const settings = data.settings.sync;
+  const provider = providerInfo(settings.provider);
+  const reduced = useReducedMotion();
+  const play = useEntranceGate(
+    {
+      key: `sync-${settings.provider}`,
+      maxIndex: 4,
+      duration: 260,
+      stagger: 12,
+      delay: 20,
+      tail: 60,
+    },
+    reduced,
+  );
+  const [running, setRunning] = useState(false);
+  const [message, setMessage] = useState("");
+  const runningRef = useRef(false);
+
+  const update = (patch: Partial<typeof settings>) => updateSync(patch);
+  const slee = (index: number, spec: Parameters<typeof entranceStyle>[1]) =>
+    reduced
+      ? undefined
+      : entranceStyle(play, {
+          index: Math.min(index, 4),
+          from: "END",
+          maxIndex: 4,
+          stagger: 12,
+          delay: 20,
+          ...spec,
+        });
+
+  const selectProvider = (key: SyncProviderKey) => {
+    if (key === settings.provider) return;
+    setMessage("");
+    update({
+      enabled: key !== "off",
+      provider: key,
+      accessToken: "",
+      refreshToken: "",
+      tokenExpiresAt: 0,
+      lastError: "",
+    });
+  };
+
+  const run = async (action: () => Promise<string>) => {
+    if (runningRef.current) return;
+    runningRef.current = true;
+    setRunning(true);
+    setMessage("");
+    try {
+      if (!(await online())) throw new Error("Kamu sedang offline. Periksa koneksi internet.");
+      const result = await action();
+      setMessage(result);
+    } catch (error) {
+      const text = error instanceof Error ? error.message : "Sinkronisasi gagal.";
+      setMessage("");
+      toast(text, "danger");
+    } finally {
+      runningRef.current = false;
+      setRunning(false);
+    }
+  };
+
+  const connect = async (which: "drive" | "dropbox") => {
+    try {
+      await startOAuth(which, settings);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Sambungan gagal.", "danger");
+    }
+  };
+
+  const errorText = message || settings.lastError;
+  const showScheduling = SYNCHRONIZED_PROVIDERS.includes(settings.provider);
+  const redirectUri = oauthRedirectUri();
+
+  return (
+    <div className="page page--medium">
+      <TopBar
+        title="Sinkronisasi"
+        subtitle={settings.enabled ? provider.label : "Nonaktif"}
+        onBack={() => back()}
+      />
+
+      <div className="page-body stack">
+        <section
+          className="card card--pad settings-banner enter"
+          style={slee(0, { from: "END", distance: 12, duration: 280, easing: EASE_OUT })}
+        >
+          <h2 className="banner-title">Cadanganmu, tempatmu sendiri.</h2>
+          <p className="banner-text">
+            Tinta mengunggah satu berkas JSON ke Google Drive, Dropbox, WebDAV, repo GitHub privat, atau perangkat
+            lain di Wi-Fi yang sama. Tidak ada server Tinta dan tidak ada akun Tinta.
+          </p>
+        </section>
+
+        <h2
+          className="section-label enter"
+          style={slee(1, { from: "END", distance: 6, duration: 180, easing: EASE_STANDARD })}
+        >
+          PENYEDIA
+        </h2>
+        <section
+          className="card card--pad enter"
+          style={slee(2, { from: "END", distance: 10, duration: 240, easing: EASE_SOFT })}
+        >
+          <div className="chips-row">
+            {PROVIDERS.map((option) => (
+              <button
+                key={option.key}
+                type="button"
+                className={`chip${settings.provider === option.key ? " chip--selected" : ""}`}
+                onClick={() => selectProvider(option.key)}
+                aria-pressed={settings.provider === option.key}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <p className="hint provider-hint">{provider.description}</p>
+        </section>
+
+        {settings.provider === "webdav" ? (
+          <>
+            <h2
+              className="section-label enter"
+              style={slee(3, { from: "END", distance: 6, duration: 180, easing: EASE_STANDARD })}
+            >
+              WEBDAV
+            </h2>
+            <section
+              className="card card--pad stack-sm enter"
+              style={slee(4, { from: "END", distance: 10, duration: 240, easing: EASE_SOFT })}
+            >
+              <Field
+                label="Alamat berkas"
+                value={settings.webdavUrl}
+                onChange={(value) => update({ webdavUrl: value.trim() })}
+                placeholder="https://cloud.example.com/remote.php/dav/files/nama/Tinta/tinta.json"
+              />
+              <Field
+                label="Nama pengguna"
+                value={settings.webdavUser}
+                onChange={(value) => update({ webdavUser: value.trim() })}
+              />
+              <Field
+                label="Kata sandi aplikasi"
+                type="password"
+                value={settings.webdavPassword}
+                onChange={(value) => update({ webdavPassword: value })}
+              />
+              <p className="hint">
+                Pakai kata sandi aplikasi dari pengaturan server, bukan kata sandi akun. Berkas dibuat sendiri bila
+                foldernya sudah ada. Di web, server WebDAV harus mengizinkan CORS dari situs ini.
+              </p>
+            </section>
+          </>
+        ) : null}
+
+        {settings.provider === "github" ? (
+          <>
+            <h2
+              className="section-label enter"
+              style={slee(3, { from: "END", distance: 6, duration: 180, easing: EASE_STANDARD })}
+            >
+              GITHUB
+            </h2>
+            <section
+              className="card card--pad stack-sm enter"
+              style={slee(4, { from: "END", distance: 10, duration: 240, easing: EASE_SOFT })}
+            >
+              <Field
+                label="Repo (pemilik/nama)"
+                value={settings.githubRepo}
+                onChange={(value) => update({ githubRepo: value.trim() })}
+                placeholder="namamu/tinta-cadangan"
+              />
+              <div className="field-row">
+                <Field
+                  label="Berkas"
+                  value={settings.githubPath}
+                  onChange={(value) => update({ githubPath: value.trim() })}
+                />
+                <Field
+                  label="Cabang"
+                  value={settings.githubBranch}
+                  onChange={(value) => update({ githubBranch: value.trim() })}
+                />
+              </div>
+              <Field
+                label="Token akses"
+                type="password"
+                value={settings.githubToken}
+                onChange={(value) => update({ githubToken: value.trim() })}
+              />
+              <p className="hint">
+                Buat token halus dengan izin Contents: Read and write untuk satu repo privat. Token hanya tersimpan
+                di peramban ini.
+              </p>
+            </section>
+          </>
+        ) : null}
+
+        {settings.provider === "drive" || settings.provider === "dropbox" ? (
+          <>
+            <h2
+              className="section-label enter"
+              style={slee(3, { from: "END", distance: 6, duration: 180, easing: EASE_STANDARD })}
+            >
+              {settings.provider === "drive" ? "GOOGLE DRIVE" : "DROPBOX"}
+            </h2>
+            <section
+              className="card card--pad stack-sm enter"
+              style={slee(4, { from: "END", distance: 10, duration: 240, easing: EASE_SOFT })}
+            >
+              <Field
+                label={settings.provider === "drive" ? "Client ID" : "App key"}
+                value={settings.clientId}
+                onChange={(value) => update({ clientId: value.trim() })}
+              />
+              <Field
+                label={settings.provider === "drive" ? "Client secret" : "App secret (opsional)"}
+                type="password"
+                value={settings.clientSecret}
+                onChange={(value) => update({ clientSecret: value.trim() })}
+              />
+              <p className="hint">
+                {settings.provider === "drive"
+                  ? `Buat OAuth client tipe Web application di Google Cloud Console, aktifkan Google Drive API, lalu tambahkan ${redirectUri} di Authorized redirect URIs. Tinta hanya meminta folder aplikasi.`
+                  : `Buat app di Dropbox App Console dengan izin files.content.read dan files.content.write, lalu tambahkan ${redirectUri} di Redirect URIs.`}
+              </p>
+              {!settings.refreshToken ? (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-block"
+                  disabled={!settings.clientId.trim() || running}
+                  onClick={() => void connect(settings.provider === "drive" ? "drive" : "dropbox")}
+                >
+                  Sambungkan akun
+                </button>
+              ) : (
+                <div className="status-row">
+                  <span className="status-ok">Akun tersambung</span>
+                  <button
+                    type="button"
+                    className="btn btn-danger-text btn-sm"
+                    onClick={() => {
+                      update({
+                        accessToken: "",
+                        refreshToken: "",
+                        tokenExpiresAt: 0,
+                        lastError: "",
+                      });
+                      toast("Akun dilepas.");
+                    }}
+                  >
+                    Lepas
+                  </button>
+                </div>
+              )}
+              <p className="hint">
+                Sambungan memakai PKCE dan dialihkan kembali ke halaman ini. Di web, token disimpan di localStorage
+                peramban ini.
+              </p>
+            </section>
+          </>
+        ) : null}
+
+        {settings.provider === "lan" ? (
+          <>
+            <h2
+              className="section-label enter"
+              style={slee(3, { from: "END", distance: 6, duration: 180, easing: EASE_STANDARD })}
+            >
+              JARINGAN LOKAL
+            </h2>
+            <section
+              className="card card--pad enter"
+              style={slee(4, { from: "END", distance: 10, duration: 240, easing: EASE_SOFT })}
+            >
+              <div className="offline-title">
+                <CloudOff size={19} />
+                <h3 className="card-title">Hanya di aplikasi Android</h3>
+              </div>
+              <p className="card-text">
+                Sinkronisasi Wi-Fi langsung membutuhkan soket TCP dan pencarian perangkat (NSD). Peramban tidak bisa
+                membuka soket atau mencari perangkat di jaringan lokal.
+              </p>
+              <p className="hint">
+                Di web, gunakan WebDAV, GitHub, Google Drive, atau Dropbox. Atau simpan dan pulihkan berkas cadangan
+                JSON lewat Setelan → Data.
+              </p>
+            </section>
+          </>
+        ) : null}
+
+        {showScheduling ? (
+          <>
+            <h2
+              className="section-label enter"
+              style={slee(5, { from: "END", distance: 6, duration: 180, easing: EASE_STANDARD })}
+            >
+              JADWAL
+            </h2>
+            <section
+              className="card card--pad stack-sm enter"
+              style={slee(6, { from: "END", distance: 10, duration: 240, easing: EASE_SOFT })}
+            >
+              <SwitchRow
+                title="Unggah saat aplikasi ditutup"
+                detail={`Cadangan JSON dikirim diam-diam ke ${provider.label}.`}
+                checked={settings.uploadOnClose}
+                onChange={(value) => update({ uploadOnClose: value })}
+              />
+              <SwitchRow
+                title="Tarik dan gabung saat dibuka"
+                detail="Perubahan dari perangkat lain diambil tanpa menimpa tulisan lokal."
+                checked={settings.mergeOnOpen}
+                onChange={(value) => update({ mergeOnOpen: value })}
+              />
+              <div className="sync-meta-row">
+                <span className="hint">
+                  {settings.lastSyncAt > 0
+                    ? `Sinkron terakhir: ${relative(settings.lastSyncAt)}`
+                    : "Belum pernah sinkron"}
+                </span>
+                <span className="sync-free">Gratis, tanpa server Tinta</span>
+              </div>
+              <div className="button-row button-row--2">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={running}
+                  onClick={() =>
+                    void run(() => syncNow(settings, getData, applySync, updateSync))
+                  }
+                >
+                  Sinkronkan
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={running}
+                  onClick={() => void run(() => testSync(settings, updateSync))}
+                >
+                  Uji
+                </button>
+              </div>
+              <div className="button-row button-row--2">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={running}
+                  onClick={() => void run(() => pushSync(settings, getData(), updateSync))}
+                >
+                  Unggah
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={running}
+                  onClick={() => void run(() => pullSync(settings, applySync, updateSync))}
+                >
+                  Unduh &amp; gabung
+                </button>
+              </div>
+            </section>
+
+            {running || errorText ? (
+              <section
+                className="card card--pad status-card enter"
+                style={slee(7, { from: "END", distance: 8, duration: 220, easing: EASE_STANDARD })}
+              >
+                <p className={`status-text${running ? "" : " status-text--danger"}`}>
+                  {running ? "Menyinkronkan…" : errorText}
+                </p>
+              </section>
+            ) : null}
+
+            <div
+              className="enter"
+              style={slee(8, { from: "END", distance: 8, duration: 220, easing: EASE_STANDARD })}
+            >
+              <button
+                type="button"
+                className="btn btn-danger btn-block"
+                onClick={() => {
+                  update({ enabled: false, provider: "off", lastError: "" });
+                  setMessage("");
+                  toast("Sinkronisasi dimatikan. Data lokal tetap ada.");
+                }}
+              >
+                Matikan sinkronisasi
+              </button>
+              <p className="hint sync-warning">
+                Kata sandi dan token disimpan tanpa enkripsi di penyimpanan peramban, sama seperti naskahmu. Jangan
+                pakai perangkat bersama.
+              </p>
+            </div>
+          </>
+        ) : null}
+
+        {settings.provider === "off" ? (
+          <p className="hint">Pilih penyedia untuk mulai menyinkronkan. Tidak ada data yang dikirim saat Nonaktif.</p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+export { back };

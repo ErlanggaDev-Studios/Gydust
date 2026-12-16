@@ -1,94 +1,125 @@
-import type { Doc } from "./types";
+/**
+ * Pembaca Markdown kecil untuk mesin ekspor. Menghasilkan blok dengan
+ * gaya sebaris (tebal, miring, kode) supaya PDF, DOCX, EPUB, HTML, dan
+ * gambar mempertahankan format naskah.
+ */
 
-export type BlockKind = "h1" | "h2" | "h3" | "p" | "quote";
+export type BlockKind = "h1" | "h2" | "h3" | "p" | "quote" | "bullet" | "rule";
+
+export interface Run {
+  text: string;
+  bold: boolean;
+  italic: boolean;
+  code: boolean;
+}
 
 export interface Block {
   kind: BlockKind;
-  text: string;
+  runs: Run[];
 }
 
-/** Buang penanda Markdown sebaris, sisakan teksnya. */
-function inline(text: string): string {
-  return text
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/(\*\*|__)(.+?)\1/g, "$2")
-    .replace(/(\*|_)(.+?)\1/g, "$2")
-    .replace(/~~(.+?)~~/g, "$1")
-    .replace(/`([^`]+)`/g, "$1")
-    .trim();
+function run(text: string, bold = false, italic = false, code = false): Run {
+  return { text, bold, italic, code };
 }
 
-/**
- * Ubah isi naskah menjadi blok paragraf untuk PDF, DOCX, dan EPUB.
- * Markdown dibaca sebagai judul, kutipan, dan paragraf. Teks biasa
- * dibagi pada baris kosong.
- */
-export function toBlocks(doc: Doc): Block[] {
-  const source = doc.body.replace(/\r\n/g, "\n").trim();
-  if (!source) return [{ kind: "p", text: "" }];
-  if (!doc.markdown) {
-    return source
-      .split(/\n{2,}/)
-      .map((paragraph) => ({ kind: "p" as const, text: paragraph.replace(/\n/g, " ").trim() }))
-      .filter((block) => block.text.length > 0);
+function pushRun(runs: Run[], next: Run): void {
+  if (!next.text) return;
+  const last = runs[runs.length - 1];
+  if (last && last.bold === next.bold && last.italic === next.italic && last.code === next.code) {
+    last.text += next.text;
+  } else {
+    runs.push(next);
   }
+}
 
-  const blocks: Block[] = [];
-  let buffer: string[] = [];
+/** Baca penanda **tebal**, *miring*, ***keduanya***, dan `kode`. */
+export function inlineRuns(source: string): Run[] {
+  const runs: Run[] = [];
+  let bold = false;
+  let italic = false;
+  let code = false;
+  let buffer = "";
   const flush = () => {
-    const text = buffer.join(" ").trim();
-    if (text) blocks.push({ kind: "p", text });
-    buffer = [];
+    if (buffer) {
+      pushRun(runs, run(buffer, bold, italic, code));
+      buffer = "";
+    }
   };
-
-  for (const raw of source.split("\n")) {
-    const line = raw.trimEnd();
-    if (!line.trim()) {
-      flush();
+  let i = 0;
+  while (i < source.length) {
+    const char = source[i];
+    if (char === "\\" && i + 1 < source.length) {
+      buffer += source[i + 1];
+      i += 2;
       continue;
     }
-    if (/^```/.test(line)) {
+    if (!code && source.startsWith("***", i)) {
       flush();
+      bold = !bold;
+      italic = !italic;
+      i += 3;
       continue;
     }
-    const heading = line.match(/^(#{1,3})\s+(.*)$/);
-    if (heading) {
+    if (!code && source.startsWith("**", i)) {
       flush();
-      const kind = (["h1", "h2", "h3"] as const)[heading[1].length - 1];
-      blocks.push({ kind, text: inline(heading[2]) });
+      bold = !bold;
+      i += 2;
       continue;
     }
-    if (/^\s*>/.test(line)) {
+    if (!code && char === "*") {
       flush();
-      blocks.push({ kind: "quote", text: inline(line.replace(/^\s*>\s?/, "")) });
+      italic = !italic;
+      i += 1;
       continue;
     }
-    if (/^\s*([-*+]|\d+[.)])\s+/.test(line)) {
+    if (char === "`") {
       flush();
-      blocks.push({ kind: "p", text: `• ${inline(line.replace(/^\s*([-*+]|\d+[.)])\s+/, ""))}` });
+      code = !code;
+      i += 1;
       continue;
     }
-    if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) {
-      flush();
-      continue;
-    }
-    buffer.push(inline(line));
+    buffer += char;
+    i += 1;
   }
   flush();
-  return blocks.length > 0 ? blocks : [{ kind: "p", text: "" }];
+  if (runs.length === 0) runs.push(run(""));
+  return runs;
 }
 
-/** Pisahkan data URL gambar menjadi MIME dan isi biner. */
-export function imageFromDataUrl(value: string): { mime: string; bytes: Uint8Array } | null {
-  const match = value.match(/^data:([^;,]+);base64,(.*)$/);
-  if (!match) return null;
-  try {
-    const binary = atob(match[2]);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-    return { mime: match[1], bytes };
-  } catch {
-    return null;
+/** Ubah Markdown menjadi blok per baris; baris kosong memisahkan paragraf. */
+export function parseBlocks(markdown: string): Block[] {
+  const blocks: Block[] = [];
+  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+  for (const rawLine of lines) {
+    const line = rawLine.replace(/\s+$/, "");
+    if (!line.trim()) continue;
+    if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) {
+      blocks.push({ kind: "rule", runs: [] });
+      continue;
+    }
+    const heading = /^(#{1,3})\s+(.*)$/.exec(line);
+    if (heading) {
+      const kind = (["h1", "h2", "h3"] as const)[heading[1].length - 1];
+      blocks.push({ kind, runs: inlineRuns(heading[2]) });
+      continue;
+    }
+    if (/^>\s?/.test(line)) {
+      blocks.push({ kind: "quote", runs: inlineRuns(line.replace(/^>\s?/, "")) });
+      continue;
+    }
+    if (/^[-*+]\s+/.test(line)) {
+      blocks.push({ kind: "bullet", runs: inlineRuns(line.replace(/^[-*+]\s+/, "")) });
+      continue;
+    }
+    blocks.push({ kind: "p", runs: inlineRuns(line) });
   }
+  return blocks;
+}
+
+export function plainRuns(runs: Run[]): string {
+  return runs.map((item) => item.text).join("");
+}
+
+export function plainBlock(block: Block): string {
+  return plainRuns(block.runs);
 }

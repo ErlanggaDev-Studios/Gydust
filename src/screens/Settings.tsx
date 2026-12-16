@@ -1,537 +1,903 @@
-import { useRef, useState, useEffect, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  Check,
-  Database,
-  Download,
-  HardDriveDownload,
-  Infinity as InfinityIcon,
-  Keyboard,
-  ShieldCheck,
+  ChevronRight,
+  CloudUpload,
+  FileText,
+  FolderOpen,
+  Plus,
   Trash2,
   Upload,
   X,
 } from "lucide-react";
-import { useStore } from "../lib/store";
-import { PageHeader } from "../components/PageHeader";
-import { ConfirmDialog } from "../components/Modal";
-import { FontPacksSection } from "../components/FontPacksSection";
-import { downloadFile, dateStamp } from "../lib/text";
-import { exportLibrary } from "../lib/export";
+import type { ExportDocument } from "../lib/canvas";
+import { exportJson } from "../lib/backup";
+import { ExportSheet } from "../components/ExportSheet";
+import { TypeToConfirmDialog } from "../components/Modal";
+import { TopBar } from "../components/TopBar";
+import { documentForLibrary } from "../lib/export";
+import {
+  BUNDLED_FONTS,
+  MAX_CUSTOM_FONTS,
+  customFonts,
+  defaultExportFontKey,
+  importCustomFont,
+  removeCustomFont,
+  type ExportFontOption,
+} from "../lib/fonts";
+import {
+  forgetFolder,
+  getFolder,
+  pickFolder,
+  supportsFolderPicker,
+  writeToFolder,
+} from "../lib/folders";
+import {
+  EASE_SOFT,
+  EASE_STANDARD,
+  entranceStyle,
+  useEntranceGate,
+  useReducedMotion,
+} from "../lib/motion";
 import { navigate } from "../lib/router";
+import { useStore } from "../lib/store";
+import { downloadFile, formatNumber, relative } from "../lib/text";
 import { toast } from "../lib/toast";
-import type { FontId, ThemeId } from "../lib/types";
+import type { Settings as SettingsModel, ThemeId } from "../lib/types";
 
-const THEME_OPTIONS: { id: ThemeId; label: string; hint: string }[] = [
-  { id: "paper", label: "Kertas", hint: "Krem hangat" },
-  { id: "sepia", label: "Sepia", hint: "Cokelat tua" },
-  { id: "night", label: "Malam", hint: "Hijau gelap" },
-  { id: "graphite", label: "Grafit", hint: "Abu netral" },
+const THEMES: Array<{ id: ThemeId; label: string; bg: string; ink: string; accent: string }> = [
+  { id: "kertas", label: "Kertas", bg: "#F4EFE4", ink: "#241F18", accent: "#1F6B5A" },
+  { id: "sepia", label: "Sepia", bg: "#EBDFC9", ink: "#2A2117", accent: "#7A5A2E" },
+  { id: "malam", label: "Malam", bg: "#121616", ink: "#EDE7DA", accent: "#7FC1AE" },
+  { id: "grafit", label: "Grafit", bg: "#1B1D1F", ink: "#ECECEC", accent: "#9CC7BB" },
 ];
 
-const FONT_OPTIONS: { id: FontId; label: string; hint: string; sample: string }[] = [
-  { id: "serif", label: "Serif", hint: "Newsreader", sample: "Aa" },
-  { id: "sans", label: "Sans", hint: "Instrument Sans", sample: "Aa" },
-  { id: "mono", label: "Mono", hint: "Mesin tik", sample: "Aa" },
-];
+function SettingsSection({
+  label,
+  labelIndex,
+  cardIndex,
+  play,
+  reduced,
+  children,
+}: {
+  label: string;
+  labelIndex: number;
+  cardIndex: number;
+  play: boolean;
+  reduced: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <h2
+        className="section-label enter"
+        style={
+          reduced
+            ? undefined
+            : entranceStyle(play, {
+                index: Math.min(labelIndex, 6),
+                from: "START",
+                distance: 6,
+                duration: 180,
+                easing: EASE_STANDARD,
+                maxIndex: 6,
+                stagger: 10,
+              })
+        }
+      >
+        {label}
+      </h2>
+      <section
+        className="card card--pad settings-card enter"
+        style={
+          reduced
+            ? undefined
+            : entranceStyle(play, {
+                index: Math.min(cardIndex, 6),
+                from: "TOP",
+                distance: 8,
+                duration: 230,
+                easing: EASE_SOFT,
+                maxIndex: 6,
+                stagger: 10,
+              })
+        }
+      >
+        {children}
+      </section>
+    </>
+  );
+}
+
+function SwitchRow({
+  title,
+  detail,
+  checked,
+  onChange,
+  disabled = false,
+}: {
+  title: string;
+  detail: string;
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <label className={`switch-row${disabled ? " switch-row--disabled" : ""}`}>
+      <span className="switch-text">
+        <span className="switch-title">{title}</span>
+        <span className="switch-detail">{detail}</span>
+      </span>
+      <input
+        type="checkbox"
+        className="switch"
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+    </label>
+  );
+}
+
+function SliderRow({
+  label,
+  value,
+  display,
+  min,
+  max,
+  step,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  display: string;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label className="slider-row">
+      <span className="slider-head">
+        <span className="field-label">{label}</span>
+        <span className="slider-value">{display}</span>
+      </span>
+      <input
+        type="range"
+        className="slider"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+    </label>
+  );
+}
 
 export function SettingsScreen() {
-  const { data, actions } = useStore();
+  const store = useStore();
+  const {
+    data,
+    updateSettings,
+    updateProfile,
+    addPhrase,
+    removePhrase,
+    importData,
+    resetAll,
+  } = store;
   const settings = data.settings;
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [pendingImport, setPendingImport] = useState<{ name: string; raw: string } | null>(null);
-  const [importError, setImportError] = useState<string | null>(null);
-  const [resetOpen, setResetOpen] = useState(false);
-  const [newPhrase, setNewPhrase] = useState("");
-  const [goalDraft, setGoalDraft] = useState(String(settings.dailyGoal));
   const profile = settings.profile;
+  const reduced = useReducedMotion();
+  const play = useEntranceGate(
+    { key: "settings", maxIndex: 6, duration: 240, stagger: 10, tail: 50 },
+    reduced,
+  );
+  const [allCustom, setAllCustom] = useState<ExportFontOption[]>([]);
+  const [userFonts, setUserFonts] = useState<ExportFontOption[]>([]);
+  const [newPhrase, setNewPhrase] = useState("");
+  const [backupDone, setBackupDone] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [exportDoc, setExportDoc] = useState<ExportDocument | null>(null);
+  const [folderBusy, setFolderBusy] = useState(false);
+  const importBackupRef = useRef<HTMLInputElement>(null);
+  const importFontRef = useRef<HTMLInputElement>(null);
+  const backupDoneTimer = useRef(0);
 
-  useEffect(() => {
-    setGoalDraft(String(settings.dailyGoal));
-  }, [settings.dailyGoal]);
-
-  const exportBackup = () => {
-    const payload = {
-      app: "tinta",
-      exportedAt: new Date().toISOString(),
-      ...data,
-    };
-    downloadFile(
-      `tinta-cadangan-${dateStamp()}.json`,
-      JSON.stringify(payload, null, 2),
-      "application/json",
-    );
-    toast("Cadangan lengkap diekspor.", "success");
-  };
-
-  const onFile = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    setImportError(null);
+  const refreshFonts = async () => {
     try {
-      const raw = await file.text();
-      setPendingImport({ name: file.name, raw });
+      const custom = await customFonts();
+      setAllCustom(custom);
+      setUserFonts(custom);
     } catch {
-      setImportError("Berkas tidak bisa dibaca.");
+      setAllCustom([]);
+      setUserFonts([]);
     }
   };
 
-  const addPhrase = (event: React.FormEvent) => {
-    event.preventDefault();
-    const value = newPhrase.trim();
-    if (!value) return;
-    actions.updateSettings({ phrases: [...settings.phrases, value].slice(0, 40) });
-    setNewPhrase("");
-    toast("Frasa ditambahkan.", "success");
+  useEffect(() => {
+    void refreshFonts();
+  }, []);
+
+  useEffect(() => {
+    return () => window.clearTimeout(backupDoneTimer.current);
+  }, []);
+
+  const trashCount = data.chapters.filter((chapter) => chapter.deletedAt !== null).length;
+  const folderSupported = useMemo(() => supportsFolderPicker(), []);
+
+  const syncStatus = (() => {
+    const sync = settings.sync;
+    if (!sync.enabled || sync.provider === "off") return "Belum aktif";
+    if (sync.lastError) return `Gagal: ${sync.lastError}`;
+    if (sync.lastSyncAt > 0) return `Sinkron terakhir: ${relative(sync.lastSyncAt)}`;
+    return "Aktif, belum pernah sinkron";
+  })();
+
+  const backupNow = async () => {
+    const json = exportJson(data);
+    const filename = `tinta-cadangan-${new Date().toISOString().slice(0, 10)}.json`;
+    try {
+      const handle = await getFolder("backup");
+      let savedToFolder = false;
+      if (handle) {
+        const written = await writeToFolder("backup", filename, json, handle);
+        savedToFolder = written !== null;
+      }
+      if (!savedToFolder) downloadFile(filename, json, "application/json");
+      updateSettings({ lastBackupAt: Date.now() });
+      setBackupDone(true);
+      window.clearTimeout(backupDoneTimer.current);
+      backupDoneTimer.current = window.setTimeout(() => setBackupDone(false), 1200);
+      toast(savedToFolder ? `Cadangan tersimpan di folder ${settings.backupFolder}.` : "Cadangan JSON tersimpan.", "success");
+    } catch {
+      toast("Gagal menyimpan cadangan.", "danger");
+    }
   };
 
-  return (
-    <div className="settings-screen">
-      <PageHeader
-        eyebrow="Kendali penuh"
-        title="Setelan"
-        subtitle="Atur tampilan menulis, target harian, dan cadangan. Tidak ada opsi yang dikunci di balik pembayaran."
-      />
+  const chooseBackupFolder = async () => {
+    if (folderBusy) return;
+    if (!folderSupported) {
+      toast("Peramban ini tidak mendukung folder cadangan otomatis.", "danger");
+      return;
+    }
+    setFolderBusy(true);
+    try {
+      const handle = await pickFolder("backup");
+      if (!handle) return;
+      updateSettings({ autoBackup: true, backupFolder: handle.name, backupDocUri: "tinta-cadangan.json" });
+      const written = await writeToFolder("backup", "tinta-cadangan.json", exportJson(data), handle);
+      if (written) {
+        updateSettings({ lastBackupAt: Date.now() });
+        toast("Cadangan otomatis aktif.", "success");
+      } else {
+        toast("Folder dipilih, tetapi cadangan belum bisa ditulis.", "danger");
+      }
+    } finally {
+      setFolderBusy(false);
+    }
+  };
 
-      <section className="settings-section">
-        <header className="settings-head">
-          <h2>Profil penulis</h2>
-          <p className="hint">
-            Nama pena dipakai sebagai penulis di sampul dan berkas ekspor buku yang belum punya nama
-            penulis sendiri.
+  const backupToFolderNow = async () => {
+    if (!settings.backupFolder) {
+      toast("Pilih folder cadangan dulu.");
+      return;
+    }
+    const written = await writeToFolder("backup", "tinta-cadangan.json", exportJson(data));
+    if (written) {
+      updateSettings({ lastBackupAt: Date.now(), backupDocUri: written });
+      toast(`Cadangan tersimpan di folder ${settings.backupFolder}.`, "success");
+    } else {
+      toast("Cadangan gagal ditulis. Periksa izin folder.", "danger");
+    }
+  };
+
+  const toggleAutoBackup = async (value: boolean) => {
+    if (!value) {
+      updateSettings({ autoBackup: false });
+      toast("Cadangan otomatis dimatikan.");
+      return;
+    }
+    if (!folderSupported) {
+      toast("Peramban ini tidak mendukung folder cadangan otomatis. Pakai Cadangkan JSON.", "danger");
+      return;
+    }
+    if (!settings.backupFolder) {
+      await chooseBackupFolder();
+      return;
+    }
+    const handle = await getFolder("backup");
+    if (!handle) {
+      await chooseBackupFolder();
+      return;
+    }
+    updateSettings({ autoBackup: true });
+    await backupToFolderNow();
+  };
+
+  const chooseExportFolder = async () => {
+    if (!folderSupported) {
+      toast("Peramban ini tidak mendukung folder ekspor. Berkas diunduh ke folder Unduhan.", "danger");
+      return;
+    }
+    const handle = await pickFolder("export");
+    if (!handle) return;
+    updateSettings({ exportFolder: handle.name });
+    toast(`Folder ekspor: ${handle.name}.`, "success");
+  };
+
+  const removeExportFolder = async () => {
+    await forgetFolder("export");
+    updateSettings({ exportFolder: "" });
+    toast("Folder ekspor dilepas.");
+  };
+
+  const handleImportFonts = async (files: FileList) => {
+    let imported = 0;
+    let duplicates = 0;
+    let failed = 0;
+    let lastError = "";
+    for (const file of Array.from(files)) {
+      try {
+        const result = await importCustomFont(file);
+        if (result.duplicate) duplicates += 1;
+        else imported += 1;
+      } catch (error) {
+        failed += 1;
+        lastError = error instanceof Error ? error.message : "Font tidak bisa diimpor.";
+      }
+    }
+    await refreshFonts();
+    const parts: string[] = [];
+    if (imported > 0) parts.push(`${imported} font ditambahkan`);
+    if (duplicates > 0) parts.push(`${duplicates} sudah ada`);
+    if (failed > 0) parts.push(`${failed} gagal`);
+    toast(parts.length > 0 ? `${parts.join(", ")}.` : "Tidak ada font yang diimpor.", failed > 0 && imported === 0 ? "danger" : "info");
+    if (failed > 0 && lastError) toast(lastError, "danger");
+  };
+
+  const handleRemoveFont = async (font: ExportFontOption) => {
+    try {
+      await removeCustomFont(font.key);
+      if (settings.exportFont === font.key) updateSettings({ exportFont: "ask" });
+      if (settings.editorFontKey === font.key) updateSettings({ editorFontKey: "" });
+      await refreshFonts();
+      toast(`Font ${font.label} dihapus.`);
+    } catch {
+      toast("Font tidak bisa dihapus.", "danger");
+    }
+  };
+
+  const addNewPhrase = () => {
+    const value = newPhrase.trim();
+    if (!value) return;
+    if (addPhrase(value)) {
+      setNewPhrase("");
+      toast("Frasa ditambahkan.", "success");
+    } else {
+      toast("Frasa sudah ada atau sudah mencapai batas 20.", "info");
+    }
+  };
+
+  const handleBackupFile = async (file: File) => {
+    try {
+      const text = await file.text();
+      importData(text);
+      toast("Cadangan dipulihkan.", "success");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Berkas cadangan tidak bisa dibaca.", "danger");
+    }
+  };
+
+  const sectionProps = { play, reduced };
+
+  return (
+    <div className="page page--medium">
+      <TopBar title="Setelan" subtitle="Semua terbuka" onBack={() => navigate("pustaka")} />
+
+      <div className="page-body settings-layout">
+        <section
+          className="card card--pad settings-banner enter"
+          style={
+            reduced
+              ? undefined
+              : entranceStyle(play, {
+                  index: 0,
+                  from: "START",
+                  distance: 12,
+                  duration: 280,
+                  easing: EASE_SOFT,
+                  maxIndex: 6,
+                  stagger: 10,
+                })
+          }
+        >
+          <h2 className="banner-title">Gratis selamanya. Bukan uji coba.</h2>
+          <p className="banner-text">
+            Riwayat, pencarian, Markdown, ekspor, dan seluruh tema terbuka tanpa akun, iklan, atau kunci fitur.
           </p>
-        </header>
-        <div className="profile-fields">
+        </section>
+
+        <SettingsSection label="PROFIL PENULIS" labelIndex={1} cardIndex={2} {...sectionProps}>
           <label className="field">
-            <span className="label">Nama pena</span>
+            <span className="field-label">Nama pena</span>
             <input
               className="input"
               value={profile.penName}
-              onChange={(event) => actions.updateProfile({ penName: event.target.value.slice(0, 60) })}
-              placeholder="Nama yang tercetak di buku"
               maxLength={60}
+              onChange={(event) => updateProfile({ penName: event.target.value })}
+              placeholder="Nama yang tercetak di buku"
             />
+            <span className="field-hint">Dipakai di sampul dan berkas ekspor bila buku tidak punya nama penulis sendiri.</span>
           </label>
           <label className="field">
-            <span className="label">Nama lengkap (opsional)</span>
+            <span className="field-label">Nama lengkap (opsional)</span>
             <input
               className="input"
               value={profile.fullName}
-              onChange={(event) => actions.updateProfile({ fullName: event.target.value.slice(0, 80) })}
-              placeholder="Nama asli untuk catatanmu"
               maxLength={80}
+              onChange={(event) => updateProfile({ fullName: event.target.value })}
+              placeholder="Untuk metadata buku"
             />
           </label>
           <label className="field">
-            <span className="label">Tentang penulis (opsional)</span>
+            <span className="field-label">Tentang penulis (opsional)</span>
             <textarea
-              className="input"
+              className="textarea"
               rows={3}
               value={profile.bio}
-              onChange={(event) => actions.updateProfile({ bio: event.target.value.slice(0, 300) })}
-              placeholder="Satu atau dua kalimat"
               maxLength={300}
+              onChange={(event) => updateProfile({ bio: event.target.value })}
+              placeholder="Satu atau dua kalimat"
             />
           </label>
-        </div>
-      </section>
+        </SettingsSection>
 
-      <section className="unlock-card">
-        <div className="unlock-top">
-          <span className="unlock-icon" aria-hidden="true">
-            <InfinityIcon size={26} />
-          </span>
-          <div>
-            <p className="eyebrow">Tinta versi web</p>
-            <h2>Gratis selamanya. Bukan uji coba.</h2>
+        <SettingsSection label="TAMPILAN" labelIndex={3} cardIndex={4} {...sectionProps}>
+          <div className="field">
+            <span className="field-label">Tema</span>
+            <div className="theme-grid">
+              {THEMES.map((theme) => (
+                <button
+                  key={theme.id}
+                  type="button"
+                  className={`theme-swatch${settings.theme === theme.id ? " theme-swatch--selected" : ""}`}
+                  onClick={() => updateSettings({ theme: theme.id })}
+                  aria-pressed={settings.theme === theme.id}
+                >
+                  <span className="theme-preview" style={{ background: theme.bg, color: theme.ink }}>
+                    <span className="theme-preview-line" style={{ background: theme.ink }} />
+                    <span className="theme-preview-line theme-preview-line--short" style={{ background: theme.accent }} />
+                    <span className="theme-preview-line" style={{ background: theme.ink, opacity: 0.5 }} />
+                  </span>
+                  <span className="theme-name">{theme.label}</span>
+                </button>
+              ))}
+            </div>
           </div>
-          <span className="unlock-pill">100% terbuka</span>
-        </div>
-        <p className="unlock-copy">
-          Semua yang ada di sini bisa dipakai tanpa akun, langganan, atau kunci Pro. Ekspor,
-          riwayat, Markdown, statistik, pencarian lintas buku, sampai gambar panjang — semuanya
-          aktif sejak awal.
-        </p>
-        <ul className="unlock-list">
-          <li><Check size={14} /> Tanpa batas jumlah buku dan naskah</li>
-          <li><Check size={14} /> Tanpa batas ekspor atau riwayat</li>
-          <li><Check size={14} /> Tanpa iklan dan tanpa pelacakan</li>
-          <li><Check size={14} /> Tetap bekerja offline setelah dimuat</li>
-        </ul>
-      </section>
 
-      <div className="settings-grid">
-        <section className="settings-section">
-          <header className="settings-head">
-            <h2>Tampilan</h2>
-            <p className="hint">Empat suasana, satu naskah yang sama.</p>
-          </header>
-          <div className="theme-options" role="group" aria-label="Pilih tema">
-            {THEME_OPTIONS.map((theme) => (
-              <button
-                key={theme.id}
-                type="button"
-                className={`theme-option${settings.theme === theme.id ? " is-active" : ""}`}
-                onClick={() => actions.updateSettings({ theme: theme.id })}
-                aria-pressed={settings.theme === theme.id}
-              >
-                <span className={`theme-swatch theme-swatch--${theme.id}`} aria-hidden="true">
-                  <span className="theme-swatch-line" />
-                  <span className="theme-swatch-line short" />
-                  <span className="theme-swatch-accent" />
-                  <span className="theme-swatch-line" />
+          <div className="field">
+            <span className="field-label">Jenis huruf editor</span>
+            <div className="chips-row">
+              {[
+                { id: "serif", label: "Serif" },
+                { id: "sans", label: "Sans" },
+                { id: "mono", label: "Mono" },
+              ].map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  className={`chip${settings.font === option.id ? " chip--selected" : ""}`}
+                  onClick={() => updateSettings({ font: option.id as SettingsModel["font"] })}
+                  aria-pressed={settings.font === option.id}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <SliderRow
+            label="Ukuran huruf"
+            value={settings.fontSize}
+            display={`${settings.fontSize} sp`}
+            min={14}
+            max={26}
+            step={1}
+            onChange={(value) => updateSettings({ fontSize: value })}
+          />
+          <SliderRow
+            label="Jarak baris"
+            value={settings.lineHeight}
+            display={`${settings.lineHeight.toFixed(2).replace(".", ",")}×`}
+            min={1.3}
+            max={2.4}
+            step={0.05}
+            onChange={(value) => updateSettings({ lineHeight: value })}
+          />
+          <SliderRow
+            label="Lebar naskah"
+            value={settings.widthDp}
+            display={`${settings.widthDp} dp`}
+            min={480}
+            max={960}
+            step={40}
+            onChange={(value) => updateSettings({ widthDp: value })}
+          />
+          <SliderRow
+            label="Jarak antarparagraf (pratinjau)"
+            value={settings.paragraphSpacing}
+            display={settings.paragraphSpacing.toFixed(1).replace(".", ",")}
+            min={0}
+            max={1.5}
+            step={0.1}
+            onChange={(value) => updateSettings({ paragraphSpacing: value })}
+          />
+          <SliderRow
+            label="Target kata harian"
+            value={settings.dailyGoal}
+            display={`${formatNumber(settings.dailyGoal)} kata`}
+            min={100}
+            max={2000}
+            step={50}
+            onChange={(value) => updateSettings({ dailyGoal: value })}
+          />
+          <SwitchRow
+            title="Garis bantu baris"
+            detail="Tampilkan garis tipis mengikuti baris naskah di editor."
+            checked={settings.rulings}
+            onChange={(value) => updateSettings({ rulings: value })}
+          />
+
+          <div className="field">
+            <span className="field-label">Frasa cepat</span>
+            <div className="phrase-manage-list">
+              {settings.phrases.map((phrase) => (
+                <span key={phrase} className="phrase-manage-item">
+                  <span>{phrase}</span>
+                  <button
+                    type="button"
+                    className="icon-btn icon-btn--sm"
+                    onClick={() => removePhrase(phrase)}
+                    aria-label={`Hapus frasa ${phrase}`}
+                  >
+                    <X size={14} />
+                  </button>
                 </span>
-                <span className="theme-option-label">{theme.label}</span>
-                <span className="theme-option-hint">{theme.hint}</span>
+              ))}
+            </div>
+            <div className="phrase-add-row">
+              <input
+                className="input"
+                value={newPhrase}
+                maxLength={80}
+                onChange={(event) => setNewPhrase(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    addNewPhrase();
+                  }
+                }}
+                placeholder="Frasa baru"
+              />
+              <button type="button" className="btn btn-secondary" onClick={addNewPhrase} disabled={!newPhrase.trim()}>
+                <Plus size={16} />
+                Tambah
+              </button>
+            </div>
+            <span className="field-hint">Maksimal 20 frasa. Ketuk × untuk menghapus.</span>
+          </div>
+        </SettingsSection>
+
+        <SettingsSection label="HURUF EKSPOR" labelIndex={5} cardIndex={6} {...sectionProps}>
+          <h3 className="card-title">Huruf untuk berkas ekspor</h3>
+          <p className="card-text">Dipakai di PDF, EPUB, dan gambar. Naskah dan editor tidak berubah.</p>
+          <div className="chips-row">
+            {BUNDLED_FONTS.map((font) => (
+              <button
+                key={font.key}
+                type="button"
+                className={`chip${settings.exportFont === font.key ? " chip--selected" : ""}`}
+                onClick={() => updateSettings({ exportFont: font.key })}
+                aria-pressed={settings.exportFont === font.key}
+              >
+                {font.label}
               </button>
             ))}
           </div>
 
-          <div className="setting-block">
-            <div className="setting-copy">
-              <span className="setting-title">Jenis huruf</span>
-              <span className="setting-desc">Huruf isi naskah. Semua pilihan sudah terpasang.</span>
-            </div>
-            <div className="font-options" role="group" aria-label="Jenis huruf">
-              {FONT_OPTIONS.map((font) => (
-                <button
-                  key={font.id}
-                  type="button"
-                  className={`font-option font-option--${font.id}${
-                    settings.font === font.id ? " is-active" : ""
-                  }`}
-                  onClick={() => actions.updateSettings({ font: font.id })}
-                  aria-pressed={settings.font === font.id}
-                >
-                  <span className="font-sample">{font.sample}</span>
-                  <span>{font.label}</span>
-                  <small>{font.hint}</small>
-                </button>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="settings-section">
-          <header className="settings-head">
-            <h2>Tipografi</h2>
-            <p className="hint">Perubahan langsung terasa di editor. Semua bisa diatur bebas.</p>
-          </header>
-          <div className="setting-row">
-            <div className="setting-copy">
-              <span className="setting-title">Ukuran huruf</span>
-              <span className="setting-desc">Besar kecil teks naskah.</span>
-            </div>
-            <div className="range-control">
-              <input
-                type="range"
-                min={14}
-                max={26}
-                step={1}
-                value={settings.fontSize}
-                onChange={(event) => actions.updateSettings({ fontSize: Number(event.target.value) })}
-                aria-label="Ukuran huruf naskah"
-              />
-              <output>{settings.fontSize}px</output>
-            </div>
-          </div>
-          <div className="setting-row">
-            <div className="setting-copy">
-              <span className="setting-title">Jarak antarbaris</span>
-              <span className="setting-desc">Ruang napas di setiap baris.</span>
-            </div>
-            <div className="range-control">
-              <input
-                type="range"
-                min={1.3}
-                max={2.3}
-                step={0.05}
-                value={settings.lineHeight}
-                onChange={(event) => actions.updateSettings({ lineHeight: Number(event.target.value) })}
-                aria-label="Jarak antarbaris"
-              />
-              <output>{settings.lineHeight.toFixed(2).replace(".", ",")}</output>
-            </div>
-          </div>
-          <div className="setting-row">
-            <div className="setting-copy">
-              <span className="setting-title">Jarak antarparagraf</span>
-              <span className="setting-desc">Untuk pemisah yang terasa, bukan mencolok.</span>
-            </div>
-            <div className="range-control">
-              <input
-                type="range"
-                min={0}
-                max={28}
-                step={2}
-                value={settings.paragraphSpacing}
-                onChange={(event) =>
-                  actions.updateSettings({ paragraphSpacing: Number(event.target.value) })
-                }
-                aria-label="Jarak antarparagraf"
-              />
-              <output>{settings.paragraphSpacing}px</output>
-            </div>
-          </div>
-          <div className="setting-row">
-            <div className="setting-copy">
-              <span className="setting-title">Lebar halaman</span>
-              <span className="setting-desc">Antara baris panjang dan kolom yang nyaman.</span>
-            </div>
-            <div className="range-control">
-              <input
-                type="range"
-                min={540}
-                max={920}
-                step={20}
-                value={settings.pageWidth}
-                onChange={(event) => actions.updateSettings({ pageWidth: Number(event.target.value) })}
-                aria-label="Lebar halaman"
-              />
-              <output>{settings.pageWidth}px</output>
-            </div>
-          </div>
-        </section>
-
-        <FontPacksSection />
-
-        <section className="settings-section">
-          <header className="settings-head">
-            <h2>Menulis</h2>
-            <p className="hint">Kebiasaan kecil yang menjaga fokus.</p>
-          </header>
-          <div className="setting-row setting-row--toggle">
-            <div className="setting-copy">
-              <span className="setting-title">Mode ketik</span>
-              <span className="setting-desc">Baris yang sedang ditulis tetap di tengah layar.</span>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={settings.typewriter}
-              aria-label="Mode ketik"
-              className={`switch${settings.typewriter ? " is-on" : ""}`}
-              onClick={() => actions.updateSettings({ typewriter: !settings.typewriter })}
-            >
-              <span className="switch-thumb" />
-            </button>
-          </div>
-          <div className="setting-row setting-row--toggle">
-            <div className="setting-copy">
-              <span className="setting-title">Garis bantu naskah</span>
-              <span className="setting-desc">Garis tipis seperti kertas folio di belakang teks.</span>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={settings.rulings}
-              aria-label="Garis bantu naskah"
-              className={`switch${settings.rulings ? " is-on" : ""}`}
-              onClick={() => actions.updateSettings({ rulings: !settings.rulings })}
-            >
-              <span className="switch-thumb" />
-            </button>
-          </div>
-          <div className="setting-row">
-            <div className="setting-copy">
-              <span className="setting-title">Target harian</span>
-              <span className="setting-desc">Dipakai untuk progres dan warna peta panas.</span>
-            </div>
-            <div className="goal-input">
-              <input
-                type="number"
-                min={50}
-                max={10000}
-                step={50}
-                value={goalDraft}
-                onChange={(event) => setGoalDraft(event.target.value)}
-                onBlur={() => {
-                  const next = Number(goalDraft);
-                  const safe = Number.isFinite(next)
-                    ? Math.min(10000, Math.max(50, Math.round(next)))
-                    : settings.dailyGoal;
-                  actions.updateSettings({ dailyGoal: safe });
-                  setGoalDraft(String(safe));
-                }}
-                aria-label="Target kata harian"
-              />
-              <span>kata</span>
-            </div>
-          </div>
-
-          <div className="setting-block">
-            <div className="setting-copy">
-              <span className="setting-title">Bilah sisipan</span>
-              <span className="setting-desc">
-                Teks yang sering dipakai: nama tokoh, tanda baca, atau pembuka kalimat.
-              </span>
-            </div>
-            <div className="phrase-settings">
-              {settings.phrases.map((phrase, index) => (
-                <span className="phrase-chip phrase-chip--editable" key={`${phrase}-${index}`}>
-                  {phrase}
+          {allCustom.length > 0 ? (
+            <>
+              <div className="field">
+                <span className="field-label">Font editor</span>
+                <div className="chips-row">
                   <button
                     type="button"
-                    onClick={() =>
-                      actions.updateSettings({
-                        phrases: settings.phrases.filter((_, itemIndex) => itemIndex !== index),
-                      })
-                    }
-                    aria-label={`Hapus frasa ${phrase}`}
+                    className={`chip${settings.editorFontKey === "" ? " chip--selected" : ""}`}
+                    onClick={() => updateSettings({ editorFontKey: "" })}
                   >
-                    <X size={12} />
+                    Bawaan
                   </button>
-                </span>
-              ))}
-              <form className="phrase-form" onSubmit={addPhrase}>
-                <label className="sr-only" htmlFor="settings-phrase">
-                  Frasa baru
-                </label>
-                <input
-                  id="settings-phrase"
-                  className="input input--sm"
-                  value={newPhrase}
-                  onChange={(event) => setNewPhrase(event.target.value)}
-                  placeholder="Frasa baru…"
-                  maxLength={80}
-                />
-                <button type="submit" className="btn btn-sm">
-                  Tambah
-                </button>
-              </form>
-            </div>
-          </div>
-        </section>
+                  {allCustom.map((font) => (
+                    <button
+                      key={font.key}
+                      type="button"
+                      className={`chip${settings.editorFontKey === font.key ? " chip--selected" : ""}`}
+                      onClick={() => updateSettings({ editorFontKey: font.key })}
+                    >
+                      {font.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {userFonts.length > 0 ? (
+                <div className="field">
+                  <span className="field-label">Font milikmu</span>
+                  <div className="font-list">
+                    {userFonts.map((font) => (
+                      <div key={font.key} className="font-list-row">
+                        <button
+                          type="button"
+                          className={`font-list-name${settings.exportFont === font.key ? " font-list-name--active" : ""}`}
+                          onClick={() => updateSettings({ exportFont: font.key })}
+                        >
+                          {font.label}
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn icon-btn--sm"
+                          onClick={() => void handleRemoveFont(font)}
+                          aria-label={`Hapus font ${font.label}`}
+                          title="Hapus font"
+                        >
+                          <X size={15} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </>
+          ) : null}
 
-        <section className="settings-section">
-          <header className="settings-head">
-            <h2>Data &amp; cadangan</h2>
-            <p className="hint">
-              Tulisan tinggal di peramban ini. Ekspor cadangan secara berkala, terutama sebelum
-              membersihkan data situs.
-            </p>
-          </header>
-          <div className="data-actions">
-            <button type="button" className="data-action" onClick={exportBackup}>
-              <span className="data-icon"><HardDriveDownload size={18} /></span>
-              <span>
-                <strong>Ekspor cadangan (.json)</strong>
-                <small>Semua buku, naskah, riwayat, statistik, dan setelan.</small>
-              </span>
+          <div className="button-col">
+            <button type="button" className="btn btn-secondary" onClick={() => navigate("paket-font")}>
+              Paket font
             </button>
-            <button type="button" className="data-action" onClick={() => fileRef.current?.click()}>
-              <span className="data-icon"><Upload size={18} /></span>
-              <span>
-                <strong>Impor cadangan</strong>
-                <small>Menggantikan seluruh data sekarang dengan isi berkas.</small>
-              </span>
+            <button type="button" className="btn btn-secondary" onClick={() => importFontRef.current?.click()}>
+              Impor font (TTF/OTF)
+            </button>
+          </div>
+          <p className="hint">
+            Bisa pilih beberapa berkas sekaligus, maksimal {MAX_CUSTOM_FONTS} font.
+          </p>
+          <SwitchRow
+            title="Tanya setiap ekspor"
+            detail="Kalau dimatikan, huruf terpilih langsung dipakai."
+            checked={settings.exportFont === "ask"}
+            onChange={(ask) => updateSettings({ exportFont: ask ? "ask" : defaultExportFontKey() })}
+          />
+          <p className="hint">
+            DOCX dan HTML memakai huruf standar berkasnya, jadi huruf ekspor tidak berlaku di kedua format itu. PDF,
+            EPUB, dan gambar tetap mengikuti huruf pilihan.
+          </p>
+          <p className="hint">
+            Huruf bawaan: Literata, EB Garamond, Lora, Merriweather, Crimson Pro. Semuanya berlisensi SIL Open Font
+            License.
+          </p>
+        </SettingsSection>
+
+        <SettingsSection label="DATA" labelIndex={7} cardIndex={8} {...sectionProps}>
+          <h3 className="card-title">Cadangan lokal</h3>
+          <p className="card-text">
+            Satu berkas JSON berisi semua buku, bab, riwayat, dan statistik. Kata sandi dan token sinkronisasi tidak
+            ikut ke berkas cadangan.
+          </p>
+          <p className="hint">
+            Cadangan terakhir: {settings.lastBackupAt > 0 ? relative(settings.lastBackupAt) : "belum pernah"}
+          </p>
+          <div className="button-row">
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => void backupNow()}>
+              {backupDone ? "Tersimpan" : "Cadangkan JSON"}
+            </button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => importBackupRef.current?.click()}>
+              <Upload size={15} />
+              Pulihkan
             </button>
             <button
               type="button"
-              className="data-action"
-              onClick={() => {
-                exportLibrary(data.books, data.volumes, data.docs);
-                toast("Seluruh pustaka diekspor sebagai Markdown.", "success");
-              }}
+              className="btn btn-secondary btn-sm"
+              onClick={() => setExportDoc(documentForLibrary(data))}
             >
-              <span className="data-icon"><Download size={18} /></span>
-              <span>
-                <strong>Ekspor pustaka (.md)</strong>
-                <small>Semua naskah dalam satu berkas, lengkap dengan judul buku.</small>
-              </span>
-            </button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="application/json,.json"
-              className="sr-only"
-              onChange={onFile}
-            />
-          </div>
-          {importError ? <p className="form-error">{importError}</p> : null}
-          <div className="danger-zone">
-            <div className="setting-copy">
-              <span className="setting-title">Hapus semua data</span>
-              <span className="setting-desc">
-                Menghapus seluruh buku dan naskah dari peramban ini. Setelan tampilan tetap.
-              </span>
-            </div>
-            <button type="button" className="btn btn-danger-ghost" onClick={() => setResetOpen(true)}>
-              <Trash2 size={15} />
-              Hapus semua
+              <FileText size={15} />
+              Ekspor pustaka
             </button>
           </div>
-        </section>
 
-        <section className="settings-section settings-section--about">
-          <header className="settings-head">
-            <h2>Tentang Tinta</h2>
-            <p className="hint">Versi 1.4.1 · dibuat untuk menulis, bukan untuk berlangganan.</p>
-          </header>
-          <div className="about-grid">
-            <div className="about-item">
-              <ShieldCheck size={18} />
-              <div>
-                <strong>Local-first</strong>
-                <p>Data disimpan di penyimpanan peramban. Tidak ada server, akun, atau sinkronisasi diam-diam.</p>
-              </div>
-            </div>
-            <div className="about-item">
-              <Database size={18} />
-              <div>
-                <strong>Tanpa kunci</strong>
-                <p>Tidak ada tombol “beli”, “coba Pro”, atau batas ekspor. Semua fitur aktif dari awal.</p>
-              </div>
-            </div>
-            <div className="about-item">
-              <Keyboard size={18} />
-              <div>
-                <strong>Pintasan</strong>
-                <p>Ctrl/⌘B tebal, Ctrl/⌘I miring, Ctrl/⌘S simpan versi, Tab menjorok, Esc keluar mode fokus.</p>
-              </div>
-            </div>
-          </div>
-          <p className="about-note">
-            Dibangun ulang secara clean-room dari fitur publik aplikasi menulis. Tidak memuat kode,
-            aset, logo, atau teks milik aplikasi lain. Nama, warna, ikon, dan seluruh tulisan di sini
-            dibuat untuk Tinta.
+          <div className="divider" />
+
+          <h3 className="card-title">Cadangan otomatis</h3>
+          <p className="card-text">
+            Tinta menulis satu berkas <code>tinta-cadangan.json</code> ke folder pilihan setiap ada perubahan,
+            dengan jeda 30 detik. Tidak ada unggahan jaringan.
           </p>
-        </section>
+          <SwitchRow
+            title="Aktifkan cadangan otomatis"
+            detail={
+              folderSupported
+                ? "Pilih folder sekali; Tinta menulis ulang berkas cadangan di folder itu."
+                : "Peramban ini tidak mendukung folder cadangan otomatis."
+            }
+            checked={settings.autoBackup}
+            onChange={(value) => void toggleAutoBackup(value)}
+          />
+          <p className="hint">Folder: {settings.backupFolder || "belum dipilih"}</p>
+          <div className="button-row">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => void chooseBackupFolder()}
+              disabled={!folderSupported || folderBusy}
+            >
+              <FolderOpen size={15} />
+              {settings.backupFolder ? "Ganti folder" : "Pilih folder"}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => void backupToFolderNow()}
+              disabled={!settings.backupFolder}
+            >
+              <CloudUpload size={15} />
+              Cadangkan sekarang
+            </button>
+          </div>
+
+          <div className="divider" />
+
+          <button type="button" className="row-link" onClick={() => navigate("sampah")}>
+            <span className="row-link-icon">
+              <Trash2 size={17} />
+            </span>
+            <span className="row-link-text">
+              <span className="row-link-title">Sampah</span>
+              <span className="row-link-sub">{trashCount} naskah</span>
+            </span>
+            <ChevronRight size={17} className="row-link-chevron" />
+          </button>
+        </SettingsSection>
+
+        <SettingsSection label="SINKRONISASI" labelIndex={9} cardIndex={10} {...sectionProps}>
+          <h3 className="card-title">Cadangan ke cloud sendiri</h3>
+          <p className="card-text">
+            Salin cadangan JSON ke Google Drive, Dropbox, WebDAV, repo GitHub privat, atau perangkat lain di Wi-Fi
+            yang sama. Tidak ada server Tinta.
+          </p>
+          <p className="hint">Status: {syncStatus}</p>
+          <button type="button" className="btn btn-secondary" onClick={() => navigate("sinkronisasi")}>
+            Atur sinkronisasi
+          </button>
+        </SettingsSection>
+
+        <SettingsSection label="FOLDER EKSPOR" labelIndex={11} cardIndex={12} {...sectionProps}>
+          <h3 className="card-title">Folder ekspor</h3>
+          <p className="card-text">
+            {folderSupported
+              ? "Bila folder dipilih, berkas ekspor ditulis langsung ke sana. Tanpa folder, berkas diunduh ke folder Unduhan peramban."
+              : "Peramban ini tidak mendukung folder ekspor. Berkas selalu diunduh ke folder Unduhan peramban."}
+          </p>
+          <p className="hint">Folder: {settings.exportFolder || "belum dipilih"}</p>
+          <div className="button-row">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => void chooseExportFolder()}
+              disabled={!folderSupported}
+            >
+              <FolderOpen size={15} />
+              {settings.exportFolder ? "Ganti folder" : "Pilih folder"}
+            </button>
+            {settings.exportFolder ? (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void removeExportFolder()}>
+                Lepas
+              </button>
+            ) : null}
+          </div>
+        </SettingsSection>
+
+        <SettingsSection label="ZONA BAHAYA" labelIndex={13} cardIndex={14} {...sectionProps}>
+          <h3 className="card-title">Hapus semua data</h3>
+          <p className="card-text">
+            Seluruh buku, naskah, riwayat, dan statistik akan dihapus dari perangkat ini. Tindakan ini tidak bisa
+            dibatalkan.
+          </p>
+          <button type="button" className="btn btn-danger" onClick={() => setResetOpen(true)}>
+            <Trash2 size={16} />
+            Hapus semua data
+          </button>
+        </SettingsSection>
+
+        <SettingsSection label="TENTANG" labelIndex={15} cardIndex={16} {...sectionProps}>
+          <h3 className="card-title">Tinta 1.4.2</h3>
+          <p className="card-text">
+            Editor menulis untuk naskah panjang. Tulis buku, cerpen, puisi, atau catatan harian tanpa gangguan.
+          </p>
+          <p className="card-text">
+            Semua tulisan tinggal di perangkatmu sebagai berkas JSON. Tidak ada akun dan tidak ada analitik. Internet
+            hanya dipakai saat kamu mengunduh paket font atau memakai sinkronisasi.
+          </p>
+          <p className="card-text">
+            Aplikasi ini dibuat oleh Erlangga Dev Studios dengan Kotlin dan Jetpack Compose. Versi web ini memakai
+            React dan TypeScript dengan data yang sama. Kodenya terbuka, jadi siapa pun bisa membaca dan
+            memeriksanya.
+          </p>
+          <p className="hint">
+            Data tidak dienkripsi dan tidak ada kunci aplikasi. Jangan simpan tulisan rahasia di perangkat yang tidak
+            aman.
+          </p>
+          <div className="link-list">
+            <a className="link-row" href="https://github.com/ErlanggaDev-Studios" target="_blank" rel="noreferrer">
+              <span>
+                <span className="link-label">GitHub</span>
+                <span className="link-value">ErlanggaDev-Studios</span>
+              </span>
+              <ChevronRight size={17} />
+            </a>
+            <a
+              className="link-row"
+              href="https://github.com/ErlanggaDev-Studios/Tinta"
+              target="_blank"
+              rel="noreferrer"
+            >
+              <span>
+                <span className="link-label">Kode sumber</span>
+                <span className="link-value">ErlanggaDev-Studios/Tinta</span>
+              </span>
+              <ChevronRight size={17} />
+            </a>
+          </div>
+        </SettingsSection>
       </div>
 
-      <ConfirmDialog
-        open={pendingImport !== null}
-        title="Impor cadangan?"
-        message={`Berkas “${pendingImport?.name ?? ""}” akan menggantikan seluruh data Tinta yang sekarang. Ekspor cadangan dulu kalau belum yakin.`}
-        confirmLabel="Impor dan ganti"
-        onClose={() => setPendingImport(null)}
-        onConfirm={() => {
-          if (!pendingImport) return;
-          const result = actions.importData(pendingImport.raw);
-          if (!result.ok) {
-            setImportError(result.error);
-            toast(result.error, "danger");
-            setPendingImport(null);
-            return;
-          }
-          setPendingImport(null);
-          toast("Cadangan dipulihkan.", "success");
-          navigate("#/pustaka");
+      <input
+        ref={importBackupRef}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        onChange={async (event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) await handleBackupFile(file);
+        }}
+      />
+      <input
+        ref={importFontRef}
+        type="file"
+        accept=".ttf,.otf,font/ttf,font/otf,application/x-font-ttf"
+        multiple
+        hidden
+        onChange={async (event) => {
+          const files = event.target.files;
+          if (files && files.length > 0) await handleImportFonts(files);
+          event.target.value = "";
         }}
       />
 
-      <ConfirmDialog
+      <TypeToConfirmDialog
         open={resetOpen}
         title="Hapus semua data?"
-        message="Semua buku, naskah, riwayat, dan statistik di peramban ini akan hilang. Tindakan ini tidak bisa dibatalkan. Ekspor cadangan lebih dulu kalau masih ada yang ingin disimpan."
-        confirmLabel="Hapus semuanya"
+        message="Seluruh buku, naskah, riwayat, dan statistik akan dihapus dari perangkat ini. Buat cadangan JSON terlebih dahulu jika masih diperlukan."
+        keyword="HAPUS"
+        confirmLabel="Hapus permanen"
         onClose={() => setResetOpen(false)}
         onConfirm={() => {
-          actions.resetData();
-          toast("Semua data dihapus.", "danger");
-          navigate("#/pustaka");
+          resetAll();
+          toast("Semua data dihapus.");
+          navigate("pustaka");
         }}
       />
+
+      <ExportSheet open={exportDoc !== null} doc={exportDoc} onClose={() => setExportDoc(null)} />
     </div>
   );
 }
+

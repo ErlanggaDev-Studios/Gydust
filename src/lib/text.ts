@@ -1,88 +1,70 @@
+/** Util teks dan tanggal, sama dengan util Text.kt di Android. */
+
 export function uid(): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return crypto.randomUUID();
-  }
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
   return `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/** Hitung kata seperti Android: pisahkan pada spasi, abaikan yang kosong. */
 export function countWords(text: string): number {
-  const cleaned = text.replace(/[*_`#>~[\]()]/g, " ").trim();
-  if (!cleaned) return 0;
-  let words = 0;
-  for (const token of cleaned.split(/\s+/)) {
-    const cjk = token.match(/[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]/g);
-    if (cjk) {
-      words += cjk.length;
-    } else if (/[\p{L}\p{N}]/u.test(token)) {
-      words += 1;
-    }
-  }
-  return words;
+  if (!text.trim()) return 0;
+  return text.trim().split(/\s+/).filter(Boolean).length;
 }
 
-export function countChars(text: string): number {
-  return text.replace(/\s/g, "").length;
-}
-
-export function excerpt(text: string, max = 120): string {
-  const flat = text.replace(/\s+/g, " ").trim();
-  if (!flat) return "";
-  return flat.length > max ? `${flat.slice(0, max).trimEnd()}…` : flat;
+export function readingMinutes(words: number): number {
+  return Math.max(1, Math.floor((words + 199) / 200));
 }
 
 export function formatNumber(value: number): string {
   return new Intl.NumberFormat("id-ID").format(value);
 }
 
-export function compactNumber(value: number): string {
-  if (value >= 1_000_000) {
-    const n = value / 1_000_000;
-    return `${n >= 10 ? Math.round(n) : n.toFixed(1).replace(".", ",")} jt`;
-  }
-  if (value >= 1_000) {
-    const n = value / 1_000;
-    return `${n >= 10 ? Math.round(n) : n.toFixed(1).replace(".", ",")} rb`;
-  }
-  return formatNumber(value);
+export function shortDate(ts: number): string {
+  return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" }).format(ts);
 }
 
+/** Tanggal singkat untuk daftar dan detail buku ("16 Des 2026"). */
 export function formatDate(ts: number): string {
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(ts);
+  return shortDate(ts);
 }
 
-export function formatShortDate(ts: number): string {
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(ts);
+export function timeOnly(ts: number): string {
+  return new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false })
+    .format(ts)
+    .replace(":", ".");
 }
 
-export function formatTime(ts: number): string {
-  return new Intl.DateTimeFormat("id-ID", {
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(ts);
+export function relative(ts: number): string {
+  const diff = Date.now() - ts;
+  if (diff < 60_000) return "baru saja";
+  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} menit lalu`;
+  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} jam lalu`;
+  if (diff < 172_800_000) return "kemarin";
+  if (diff < 604_800_000) return `${Math.floor(diff / 86_400_000)} hari lalu`;
+  return shortDate(ts);
 }
 
-export function formatDateTime(ts: number): string {
-  return `${formatShortDate(ts)} · ${formatTime(ts)}`;
+export function snippet(body: string, max = 150): string {
+  const flat = body.replace(/\s+/g, " ").trim();
+  return flat.length <= max ? flat : `${flat.slice(0, max).trimEnd()}…`;
 }
 
-export function timeAgo(ts: number): string {
-  const minutes = Math.max(0, Math.round((Date.now() - ts) / 60_000));
-  if (minutes < 1) return "baru saja";
-  if (minutes < 60) return `${minutes} menit lalu`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} jam lalu`;
-  const days = Math.round(hours / 24);
-  if (days === 1) return "kemarin";
-  if (days < 7) return `${days} hari lalu`;
-  return formatShortDate(ts);
+export function slugify(value: string): string {
+  const slug = value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug || "naskah";
+}
+
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 export function dayKey(date: Date | number = new Date()): string {
@@ -93,6 +75,7 @@ export function dayKey(date: Date | number = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+/** Daftar tanggal ISO dari [count] hari terakhir sampai hari ini. */
 export function daysBack(count: number): string[] {
   const days: string[] = [];
   const today = new Date();
@@ -106,33 +89,7 @@ export function daysBack(count: number): string[] {
 }
 
 export function dateStamp(ts = Date.now()): string {
-  const d = new Date(ts);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-    d.getDate(),
-  ).padStart(2, "0")}`;
-}
-
-export function slugify(value: string): string {
-  return (
-    value
-      .normalize("NFD")
-      .replace(/\p{Diacritic}/gu, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 60) || "tanpa-judul"
-  );
-}
-
-export function stripMarkdown(source: string): string {
-  return source
-    .replace(/```[\s\S]*?```/g, (block) => block.replace(/```[\w-]*\s*/g, ""))
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/^#{1,6}\s+/gm, "")
-    .replace(/^\s*>\s?/gm, "")
-    .replace(/^(\s*)([-*+]|\d+[.)])\s+/gm, "$1")
-    .replace(/[*_~`]/g, "");
+  return dayKey(ts);
 }
 
 export function downloadBlob(filename: string, blob: Blob): void {
@@ -143,9 +100,19 @@ export function downloadBlob(filename: string, blob: Blob): void {
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
 export function downloadFile(filename: string, content: string, mime: string): void {
   downloadBlob(filename, new Blob([content], { type: `${mime};charset=utf-8` }));
+}
+
+export function formatBytes(bytes: number): string {
+  if (bytes <= 0) return "";
+  if (bytes < 1_000_000) return `${Math.ceil(bytes / 1000)} KB`;
+  return `${(bytes / 1_000_000).toFixed(1).replace(".", ",")} MB`;
+}
+
+export function formatDateLong(ts: number): string {
+  return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" }).format(ts);
 }
