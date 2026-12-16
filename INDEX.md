@@ -1,4 +1,4 @@
-# INDEX.md — peta kode Tinta Android
+# INDEX.md — peta kode Tinta (Android + web)
 
 Peta ini membantu menemukan file dan fungsi yang perlu diubah. Setiap perubahan
 kode atau pemindahan file **wajib** memperbarui peta ini (lihat `RULE.md`).
@@ -94,3 +94,102 @@ kode atau pemindahan file **wajib** memperbarui peta ini (lihat `RULE.md`).
 - `ExportFormatStep.kt` → langkah pilih format ekspor, baris format, ikon, tema ekspor.
 - `ExportFontStep.kt` → langkah pilih huruf ekspor, peringatan karakter, tombol ekspor.
 - `ExportDialogs.kt` → dialog bantuan dan tip huruf ekspor.
+
+## Perubahan 1.4.2 (Android)
+
+| File | Ringkasan dan batas |
+|---|---|
+| `android/app/build.gradle.kts` | Naikkan `versionCode` ke 12 dan `versionName` ke "1.4.2"; batas: hanya konfigurasi build, bukan perilaku aplikasi. |
+| `android/app/src/main/java/id/tinta/app/ui/screens/SettingsMoreSection.kt` | Teks versi di kartu Tentang menjadi "Tinta 1.4.2"; batas: hanya teks tampilan, logika setelan tidak berubah. |
+| `.github/workflows/android.yml` | Nama arsip sumber menjadi `tinta-1.4.2-source.zip`; batas: hanya CI rilis, tidak memengaruhi aplikasi. |
+
+## Peta web (`src/` dan aset) — Tahap 4
+
+Web sekarang memakai model data skema 2 yang sama dengan Android 1.4.1+, disimpan di
+`localStorage` dengan kunci `tinta.v1`. Tiga jenis tampilan (`phone`, `desktop-mobile`,
+`desktop`) dipilih dari lebar viewport dan kemampuan pointer di `src/lib/motion.ts`.
+
+### Akar dan aset
+
+| File | Ringkasan dan batas |
+|---|---|
+| `index.html` | Kerangka HTML tunggal, memuat `#root` dan skrip tema awal; batas: tanpa logika aplikasi. |
+| `vite.config.ts` | Konfigurasi Vite + plugin singlefile, base `./`; batas: hanya build web. |
+| `package.json` | Dependensi dan skrip (`dev`, `build`, `typecheck`, `preview`), versi 1.4.2; batas: bukan kode fitur. |
+| `public/fonts/` | 15 TTF bawaan (Literata, Lora, Merriweather, Crimson, Garamond) + lisensi untuk ekspor dan pratinjau; batas: aset huruf, bukan katalog paket. |
+| `public/fontpacks/` | `packs.json`, lima paket `.tintafont`, dan lima pratinjau `*-preview.ttf`; batas: katalog lokal, unduhan memakai URL rilis GitHub. |
+
+### `src/lib` — logika dan data
+
+| File | Ringkasan dan batas |
+|---|---|
+| `src/lib/types.ts` | Tipe model skema 2: `AppData`, `Book`, `Volume`, `Chapter`, `Snapshot`, `Settings`, `SyncSettings`; batas: hanya tipe, tanpa logika. |
+| `src/lib/defaults.ts` | Konstanta bawaan (`STORAGE_KEY`, `SCHEMA_VERSION`, `MAX_SNAPSHOTS`, `DEFAULT_PHRASES`, `DEFAULT_SYNC`, `DEFAULT_SETTINGS`, `emptyData`); batas: nilai awal saja, bukan penyimpanan. |
+| `src/lib/text.ts` | Util teks dan tanggal: `uid`, `countWords`, `readingMinutes`, `shortDate`/`formatDate`, `relative`, `snippet`, `slugify`, `dayKey`, `daysBack`, unduhan berkas; batas: bukan ekspor kaya atau render. |
+| `src/lib/richtext.ts` | Olah gaya rentang teks (`StyleSpan`): normalisasi, `lineStyleOf`, `lineRuns`, toggle tebal/miring/kode/judul/butir/kutipan; batas: tanpa render dan tanpa animasi. |
+| `src/lib/blocks.ts` | Parser blok markdown sederhana (`parseBlocks`, `inlineRuns`) untuk ekspor; batas: hanya format blok dasar, bukan mesin markdown lengkap. |
+| `src/lib/seed.ts` | Data contoh awal saat penyimpanan kosong; batas: hanya isi contoh, tidak dipanggil setelah data ada. |
+| `src/lib/store.tsx` | Provider React state aplikasi, muat/simpan `localStorage`, migrasi, CRUD buku/bab/bagian/snapshot/sampah/setelan/statistik, undo; batas: penyimpanan lokal saja, tanpa jaringan. |
+| `src/lib/router.ts` | Router hash satu halaman (`navigate`, `back`, rute pustaka/buku/editor/riwayat/cari/statistik/sampah/setelan/sinkron/paket font); batas: tanpa riwayat server. |
+| `src/lib/motion.ts` | Token kurva dan durasi animasi Android, `useDisplayMode` (viewport + pointer), `useEntranceGate`, `entranceStyle`, `barEntranceStyle`, `useReducedMotion`; batas: hanya gerak dan deteksi tampilan, bukan tata letak. |
+| `src/lib/fonts.ts` | Katalog paket font, impor/hapus font pengguna (IndexedDB, maks 10), daftar font ekspor, pemuatan TTF via `FontFace`; batas: tidak menggambar halaman atau PDF. |
+| `src/lib/folders.ts` | Akses folder lokal File System Access API (`pickFolder`, `getFolder`, `writeToFolder`, `readFromFolder`, izin tulis); batas: hanya browser yang mendukung, tanpa fallback. |
+| `src/lib/backup.ts` | Normalisasi setelan/data, `parseBackup`, `exportJson`, `mergeData`, `mergeReport`, `cloneData`; batas: logika gabung data saja, tanpa panggilan jaringan. |
+| `src/lib/sync.ts` | Sinkronisasi cloud lewat `fetch`: WebDAV, GitHub, Google Drive, Dropbox (OAuth PKCE redirect), tes koneksi, unduh/unggah cadangan; batas: LAN Android-only dan tunduk CORS/penyedia. |
+| `src/lib/covers.ts` | Palet sampul, `jpegFromDataUrl`, `loadImage`, `drawCover` untuk sampul buku dan ekspor; batas: hanya menggambar sampul 3:4, bukan isi halaman. |
+| `src/lib/canvas.ts` | Ukuran halaman PDF/gambar, metrik, `wrapRuns`, `buildFlow`, `drawFlowBlock`, `paginateFlow`; batas: mesin gambar kanvas, tanpa menulis berkas. |
+| `src/lib/pdf.ts` | `buildPdf` (halaman A4 JPEG + perakitan PDF manual) dan `coverForDoc`; batas: PDF berbasis gambar, bukan teks vektor yang bisa dicari. |
+| `src/lib/docx.ts` | `buildDocx` menyusun DOCX (paragraf, gaya, gambar sampul) tanpa pustaka luar; batas: fitur Word dasar, tanpa daftar isi otomatis. |
+| `src/lib/epub.ts` | `buildEpub` menyusun EPUB 3 (XHTML, CSS, TTF tertanam) dalam ZIP manual; batas: tanpa validasi EPUB eksternal dan navigasi bawaan sederhana. |
+| `src/lib/export.ts` | Daftar format ekspor, `documentForBook`/`documentForChapter`/`documentForLibrary`, `buildExport` (PDF, DOCX, EPUB, HTML, PNG/ZIP, MD, TXT), estimasi gambar; batas: orkestrasi ekspor, menggambar diserahkan ke `canvas`/`pdf`/`docx`/`epub`. |
+| `src/lib/zip.ts` | Penulis arsip ZIP tanpa kompresi (CRC32, lokal header, central directory); batas: hanya membuat ZIP, tanpa membaca ZIP. |
+| `src/lib/diff.ts` | Diff baris LCS (`diffLines`, `diffStats`) untuk riwayat versi; batas: hanya diff per baris, bukan per kata. |
+| `src/lib/toast.ts` | Saluran pesan toast dan snackbar (`toast`, `showSnackbar`, langganan React); batas: hanya antrean pesan, tanpa komponen tampilan. |
+
+### `src/components` — komponen bersama
+
+| File | Ringkasan dan batas |
+|---|---|
+| `src/components/Shell.tsx` | Kerangka aplikasi: sidebar desktop, navigasi bawah ponsel/desktop-mobile, konten halaman; batas: hanya tata letak, rute diatur `App.tsx`. |
+| `src/components/TopBar.tsx` | Bilah atas (`TopBar`) dengan tombol kembali, judul, subjudul, aksi, dan `IconAction`; batas: komponen tampilan, tanpa navigasi sendiri. |
+| `src/components/Modal.tsx` | `Modal` (dialog/sheet, fokus, Escape), `ConfirmDialog`, `TypeToConfirmDialog`; batas: hanya dialog, tanpa logika aksi. |
+| `src/components/Menu.tsx` | Menu dropdown berbasis `<details>` (`Menu`, `MenuItem`, `MenuLabel`, `MenuSeparator`); batas: hanya menu, bukan dialog. |
+| `src/components/Toasts.tsx` | Tampilan toast dan snackbar urungkan dari `toast.ts`; batas: hanya presentasi, tanpa aksi data. |
+| `src/components/EmptyState.tsx` | Panel kosong berikon, judul, teks, dan aksi; batas: tampilan saja. |
+| `src/components/Cover.tsx` | `BookCover`: sampul gambar atau sampul buatan (warna, judul, penanda) ukuran sm/md/lg; batas: hanya tampilan, pemotongan di dialog terpisah. |
+| `src/components/BookDialog.tsx` | Dialog buku baru/ubah dengan templat sampul, pemilih gambar, tag, dan `readFileAsDataUrl`; batas: formulir saja, penyimpanan lewat store. |
+| `src/components/CoverCropDialog.tsx` | Dialog potong/geser/zoom sampul 3:4 di kanvas; batas: hanya sampul, bukan editor gambar umum. |
+| `src/components/RichEditor.tsx` | Penyunting WYSIWYG (textarea transparan + lapisan gaya, bilah format, bilah frasa, pratinjau `RichPreview`); batas: tanpa animasi saat mengetik dan simulasi tebal/miring mempertahankan metrik kursor. |
+| `src/components/ExportSheet.tsx` | Lembar ekspor: langkah format (7 format), langkah huruf, dialog bantuan/tip, simpan ke folder; batas: UI ekspor, proses berkas di `lib/export.ts`. |
+
+### `src/screens` — layar
+
+| File | Ringkasan dan batas |
+|---|---|
+| `src/screens/Library.tsx` | Pustaka: pengingat cadangan, kartu lanjutkan, rak buku, menu buku, ekspor, cadangan cepat; batas: tampilan pustaka, operasi data di store. |
+| `src/screens/BookView.tsx` | Detail buku: sampul, bagian/volume, daftar bab, dialog tambah/ubah/pindah/hapus/urut, ekspor buku; batas: bukan penyunting isi bab. |
+| `src/screens/Editor.tsx` | Penyunting bab: judul, isi, mode fokus, pratinjau, simpan otomatis, frasa cepat, riwayat versi, ekspor bab; batas: tanpa animasi saat mengetik; gambar kanvas di lib. |
+| `src/screens/History.tsx` | Riwayat versi bab: daftar snapshot, pratinjau, diff, pulihkan, snapshot manual; batas: hanya riwayat bab ini, maks 40 snapshot diatur store. |
+| `src/screens/Search.tsx` | Pencarian global judul/isi dengan filter tag, sorotan hasil, dan ganti teks massal dengan urungkan; batas: pencarian lokal dalam data tersimpan. |
+| `src/screens/Stats.tsx` | Statistik menulis: hari ini, kartu ringkasan, grafik batang 7 hari (animasi jeda + kurva lambat-ke-cepat), peta panas 84 hari, bab terakhir; batas: hanya membaca catatan statistik. |
+| `src/screens/Trash.tsx` | Sampah bab: daftar, pulihkan, hapus permanen; batas: bab di sampah hanya dari buku yang masih ada. |
+| `src/screens/Settings.tsx` | Setelan: tema, huruf editor, ukuran, jarak, tujuan harian, frasa cepat, huruf ekspor, impor/hapus font, cadangan, folder ekspor, tentang, info versi 1.4.2; batas: UI setelan, IO berkas di lib. |
+| `src/screens/Sync.tsx` | Sinkronisasi: pilih penyedia (WebDAV, GitHub, Google Drive, Dropbox), isian kredensial, ambil kunci OAuth, tes, dorong/tarik, sakelar otomatis, info LAN Android-only; batas: tanpa penyedia LAN di web. |
+| `src/screens/FontPacks.tsx` | Paket font: katalog, pratinjau, unduh dengan progres, daftar terpasang, hapus font pengguna; batas: memakai katalog lokal dan rilis GitHub, tanpa unggah. |
+| `src/screens/NotFound.tsx` | Halaman rute tidak dikenal dengan tombol kembali ke pustaka; batas: tampilan saja. |
+
+### Akar `src` dan gaya
+
+| File | Ringkasan dan batas |
+|---|---|
+| `src/App.tsx` | Akar aplikasi: tema, judul dokumen, rute, penyelesaian OAuth, tarik saat buka, dorong saat tutup, cadangan otomatis 30 detik; batas: orkestrasi, layar di `screens/`. |
+| `src/main.tsx` | Titik masuk React, memasang `App` dan mengimpor CSS; batas: tanpa logika fitur. |
+| `src/styles/tokens.css` | Token warna empat tema (kertas, sepia, malam, grafit), tipografi, radius, dan token ukuran tiga tampilan (`phone`, `desktop-mobile`, `desktop`); batas: variabel saja, tanpa komponen. |
+| `src/styles/app.css` | Seluruh gaya komponen layar, animasi masuk `.enter` dan batang, dialog/sheet, responsif per `[data-display]`, mode fokus, `prefers-reduced-motion`; batas: tanpa logika; angka padding mengikuti token. |
+
+### Lokasi lama → baru (web)
+
+| Lama | Baru |
+|---|---|
+| `src/lib/markdown.ts`, `src/lib/typeset.ts`, `src/lib/blocks.ts` (prototipe) | `src/lib/blocks.ts` (parser blok), `src/lib/canvas.ts`, `src/lib/pdf.ts`, `src/lib/docx.ts`, `src/lib/epub.ts` |
+| `src/components/FontPacksSection.tsx`, `MoveDocDialog.tsx`, `PageHeader.tsx` | `src/screens/FontPacks.tsx`, `src/components/BookDialog.tsx`, `src/components/TopBar.tsx` |
