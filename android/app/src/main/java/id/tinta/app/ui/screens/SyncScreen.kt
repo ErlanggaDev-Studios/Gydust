@@ -52,6 +52,9 @@ import id.tinta.app.ui.components.DangerButton
 import id.tinta.app.ui.components.EntranceFrom
 import id.tinta.app.ui.components.PrimaryButton
 import id.tinta.app.ui.components.SecondaryButton
+import id.tinta.app.ui.components.TintaEaseOut
+import id.tinta.app.ui.components.TintaEaseSoft
+import id.tinta.app.ui.components.TintaEaseStandard
 import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
 import id.tinta.app.ui.components.entrance
@@ -80,8 +83,11 @@ fun SyncScreen(store: TintaStore, onBack: () -> Unit) {
     val entrance = rememberEntranceGate(
         animate = motion,
         key = settings.provider,
-        maxIndex = 8,
-        staggerMillis = 34,
+        maxIndex = 4,
+        durationMillis = 260,
+        staggerMillis = 12,
+        delayMillis = 20,
+        tailMillis = 60,
     )
     val provider = SyncProvider.of(settings.provider)
     var discovery by remember { mutableStateOf<NsdManager.DiscoveryListener?>(null) }
@@ -122,7 +128,7 @@ fun SyncScreen(store: TintaStore, onBack: () -> Unit) {
             item {
                 Column(
                     Modifier
-                        .entrance(play = entrance, index = 0, from = EntranceFrom.END, distance = 18.dp)
+                        .entrance(play = entrance, index = 0, from = EntranceFrom.END, distance = 12.dp, durationMillis = 280, staggerMillis = 12, maxIndex = 4, easing = TintaEaseOut)
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(colors.accentSoft)
@@ -144,9 +150,9 @@ fun SyncScreen(store: TintaStore, onBack: () -> Unit) {
                 }
             }
 
-            item { SectionLabel("Penyedia", Modifier.entrance(play = entrance, index = 1, from = EntranceFrom.END, distance = 12.dp)) }
+            item { SectionLabel("Penyedia", Modifier.entrance(play = entrance, index = 1, from = EntranceFrom.END, distance = 6.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 4, easing = TintaEaseStandard)) }
             item {
-                Card(Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.END, distance = 16.dp)) {
+                Card(Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.END, distance = 10.dp, durationMillis = 240, staggerMillis = 12, maxIndex = 4, easing = TintaEaseSoft)) {
                     Row(
                         Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -201,9 +207,9 @@ fun SyncScreen(store: TintaStore, onBack: () -> Unit) {
             }
 
             if (provider == SyncProvider.WEBDAV) {
-                item { SectionLabel("WebDAV", Modifier.entrance(play = entrance, index = 3, from = EntranceFrom.END, distance = 12.dp)) }
+                item { SectionLabel("WebDAV", Modifier.entrance(play = entrance, index = 3, from = EntranceFrom.END, distance = 6.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 4, easing = TintaEaseStandard)) }
                 item {
-                    Card(Modifier.entrance(play = entrance, index = 4, from = EntranceFrom.END, distance = 16.dp)) {
+                    Card(Modifier.entrance(play = entrance, index = 4, from = EntranceFrom.END, distance = 10.dp, durationMillis = 240, staggerMillis = 12, maxIndex = 4, easing = TintaEaseSoft)) {
                         TintaTextField(
                             value = settings.webdavUrl,
                             onValueChange = { value -> update { it.copy(webdavUrl = value.trim()) } },
@@ -231,9 +237,9 @@ fun SyncScreen(store: TintaStore, onBack: () -> Unit) {
             }
 
             if (provider == SyncProvider.GITHUB) {
-                item { SectionLabel("GitHub", Modifier.entrance(play = entrance, index = 3, from = EntranceFrom.END, distance = 12.dp)) }
+                item { SectionLabel("GitHub", Modifier.entrance(play = entrance, index = 3, from = EntranceFrom.END, distance = 6.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 4, easing = TintaEaseStandard)) }
                 item {
-                    Card(Modifier.entrance(play = entrance, index = 4, from = EntranceFrom.END, distance = 16.dp)) {
+                    Card(Modifier.entrance(play = entrance, index = 4, from = EntranceFrom.END, distance = 10.dp, durationMillis = 240, staggerMillis = 12, maxIndex = 4, easing = TintaEaseSoft)) {
                         TintaTextField(
                             value = settings.githubRepo,
                             onValueChange = { value -> update { it.copy(githubRepo = value.trim()) } },
@@ -271,9 +277,9 @@ fun SyncScreen(store: TintaStore, onBack: () -> Unit) {
 
             if (provider == SyncProvider.DRIVE || provider == SyncProvider.DROPBOX) {
                 val google = provider == SyncProvider.DRIVE
-                item { SectionLabel(if (google) "Google Drive" else "Dropbox", Modifier.entrance(play = entrance, index = 3, from = EntranceFrom.END, distance = 12.dp)) }
+                item { SectionLabel(if (google) "Google Drive" else "Dropbox", Modifier.entrance(play = entrance, index = 3, from = EntranceFrom.END, distance = 6.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 4, easing = TintaEaseStandard)) }
                 item {
-                    Card(Modifier.entrance(play = entrance, index = 4, from = EntranceFrom.END, distance = 16.dp)) {
+                    Card(Modifier.entrance(play = entrance, index = 4, from = EntranceFrom.END, distance = 10.dp, durationMillis = 240, staggerMillis = 12, maxIndex = 4, easing = TintaEaseSoft)) {
                         TintaTextField(
                             value = settings.clientId,
                             onValueChange = { value -> update { it.copy(clientId = value.trim()) } },
@@ -328,9 +334,9 @@ fun SyncScreen(store: TintaStore, onBack: () -> Unit) {
             }
 
             if (provider == SyncProvider.LAN) {
-                item { SectionLabel("Jaringan lokal", Modifier.entrance(play = entrance, index = 3, from = EntranceFrom.END, distance = 12.dp)) }
+                item { SectionLabel("Jaringan lokal", Modifier.entrance(play = entrance, index = 3, from = EntranceFrom.END, distance = 6.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 4, easing = TintaEaseStandard)) }
                 item {
-                    Card(Modifier.entrance(play = entrance, index = 4, from = EntranceFrom.END, distance = 16.dp)) {
+                    Card(Modifier.entrance(play = entrance, index = 4, from = EntranceFrom.END, distance = 10.dp, durationMillis = 240, staggerMillis = 12, maxIndex = 4, easing = TintaEaseSoft)) {
                         Text(
                             "Tuan rumah",
                             style = MaterialTheme.typography.titleMedium,
@@ -505,9 +511,9 @@ fun SyncScreen(store: TintaStore, onBack: () -> Unit) {
             }
 
             if (provider != SyncProvider.OFF && provider != SyncProvider.LAN) {
-                item { SectionLabel("Jadwal", Modifier.entrance(play = entrance, index = 5, from = EntranceFrom.END, distance = 12.dp)) }
+                item { SectionLabel("Jadwal", Modifier.entrance(play = entrance, index = 5, from = EntranceFrom.END, distance = 6.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 4, easing = TintaEaseStandard)) }
                 item {
-                    Card(Modifier.entrance(play = entrance, index = 6, from = EntranceFrom.END, distance = 16.dp)) {
+                    Card(Modifier.entrance(play = entrance, index = 6, from = EntranceFrom.END, distance = 10.dp, durationMillis = 240, staggerMillis = 12, maxIndex = 4, easing = TintaEaseSoft)) {
                         SwitchRow(
                             title = "Unggah saat aplikasi ditutup",
                             detail = "Cadangan JSON dikirim diam-diam ke ${provider.label}.",
@@ -577,7 +583,7 @@ fun SyncScreen(store: TintaStore, onBack: () -> Unit) {
                         val error = status.message.ifBlank { settings.lastError }
                         Column(
                             Modifier
-                                .entrance(play = entrance, index = 7, from = EntranceFrom.END, distance = 14.dp)
+                                .entrance(play = entrance, index = 7, from = EntranceFrom.END, distance = 8.dp, durationMillis = 220, staggerMillis = 12, maxIndex = 4, easing = TintaEaseStandard)
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(colors.surface)
@@ -596,7 +602,7 @@ fun SyncScreen(store: TintaStore, onBack: () -> Unit) {
                     DangerButton(
                         "Matikan sinkronisasi",
                         modifier = Modifier
-                            .entrance(play = entrance, index = 8, from = EntranceFrom.END, distance = 14.dp)
+                            .entrance(play = entrance, index = 8, from = EntranceFrom.END, distance = 8.dp, durationMillis = 220, staggerMillis = 12, maxIndex = 4, easing = TintaEaseStandard)
                             .fillMaxWidth(),
                         onClick = {
                             update { it.copy(enabled = false, provider = "off") }

@@ -48,7 +48,11 @@ import id.tinta.app.ui.components.ConfirmDialog
 import id.tinta.app.ui.components.EmptyPanel
 import id.tinta.app.ui.components.EntranceFrom
 import id.tinta.app.ui.components.IconAction
+import id.tinta.app.ui.components.TintaEaseOut
+import id.tinta.app.ui.components.TintaEaseSoft
+import id.tinta.app.ui.components.TintaEaseStandard
 import id.tinta.app.ui.components.TintaTopBar
+import id.tinta.app.ui.components.dialogEntrance
 import id.tinta.app.ui.components.entrance
 import id.tinta.app.ui.components.rememberEntranceGate
 import id.tinta.app.ui.components.rememberMotionEnabled
@@ -66,7 +70,7 @@ fun HistoryScreen(
     val data by store.state.collectAsStateWithLifecycle()
     val colors = LocalTintaColors.current
     val motion = rememberMotionEnabled()
-    val entrance = rememberEntranceGate(motion, maxIndex = 9, staggerMillis = 34)
+    val entrance = rememberEntranceGate(motion, maxIndex = 5, durationMillis = 260, staggerMillis = 12, tailMillis = 60)
     val chapter = data.chapters.firstOrNull { it.id == chapterId && it.deletedAt == null }
     var selected by remember { mutableStateOf<Snapshot?>(null) }
     var confirmRestore by remember { mutableStateOf<Snapshot?>(null) }
@@ -114,7 +118,16 @@ fun HistoryScreen(
         ) {
             item {
                 Box(
-                    Modifier.entrance(play = entrance, index = 0, from = EntranceFrom.TOP, distance = 20.dp, springy = true),
+                    Modifier.entrance(
+                        play = entrance,
+                        index = 0,
+                        from = EntranceFrom.BOTTOM,
+                        distance = 10.dp,
+                        durationMillis = 260,
+                        staggerMillis = 12,
+                        maxIndex = 5,
+                        easing = TintaEaseOut,
+                    ),
                 ) {
                     VersionCard(
                         label = "VERSI SEKARANG",
@@ -130,7 +143,7 @@ fun HistoryScreen(
             item {
                 Row(
                     Modifier
-                        .entrance(play = entrance, index = 1, from = EntranceFrom.START, distance = 12.dp)
+                        .entrance(play = entrance, index = 1, from = EntranceFrom.START, distance = 8.dp, durationMillis = 200, staggerMillis = 12, maxIndex = 5, easing = TintaEaseStandard)
                         .fillMaxWidth()
                         .padding(top = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -151,7 +164,7 @@ fun HistoryScreen(
 
             if (snapshots.isEmpty()) {
                 item {
-                    Box(Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.TOP, distance = 18.dp)) {
+                    Box(Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.START, distance = 10.dp, durationMillis = 220, staggerMillis = 12, maxIndex = 5, easing = TintaEaseSoft)) {
                         EmptyPanel(
                             title = "Belum ada versi lain",
                             body = "Versi dibuat saat naskah dibuka, setiap dua menit saat menulis, dan saat kamu menekan +.",
@@ -166,10 +179,12 @@ fun HistoryScreen(
                         Modifier.entrance(
                             play = entrance,
                             index = index + 2,
-                            from = EntranceFrom.TOP,
-                            distance = 18.dp,
-                            durationMillis = 280,
-                            staggerMillis = 34,
+                            from = EntranceFrom.START,
+                            distance = 10.dp,
+                            durationMillis = 210,
+                            staggerMillis = 12,
+                            maxIndex = 5,
+                            easing = TintaEaseSoft,
                         ),
                     ) {
                         VersionCard(
@@ -276,7 +291,7 @@ private fun SnapshotDialog(
             color = colors.surface,
             shape = RoundedCornerShape(20.dp),
             modifier = Modifier
-                .entrance(from = EntranceFrom.BOTTOM, distance = 18.dp, durationMillis = 240)
+                .dialogEntrance()
                 .fillMaxWidth()
                 .heightIn(max = 620.dp),
         ) {

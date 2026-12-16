@@ -81,6 +81,7 @@ import id.tinta.app.ui.components.BookCover
 import id.tinta.app.ui.components.ConfirmDialog
 import id.tinta.app.ui.components.CoverCropDialog
 import id.tinta.app.ui.components.EmptyPanel
+import androidx.compose.animation.core.Spring
 import id.tinta.app.ui.components.EntranceFrom
 import id.tinta.app.ui.components.ExportSheet
 import id.tinta.app.ui.components.IconAction
@@ -88,8 +89,11 @@ import id.tinta.app.ui.components.PrimaryButton
 import id.tinta.app.ui.components.ShakeBox
 import id.tinta.app.ui.components.TagPill
 import id.tinta.app.ui.components.TintaTextField
+import id.tinta.app.ui.components.TintaEaseSoft
+import id.tinta.app.ui.components.TintaEaseStandard
 import id.tinta.app.ui.components.TintaTopBar
 import id.tinta.app.ui.components.UndoSnackbar
+import id.tinta.app.ui.components.dialogEntrance
 import id.tinta.app.ui.components.coverMenuLabel
 import id.tinta.app.ui.components.entrance
 import id.tinta.app.ui.components.rememberEntranceGate
@@ -110,7 +114,7 @@ fun LibraryScreen(
     val data by store.state.collectAsStateWithLifecycle()
     val colors = LocalTintaColors.current
     val motion = rememberMotionEnabled()
-    val entrance = rememberEntranceGate(motion, durationMillis = 300, staggerMillis = 40)
+    val entrance = rememberEntranceGate(motion, maxIndex = 5, durationMillis = 320, staggerMillis = 16, tailMillis = 60)
     var showCreate by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Book?>(null) }
     var deleting by remember { mutableStateOf<Book?>(null) }
@@ -233,8 +237,11 @@ fun LibraryScreen(
                             play = entrance,
                             index = 0,
                             from = EntranceFrom.TOP,
-                            distance = 22.dp,
-                            springy = true,
+                            distance = 14.dp,
+                            staggerMillis = 16,
+                            maxIndex = 5,
+                            springDamping = 0.86f,
+                            springStiffness = Spring.StiffnessMediumLow,
                         ),
                     ) {
                         BackupReminderCard(
@@ -252,8 +259,11 @@ fun LibraryScreen(
                             play = entrance,
                             index = 1,
                             from = EntranceFrom.TOP,
-                            distance = 22.dp,
-                            springy = true,
+                            distance = 14.dp,
+                            staggerMillis = 16,
+                            maxIndex = 5,
+                            springDamping = 0.86f,
+                            springStiffness = Spring.StiffnessMediumLow,
                         ),
                     ) {
                         ResumeCard(
@@ -271,8 +281,12 @@ fun LibraryScreen(
                     Modifier.entrance(
                         play = entrance,
                         index = 2,
-                        from = EntranceFrom.TOP,
-                        distance = 16.dp,
+                        from = EntranceFrom.START,
+                        distance = 8.dp,
+                        durationMillis = 220,
+                        staggerMillis = 16,
+                        maxIndex = 5,
+                        easing = TintaEaseStandard,
                     ),
                 ) {
                     Row(
@@ -295,8 +309,11 @@ fun LibraryScreen(
                             play = entrance,
                             index = 3,
                             from = EntranceFrom.TOP,
-                            distance = 22.dp,
-                            springy = true,
+                            distance = 16.dp,
+                            staggerMillis = 16,
+                            maxIndex = 5,
+                            springDamping = 0.88f,
+                            springStiffness = Spring.StiffnessMedium,
                         ),
                     ) {
                         EmptyPanel(
@@ -315,10 +332,11 @@ fun LibraryScreen(
                             play = entrance,
                             index = index + 3,
                             from = EntranceFrom.TOP,
-                            distance = 24.dp,
-                            durationMillis = 300,
-                            staggerMillis = 40,
-                            springy = true,
+                            distance = 14.dp,
+                            staggerMillis = 16,
+                            maxIndex = 5,
+                            springDamping = 0.86f,
+                            springStiffness = Spring.StiffnessMediumLow,
                         ),
                     ) {
                         BookRow(
@@ -360,9 +378,12 @@ fun LibraryScreen(
                         .entrance(
                             play = entrance,
                             index = data.books.size + 3,
-                            from = EntranceFrom.TOP,
-                            distance = 20.dp,
-                            springy = true,
+                            from = EntranceFrom.BOTTOM,
+                            distance = 10.dp,
+                            durationMillis = 220,
+                            staggerMillis = 16,
+                            maxIndex = 5,
+                            easing = TintaEaseSoft,
                         )
                         .fillMaxWidth()
                         .padding(top = 10.dp)
@@ -727,11 +748,7 @@ private fun BookEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.entrance(
-            from = EntranceFrom.BOTTOM,
-            distance = 18.dp,
-            durationMillis = 240,
-        ),
+        modifier = Modifier.dialogEntrance(),
         containerColor = colors.surface,
         titleContentColor = colors.ink,
         textContentColor = colors.muted,

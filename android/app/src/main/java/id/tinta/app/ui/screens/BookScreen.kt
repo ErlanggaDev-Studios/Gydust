@@ -73,15 +73,19 @@ import id.tinta.app.ui.components.BookCover
 import id.tinta.app.ui.components.ConfirmDialog
 import id.tinta.app.ui.components.CoverCropDialog
 import id.tinta.app.ui.components.EmptyPanel
+import androidx.compose.animation.core.Spring
 import id.tinta.app.ui.components.EntranceFrom
 import id.tinta.app.ui.components.ExportSheet
 import id.tinta.app.ui.components.IconAction
 import id.tinta.app.ui.components.PrimaryButton
 import id.tinta.app.ui.components.TagPill
+import id.tinta.app.ui.components.TintaEaseSoft
+import id.tinta.app.ui.components.TintaEaseStandard
 import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
 import id.tinta.app.ui.components.UndoSnackbar
 import id.tinta.app.ui.components.coverMenuLabel
+import id.tinta.app.ui.components.dialogEntrance
 import id.tinta.app.ui.components.entrance
 import id.tinta.app.ui.components.rememberEntranceGate
 import id.tinta.app.ui.components.rememberMotionEnabled
@@ -98,7 +102,7 @@ fun BookScreen(
     val data by store.state.collectAsStateWithLifecycle()
     val colors = LocalTintaColors.current
     val motion = rememberMotionEnabled()
-    val entrance = rememberEntranceGate(motion, maxIndex = 9)
+    val entrance = rememberEntranceGate(motion, maxIndex = 5, durationMillis = 260, staggerMillis = 12, delayMillis = 20, tailMillis = 60)
     val book = data.books.firstOrNull { it.id == bookId }
     var showAddChapter by remember { mutableStateOf(false) }
     var showAddVolume by remember { mutableStateOf(false) }
@@ -291,8 +295,11 @@ fun BookScreen(
                             play = entrance,
                             index = 0,
                             from = EntranceFrom.TOP,
-                            distance = 22.dp,
-                            springy = true,
+                            distance = 12.dp,
+                            staggerMillis = 12,
+                            maxIndex = 5,
+                            springDamping = 0.9f,
+                            springStiffness = Spring.StiffnessMedium,
                         )
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
@@ -339,7 +346,11 @@ fun BookScreen(
                             play = entrance,
                             index = 1,
                             from = EntranceFrom.START,
-                            distance = 18.dp,
+                            distance = 12.dp,
+                            durationMillis = 220,
+                            staggerMillis = 12,
+                            maxIndex = 5,
+                            easing = TintaEaseStandard,
                         ),
                     ) {
                         EmptyPanel(
@@ -358,8 +369,12 @@ fun BookScreen(
                             .entrance(
                                 play = entrance,
                                 index = index + 1,
-                                from = if (entry is StructureEntry.Header) EntranceFrom.START else EntranceFrom.TOP,
-                                distance = if (entry is StructureEntry.Header) 14.dp else 18.dp,
+                                from = if (entry is StructureEntry.Header) EntranceFrom.START else EntranceFrom.END,
+                                distance = if (entry is StructureEntry.Header) 8.dp else 10.dp,
+                                durationMillis = if (entry is StructureEntry.Header) 200 else 220,
+                                staggerMillis = 12,
+                                maxIndex = 5,
+                                easing = if (entry is StructureEntry.Header) TintaEaseStandard else TintaEaseSoft,
                             ),
                     ) {
                         when (entry) {
@@ -403,8 +418,12 @@ fun BookScreen(
                         Modifier.entrance(
                             play = entrance,
                             index = entries.size + 1,
-                            from = EntranceFrom.TOP,
-                            distance = 16.dp,
+                            from = EntranceFrom.BOTTOM,
+                            distance = 8.dp,
+                            durationMillis = 200,
+                            staggerMillis = 12,
+                            maxIndex = 5,
+                            easing = TintaEaseStandard,
                         ),
                     ) {
                         SecondaryAddButton(
@@ -805,11 +824,7 @@ private fun AddChapterDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.entrance(
-            from = EntranceFrom.BOTTOM,
-            distance = 18.dp,
-            durationMillis = 240,
-        ),
+        modifier = Modifier.dialogEntrance(),
         containerColor = colors.surface,
         titleContentColor = colors.ink,
         textContentColor = colors.muted,
@@ -875,11 +890,7 @@ private fun AuthorDialog(
     var author by remember(initial) { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.entrance(
-            from = EntranceFrom.BOTTOM,
-            distance = 18.dp,
-            durationMillis = 240,
-        ),
+        modifier = Modifier.dialogEntrance(),
         containerColor = colors.surface,
         titleContentColor = colors.ink,
         title = { Text("Penulis buku", style = MaterialTheme.typography.titleLarge) },
@@ -917,11 +928,7 @@ private fun AddVolumeDialog(onDismiss: () -> Unit, onSubmit: (String) -> Unit) {
     var title by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.entrance(
-            from = EntranceFrom.BOTTOM,
-            distance = 18.dp,
-            durationMillis = 240,
-        ),
+        modifier = Modifier.dialogEntrance(),
         containerColor = colors.surface,
         titleContentColor = colors.ink,
         title = { Text("Bagian baru", style = MaterialTheme.typography.titleLarge) },
@@ -965,11 +972,7 @@ private fun RenameVolumeDialog(
     var title by remember(initial) { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.entrance(
-            from = EntranceFrom.BOTTOM,
-            distance = 18.dp,
-            durationMillis = 240,
-        ),
+        modifier = Modifier.dialogEntrance(),
         containerColor = colors.surface,
         titleContentColor = colors.ink,
         title = { Text("Ganti nama bagian", style = MaterialTheme.typography.titleLarge) },
@@ -1006,11 +1009,7 @@ private fun MoveToBookDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.entrance(
-            from = EntranceFrom.BOTTOM,
-            distance = 18.dp,
-            durationMillis = 240,
-        ),
+        modifier = Modifier.dialogEntrance(),
         containerColor = colors.surface,
         titleContentColor = colors.ink,
         title = { Text("Pindah ke buku lain", style = MaterialTheme.typography.titleLarge) },
@@ -1100,11 +1099,7 @@ private fun MoveChapterDialog(
     var selected by remember { mutableStateOf(currentVolumeId) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.entrance(
-            from = EntranceFrom.BOTTOM,
-            distance = 18.dp,
-            durationMillis = 240,
-        ),
+        modifier = Modifier.dialogEntrance(),
         containerColor = colors.surface,
         titleContentColor = colors.ink,
         title = { Text("Pindah bagian", style = MaterialTheme.typography.titleLarge) },

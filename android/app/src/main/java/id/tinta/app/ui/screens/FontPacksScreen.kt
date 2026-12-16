@@ -41,6 +41,8 @@ import id.tinta.app.export.FontPacks
 import id.tinta.app.ui.components.EntranceFrom
 import id.tinta.app.ui.components.PrimaryButton
 import id.tinta.app.ui.components.SecondaryButton
+import id.tinta.app.ui.components.TintaEaseSoft
+import id.tinta.app.ui.components.TintaEaseStandard
 import id.tinta.app.ui.components.TintaTopBar
 import id.tinta.app.ui.components.entrance
 import id.tinta.app.ui.components.rememberEntranceGate
@@ -64,7 +66,7 @@ fun FontPacksScreen(
     val scope = rememberCoroutineScope()
     val data by store.state.collectAsStateWithLifecycle()
     val motion = rememberMotionEnabled()
-    val screenEntrance = rememberEntranceGate(motion, maxIndex = 2, staggerMillis = 36)
+    val screenEntrance = rememberEntranceGate(motion, maxIndex = 1, durationMillis = 220, staggerMillis = 12, tailMillis = 50)
 
     var packs by remember { mutableStateOf<List<FontPack>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -81,15 +83,18 @@ fun FontPacksScreen(
     val packEntrance = rememberEntranceGate(
         animate = motion,
         key = packs,
-        maxIndex = 8,
-        durationMillis = 280,
-        staggerMillis = 34,
+        maxIndex = 4,
+        durationMillis = 250,
+        staggerMillis = 14,
+        tailMillis = 60,
     )
     val installedEntrance = rememberEntranceGate(
         animate = motion,
         key = installed.keys,
-        maxIndex = 4,
-        staggerMillis = 36,
+        maxIndex = 1,
+        durationMillis = 220,
+        staggerMillis = 12,
+        tailMillis = 50,
     )
 
     suspend fun load() {
@@ -152,7 +157,11 @@ fun FontPacksScreen(
                         play = screenEntrance,
                         index = 0,
                         from = EntranceFrom.TOP,
-                        distance = 16.dp,
+                        distance = 8.dp,
+                        durationMillis = 200,
+                        staggerMillis = 12,
+                        maxIndex = 1,
+                        easing = TintaEaseStandard,
                     ),
                 )
             }
@@ -190,7 +199,7 @@ fun FontPacksScreen(
                         "Memuat katalog…",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.muted,
-                        modifier = Modifier.entrance(play = screenEntrance, index = 1, from = EntranceFrom.TOP, distance = 12.dp),
+                        modifier = Modifier.entrance(play = screenEntrance, index = 1, from = EntranceFrom.BOTTOM, distance = 8.dp, durationMillis = 200, staggerMillis = 12, maxIndex = 1, easing = TintaEaseSoft),
                     )
                 }
             } else if (packs.isNotEmpty()) {
@@ -202,9 +211,11 @@ fun FontPacksScreen(
                                 play = packEntrance,
                                 index = index,
                                 from = EntranceFrom.BOTTOM,
-                                distance = 20.dp,
-                                durationMillis = 280,
-                                staggerMillis = 34,
+                                distance = 12.dp,
+                                durationMillis = 250,
+                                staggerMillis = 14,
+                                maxIndex = 4,
+                                easing = TintaEaseSoft,
                             ),
                         ) {
                             Text(pack.label, style = MaterialTheme.typography.titleMedium, color = colors.ink)
@@ -286,7 +297,11 @@ fun FontPacksScreen(
                             play = packEntrance,
                             index = 0,
                             from = EntranceFrom.BOTTOM,
-                            distance = 16.dp,
+                            distance = 12.dp,
+                            durationMillis = 250,
+                            staggerMillis = 14,
+                            maxIndex = 4,
+                            easing = TintaEaseSoft,
                         ),
                     ) {
                         Text("Gagal memuat", style = MaterialTheme.typography.titleMedium, color = colors.ink)
@@ -302,7 +317,7 @@ fun FontPacksScreen(
                 item {
                     SectionTitle(
                         "Font terpasang",
-                        Modifier.entrance(play = installedEntrance, index = 0, from = EntranceFrom.TOP, distance = 12.dp),
+                        Modifier.entrance(play = installedEntrance, index = 0, from = EntranceFrom.START, distance = 8.dp, durationMillis = 200, staggerMillis = 12, maxIndex = 1, easing = TintaEaseStandard),
                     )
                 }
                 item {
@@ -310,8 +325,12 @@ fun FontPacksScreen(
                         modifier = Modifier.entrance(
                             play = installedEntrance,
                             index = 1,
-                            from = EntranceFrom.TOP,
-                            distance = 16.dp,
+                            from = EntranceFrom.BOTTOM,
+                            distance = 10.dp,
+                            durationMillis = 220,
+                            staggerMillis = 12,
+                            maxIndex = 1,
+                            easing = TintaEaseSoft,
                         ),
                     ) {
                         installed.values.sortedBy { it.label.lowercase() }.forEach { font ->
