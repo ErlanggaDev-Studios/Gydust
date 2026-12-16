@@ -1,296 +1,445 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
-  ArrowRight,
-  BookOpen,
-  Library as LibraryIcon,
-  Pencil,
+  BarChart3,
+  Clock3,
+  CloudUpload,
+  LibraryBig,
+  MoreVertical,
   Plus,
   Search,
-  Trash2,
-  X,
+  Settings as SettingsIcon,
 } from "lucide-react";
-import { useStore } from "../lib/store";
-import { navigate } from "../lib/router";
-import { countWords, formatNumber, timeAgo } from "../lib/text";
-import { PageHeader } from "../components/PageHeader";
 import { BookCover } from "../components/Cover";
-import { BookDialog, type BookValues } from "../components/BookDialog";
-import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
-import { ConfirmDialog } from "../components/Modal";
+import { CoverCropDialog } from "../components/CoverCropDialog";
+import { BookDialog, readFileAsDataUrl } from "../components/BookDialog";
 import { EmptyState } from "../components/EmptyState";
-import { toast } from "../lib/toast";
-import type { Book } from "../lib/types";
+import { ExportSheet } from "../components/ExportSheet";
+import { ConfirmDialog } from "../components/Modal";
+import { Menu, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
+import { IconAction, TopBar } from "../components/TopBar";
+import { documentForBook } from "../lib/export";
+import type { ExportDocument } from "../lib/canvas";
+import { exportJson } from "../lib/backup";
+import { getFolder, writeToFolder } from "../lib/folders";
+import {
+  EASE_OUT,
+  EASE_SOFT,
+  EASE_STANDARD,
+  SPRING_EASE,
+  entranceStyle,
+  useDisplayMode,
+  useEntranceGate,
+  useReducedMotion,
+} from "../lib/motion";
+import { navigate } from "../lib/router";
+import { useStore, type BookUndo } from "../lib/store";
+import {
+  countWords,
+  downloadFile,
+  formatDate,
+  formatNumber,
+  relative,
+} from "../lib/text";
+import { showSnackbar, toast } from "../lib/toast";
+
+const BACKUP_DAYS = 5;
 
 export function LibraryScreen() {
-  const { data, actions } = useStore();
-  const [query, setQuery] = useState("");
-  const [activeTag, setActiveTag] = useState("semua");
-  const [creating, setCreating] = useState(false);
-  const [editing, setEditing] = useState<Book | null>(null);
-  const [deleting, setDeleting] = useState<Book | null>(null);
+  const { data, deleteBook, restoreBook, setBookCover, removeBookCover, updateSettings } = useStore();
+  const mode = useDisplayMode();
+  const reduced = useReducedMotion();
+  const play = useEntranceGate(
+    { key: "library", maxIndex: 5, duration: 320, stagger: 16, tail: 60 },
+    reduced,
+  );
+  const [dialog, setDialog] = useState<{ open: boolean; bookId?: string }>({ open: false });
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [exportDoc, setExportDoc] = useState<ExportDocument | null>(null);
+  const [crop, setCrop] = useState<{ bookId: string; source: string } | null>(null);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const pendingBookRef = useRef<string | null>(null);
 
-  const liveDocs = useMemo(() => data.docs.filter((doc) => doc.deletedAt === null), [data.docs]);
-
-  const docStats = useMemo(() => {
-    const map = new Map<string, { count: number; words: number }>();
-    for (const doc of liveDocs) {
-      const entry = map.get(doc.bookId) ?? { count: 0, words: 0 };
-      entry.count += 1;
-      entry.words += countWords(doc.body);
-      map.set(doc.bookId, entry);
+  const activeChapters = useMemo(
+    () => data.chapters.filter((chapter) => chapter.deletedAt === null),
+    [data.chapters],
+  );
+  const wordsByBook = useMemo(() => {
+    const map = new Map<string, { chapters: number; words: number }>();
+    for (const chapter of activeChapters) {
+      const entry = map.get(chapter.bookId) ?? { chapters: 0, words: 0 };
+      entry.chapters += 1;
+      entry.words += countWords(chapter.body);
+      map.set(chapter.bookId, entry);
     }
     return map;
-  }, [liveDocs]);
+  }, [activeChapters]);
 
-  const totalWords = useMemo(
-    () => liveDocs.reduce((total, doc) => total + countWords(doc.body), 0),
-    [liveDocs],
-  );
+  const resume = data.settings.lastDocId
+    ? activeChapters.find((chapter) => chapter.id === data.settings.lastDocId)
+    : undefined;
+  const resumeBook = resume ? data.books.find((book) => book.id === resume.bookId) : undefined;
 
-  const tags = useMemo(
-    () => Array.from(new Set(data.books.flatMap((book) => book.tags))).sort((a, b) => a.localeCompare(b)),
-    [data.books],
-  );
+  const lastBackupAt = data.settings.lastBackupAt;
+  const showBackupReminder =
+    data.books.length > 0 &&
+    activeChapters.length > 0 &&
+    (lastBackupAt === 0 || Date.now() - lastBackupAt >= BACKUP_DAYS * 86_400_000);
 
-  const books = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return [...data.books]
-      .filter((book) => {
-        const matchesTag = activeTag === "semua" || book.tags.includes(activeTag);
-        const matchesQuery =
-          !needle ||
-          book.title.toLowerCase().includes(needle) ||
-          book.author.toLowerCase().includes(needle) ||
-          book.tags.some((tag) => tag.toLowerCase().includes(needle));
-        return matchesTag && matchesQuery;
-      })
-      .sort((a, b) => b.updatedAt - a.updatedAt);
-  }, [data.books, query, activeTag]);
-
-  const recent = data.docs.find(
-    (doc) => doc.id === data.settings.lastDocId && doc.deletedAt === null,
-  );
-  const recentBook = recent ? data.books.find((book) => book.id === recent.bookId) : null;
-
-  const submitBook = (values: BookValues) => {
-    if (editing) {
-      actions.updateBook(editing.id, values);
-      toast("Detail buku diperbarui.", "success");
-      return;
+  const backupNow = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const json = exportJson(data);
+      const filename = `tinta-cadangan-${new Date().toISOString().slice(0, 10)}.json`;
+      const handle = await getFolder("backup");
+      let savedToFolder = false;
+      if (handle) {
+        const written = await writeToFolder("backup", filename, json, handle);
+        savedToFolder = written !== null;
+      }
+      if (!savedToFolder) downloadFile(filename, json, "application/json");
+      updateSettings({ lastBackupAt: Date.now() });
+      toast(savedToFolder ? `Cadangan tersimpan di folder ${data.settings.backupFolder}.` : "Cadangan JSON tersimpan.", "success");
+    } catch {
+      toast("Gagal menyimpan cadangan.", "danger");
+    } finally {
+      setBackupBusy(false);
     }
-    const id = actions.createBook(values);
-    toast("Buku baru siap.", "success");
-    navigate(`#/buku/${id}`);
   };
 
-  const hasBooks = data.books.length > 0;
+  const deleteBookNow = (bookId: string) => {
+    const book = data.books.find((item) => item.id === bookId);
+    const undo: BookUndo | null = deleteBook(bookId);
+    if (!undo || !book) return;
+    showSnackbar({
+      message: `Buku “${book.title}” dihapus.`,
+      actionLabel: "Urungkan",
+      onAction: () => {
+        restoreBook(undo);
+        toast("Buku dikembalikan.");
+      },
+    });
+  };
+
+  const openBookDialog = (bookId?: string) => setDialog({ open: true, bookId });
+  const closeDialog = () => setDialog({ open: false, bookId: undefined });
+
+  const targetBook = dialog.bookId ? data.books.find((book) => book.id === dialog.bookId) : undefined;
+  const deleteBookTarget = deleteTarget ? data.books.find((book) => book.id === deleteTarget) : undefined;
+
+  const startCoverPick = (bookId: string) => {
+    pendingBookRef.current = bookId;
+    fileInputRef.current?.click();
+  };
 
   return (
-    <div className="library-screen">
-      <PageHeader
-        eyebrow="Ruang kerja"
-        title="Pustaka"
-        subtitle={
-          hasBooks
-            ? `${data.books.length} buku · ${liveDocs.length} naskah · ${formatNumber(totalWords)} kata`
-            : "Semua tulisanmu, di satu tempat yang tidak mengunci apa pun."
-        }
+    <div className="page page--wide">
+      <TopBar
+        title={mode === "desktop" ? "Pustaka" : "Tinta"}
+        subtitle={mode === "desktop" ? `${data.books.length} buku · ${formatNumber(activeChapters.length)} naskah` : "Pustaka"}
         actions={
-          <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
-            <Plus size={17} />
-            Buku baru
-          </button>
+          <>
+            <IconAction label="Cari & ganti" onClick={() => navigate("cari")}>
+              <Search size={19} />
+            </IconAction>
+            <IconAction label="Statistik" onClick={() => navigate("statistik")}>
+              <BarChart3 size={19} />
+            </IconAction>
+            <IconAction label="Setelan" onClick={() => navigate("pengaturan")}>
+              <SettingsIcon size={19} />
+            </IconAction>
+            <IconAction label="Buku baru" onClick={() => openBookDialog()}>
+              <Plus size={21} />
+            </IconAction>
+          </>
         }
       />
 
-      {recent && recentBook ? (
-        <a className="resume-card" href={`#/tulis/${recent.id}`}>
-          <span className="resume-icon" aria-hidden="true">
-            <BookOpen size={20} />
-          </span>
-          <span className="resume-text">
-            <span className="resume-kicker">Lanjutkan menulis</span>
-            <span className="resume-title">{recent.title || "Tanpa judul"}</span>
-            <span className="resume-meta">
-              {recentBook.title} · {formatNumber(countWords(recent.body))} kata · {timeAgo(recent.updatedAt)}
+      <div className="page-body stack">
+        {showBackupReminder ? (
+          <section
+            className="card card--pad backup-card enter"
+            style={entranceStyle(play, {
+              index: 0,
+              from: "TOP",
+              distance: 14,
+              duration: 320,
+              easing: SPRING_EASE,
+              maxIndex: 5,
+              stagger: 16,
+            })}
+          >
+            <div className="backup-card-icon">
+              <CloudUpload size={20} />
+            </div>
+            <div className="backup-card-text">
+              <h2 className="card-title">Cadangkan tulisanmu</h2>
+              <p className="card-text">
+                Cadangan ada di perangkat ini saja. Unduh berkas JSON supaya tulisanmu aman.
+              </p>
+            </div>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => void backupNow()} disabled={backupBusy}>
+              Cadangkan sekarang
+            </button>
+          </section>
+        ) : null}
+
+        {resume && resumeBook ? (
+          <button
+            type="button"
+            className="card card--pad resume-card enter"
+            onClick={() => navigate(`tulis/${resume.id}`)}
+            style={entranceStyle(play, {
+              index: 1,
+              from: "TOP",
+              distance: 14,
+              duration: 320,
+              easing: SPRING_EASE,
+              maxIndex: 5,
+              stagger: 16,
+            })}
+          >
+            <span className="resume-label">
+              <Clock3 size={14} />
+              LANJUTKAN
             </span>
-          </span>
-          <ArrowRight size={19} className="resume-arrow" aria-hidden="true" />
-        </a>
-      ) : null}
+            <span className="resume-title">{resume.title}</span>
+            <span className="resume-meta">
+              {resumeBook.title} · {relative(resume.updatedAt)}
+            </span>
+          </button>
+        ) : null}
 
-      {hasBooks ? (
-        <div className="library-toolbar">
-          <div className="search-field">
-            <Search size={17} aria-hidden="true" />
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Cari judul, penulis, atau label…"
-              aria-label="Cari buku"
-            />
-            {query ? (
-              <button
-                type="button"
-                className="search-clear"
-                onClick={() => setQuery("")}
-                aria-label="Bersihkan pencarian"
-              >
-                <X size={14} />
-              </button>
-            ) : null}
-          </div>
-          <div className="tag-filter" role="group" aria-label="Saring berdasarkan label">
-            <button
-              type="button"
-              className={`chip${activeTag === "semua" ? " is-active" : ""}`}
-              onClick={() => setActiveTag("semua")}
-              aria-pressed={activeTag === "semua"}
-            >
-              Semua
-            </button>
-            {tags.map((tag) => (
-              <button
-                key={tag}
-                type="button"
-                className={`chip${activeTag === tag ? " is-active" : ""}`}
-                onClick={() => setActiveTag(tag)}
-                aria-pressed={activeTag === tag}
-              >
-                {tag}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
-
-      {books.length > 0 ? (
-        <div className="book-grid">
-          {books.map((book) => {
-            const stats = docStats.get(book.id) ?? { count: 0, words: 0 };
-            return (
-              <article className="book-card" key={book.id}>
-                <a className="book-card-link" href={`#/buku/${book.id}`}>
-                  <BookCover title={book.title} color={book.color} image={book.coverImage} />
-                  <div className="book-card-body">
-                    <h2 className="book-card-title">{book.title}</h2>
-                    <p className="book-card-author">{actions.authorOf(book)}</p>
-                    <p className="book-card-meta">
-                      {stats.count} naskah · {formatNumber(stats.words)} kata
-                    </p>
-                    {book.tags.length > 0 ? (
-                      <div className="book-card-tags">
-                        {book.tags.map((tag) => (
-                          <span className="mini-tag" key={tag}>
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-                    ) : null}
-                    <p className="book-card-updated">Diperbarui {timeAgo(book.updatedAt)}</p>
-                  </div>
-                </a>
-                <div className="book-card-menu">
-                  <Menu label={`Aksi untuk buku ${book.title}`}>
-                    {(close) => (
-                      <>
-                        <MenuItem
-                          icon={<BookOpen size={15} />}
-                          onClick={() => {
-                            close();
-                            navigate(`#/buku/${book.id}`);
-                          }}
-                        >
-                          Buka buku
-                        </MenuItem>
-                        <MenuItem
-                          icon={<Pencil size={15} />}
-                          onClick={() => {
-                            close();
-                            setEditing(book);
-                          }}
-                        >
-                          Ubah detail
-                        </MenuItem>
-                        <MenuSeparator />
-                        <MenuItem
-                          icon={<Trash2 size={15} />}
-                          danger
-                          onClick={() => {
-                            close();
-                            setDeleting(book);
-                          }}
-                        >
-                          Hapus buku
-                        </MenuItem>
-                      </>
-                    )}
-                  </Menu>
-                </div>
-              </article>
-            );
+        <div
+          className="shelf-head enter"
+          style={entranceStyle(play, {
+            index: 2,
+            from: "START",
+            distance: 8,
+            duration: 220,
+            easing: EASE_STANDARD,
+            maxIndex: 5,
+            stagger: 16,
           })}
+        >
+          <h2 className="section-heading">Rak buku</h2>
+          <span className="shelf-count">{data.books.length} buku</span>
         </div>
-      ) : null}
 
-      {hasBooks && books.length === 0 ? (
-        <EmptyState
-          icon={<Search size={26} />}
-          title="Tidak ada buku yang cocok"
-          description="Coba kata kunci lain atau tampilkan semua label."
-          action={
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setQuery("");
-                setActiveTag("semua");
-              }}
-            >
-              Tampilkan semua
-            </button>
-          }
-        />
-      ) : null}
+        {data.books.length === 0 ? (
+          <div
+            className="enter"
+            style={entranceStyle(play, {
+              index: 3,
+              from: "TOP",
+              distance: 14,
+              duration: 320,
+              easing: SPRING_EASE,
+              maxIndex: 5,
+              stagger: 16,
+            })}
+          >
+            <EmptyState
+              icon={<LibraryBig size={26} />}
+              title="Rakmu masih kosong"
+              text="Mulai satu buku. Tidak perlu judul yang sempurna — judul bisa diubah kapan saja."
+              action={
+                <button type="button" className="btn btn-primary" onClick={() => openBookDialog()}>
+                  <Plus size={17} />
+                  Buat buku pertama
+                </button>
+              }
+            />
+          </div>
+        ) : (
+          <div className="book-grid">
+            {data.books.map((book, index) => {
+              const stats = wordsByBook.get(book.id) ?? { chapters: 0, words: 0 };
+              const author = book.author.trim() || data.settings.profile.penName.trim();
+              const hasCover = Boolean(book.coverImage);
+              const hasCoverSource = Boolean(book.coverSource || book.coverImage);
+              return (
+                <article
+                  key={book.id}
+                  className="card book-row enter"
+                  style={entranceStyle(play, {
+                    index: Math.min(index + 3, 5),
+                    from: "TOP",
+                    distance: 14,
+                    duration: 320,
+                    easing: SPRING_EASE,
+                    maxIndex: 5,
+                    stagger: 16,
+                  })}
+                >
+                  <button type="button" className="book-row-main" onClick={() => navigate(`buku/${book.id}`)}>
+                    <BookCover title={book.title} cover={book.cover} coverImage={book.coverImage} size="md" />
+                    <span className="book-info">
+                      <span className="book-title">{book.title}</span>
+                      {author ? <span className="book-author">{author}</span> : null}
+                      {book.tags.length > 0 ? (
+                        <span className="book-tags">
+                          {book.tags.slice(0, 3).map((tag) => (
+                            <span key={tag} className="tag">
+                              {tag}
+                            </span>
+                          ))}
+                          {book.tags.length > 3 ? <span className="tag tag--more">+{book.tags.length - 3}</span> : null}
+                        </span>
+                      ) : null}
+                      <span className="book-meta">
+                        {stats.chapters} bab · {formatNumber(stats.words)} kata
+                      </span>
+                      <span className="book-date">Tersunting {relative(book.updatedAt)}</span>
+                    </span>
+                  </button>
+                  <div className="book-row-menu" onClick={(event) => event.stopPropagation()}>
+                    <Menu label={`Menu buku ${book.title}`} trigger={<MoreVertical size={18} />}>
+                      {(close) => (
+                        <>
+                          <MenuLabel>{book.title}</MenuLabel>
+                          <MenuItem
+                            icon={<SettingsIcon size={15} />}
+                            onClick={() => {
+                              close();
+                              openBookDialog(book.id);
+                            }}
+                          >
+                            Ubah buku
+                          </MenuItem>
+                          <MenuSeparator />
+                          <MenuItem
+                            onClick={() => {
+                              close();
+                              startCoverPick(book.id);
+                            }}
+                          >
+                            {hasCover ? "Ganti gambar sampul" : "Pasang gambar sampul"}
+                          </MenuItem>
+                          {hasCoverSource ? (
+                            <MenuItem
+                              onClick={() => {
+                                close();
+                                setCrop({ bookId: book.id, source: book.coverSource || book.coverImage });
+                              }}
+                            >
+                              Atur potongan sampul…
+                            </MenuItem>
+                          ) : null}
+                          {hasCover ? (
+                            <MenuItem
+                              onClick={() => {
+                                close();
+                                removeBookCover(book.id);
+                                toast("Gambar sampul dihapus.");
+                              }}
+                            >
+                              Hapus gambar sampul
+                            </MenuItem>
+                          ) : null}
+                          <MenuSeparator />
+                          <MenuItem
+                            onClick={() => {
+                              close();
+                              setExportDoc(documentForBook(data, book));
+                            }}
+                          >
+                            Ekspor buku…
+                          </MenuItem>
+                          <MenuItem
+                            danger
+                            onClick={() => {
+                              close();
+                              setDeleteTarget(book.id);
+                            }}
+                          >
+                            Hapus buku
+                          </MenuItem>
+                        </>
+                      )}
+                    </Menu>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
 
-      {!hasBooks ? (
-        <EmptyState
-          icon={<LibraryIcon size={28} />}
-          title="Rakmu masih kosong"
-          description="Mulai dari satu buku. Di dalamnya bisa ada bagian dan bab sebanyak yang kamu mau."
-          action={
-            <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
-              <Plus size={17} />
-              Buat buku pertama
-            </button>
-          }
-        />
-      ) : null}
+        <footer
+          className="list-footer enter"
+          style={entranceStyle(play, {
+            index: 4,
+            from: "BOTTOM",
+            distance: 10,
+            duration: 220,
+            easing: EASE_SOFT,
+            maxIndex: 5,
+            stagger: 16,
+          })}
+        >
+          <p className="footer-title">Semua terbuka</p>
+          <p className="footer-text">Tidak ada akun, iklan, atau versi Pro. Datamu tinggal di perangkat ini.</p>
+        </footer>
+      </div>
 
       <BookDialog
-        open={creating || editing !== null}
-        book={editing}
-        onClose={() => {
-          setCreating(false);
-          setEditing(null);
+        open={dialog.open}
+        book={targetBook}
+        onClose={closeDialog}
+        onSaved={(id) => {
+          if (!targetBook) navigate(`buku/${id}`);
+          else toast("Buku diperbarui.");
         }}
-        onSubmit={submitBook}
       />
 
       <ConfirmDialog
-        open={deleting !== null}
-        title={`Hapus “${deleting?.title ?? ""}”?`}
-        message="Seluruh bagian dan naskah di dalam buku ini ikut dihapus permanen, termasuk riwayatnya. Kalau hanya ingin menyembunyikan sementara, pindahkan naskahnya ke sampah satu per satu."
+        open={deleteTarget !== null}
+        title={deleteBookTarget ? `Hapus “${deleteBookTarget.title}”?` : "Hapus buku?"}
+        message="Seluruh bab dan riwayat di dalam buku ini akan dihapus permanen dari perangkat. Tindakan ini tidak bisa dibatalkan."
         confirmLabel="Hapus buku"
-        onClose={() => setDeleting(null)}
+        onClose={() => setDeleteTarget(null)}
         onConfirm={() => {
-          if (!deleting) return;
-          actions.deleteBook(deleting.id);
-          toast("Buku dihapus.", "danger");
-          setDeleting(null);
+          if (deleteTarget) deleteBookNow(deleteTarget);
+        }}
+      />
+
+      <ExportSheet open={exportDoc !== null} doc={exportDoc} onClose={() => setExportDoc(null)} />
+
+      <CoverCropDialog
+        open={crop !== null}
+        source={crop?.source ?? ""}
+        onCancel={() => setCrop(null)}
+        onApply={(dataUrl) => {
+          if (crop) {
+            setBookCover(crop.bookId, dataUrl, crop.source);
+            toast("Gambar sampul diperbarui.");
+          }
+          setCrop(null);
+        }}
+      />
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={async (event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          const bookId = pendingBookRef.current;
+          pendingBookRef.current = null;
+          if (!file || !bookId) return;
+          try {
+            const source = await readFileAsDataUrl(file);
+            setCrop({ bookId, source });
+          } catch {
+            toast("Gambar tidak bisa dibaca.", "danger");
+          }
         }}
       />
     </div>
   );
 }
+
+export { EASE_OUT, formatDate };

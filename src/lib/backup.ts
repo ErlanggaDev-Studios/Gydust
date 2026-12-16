@@ -1,153 +1,537 @@
 /**
- * Cadangan Android memakai `chapters` dan volume di dalam buku.
- * Cadangan web memakai `docs` dan daftar `volumes` terpisah.
- * Fungsi ini membaca cadangan Android dan mengubahnya ke bentuk web.
+ * Cadangan Tinta untuk web: baca cadangan Android (skema 2) dan cadangan web
+ * lama (`docs`), ekspor JSON tanpa rahasia, serta gabung tanpa menghapus tulisan
+ * (port Merge.kt dan StoreBackup.kt).
  */
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+import type {
+  AppData,
+  Book,
+  Chapter,
+  DayStat,
+  Settings,
+  Snapshot,
+  StyleSpan,
+  SyncSettings,
+  Volume,
+} from "./types";
+import {
+  DEFAULT_PHRASES,
+  DEFAULT_SETTINGS,
+  DEFAULT_SYNC,
+  MAX_SNAPSHOTS,
+  SCHEMA_VERSION,
+} from "./defaults";
+import { markdownToRich } from "./richtext";
+import { uid } from "./text";
+
+type Raw = Record<string, unknown>;
+
+function isObject(value: unknown): value is Raw {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function text(value: unknown, fallback = ""): string {
-  return typeof value === "string" ? value : fallback;
+function obj(value: unknown): Raw {
+  return isObject(value) ? value : {};
 }
 
-function number(value: unknown, fallback = 0): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+function items(value: unknown): Raw[] {
+  return Array.isArray(value) ? value.filter(isObject) : [];
 }
 
-function list(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
+function text(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
 }
 
-const THEMES: Record<string, string> = {
-  kertas: "paper",
-  sepia: "sepia",
-  malam: "night",
-  grafit: "graphite",
-};
-
-const REASONS: Record<string, string> = {
-  auto: "auto",
-  manual: "manual",
-  "sebelum-pulih": "before-restore",
-};
-
-export function isAndroidBackup(input: unknown): boolean {
-  return isRecord(input) && Array.isArray(input.chapters) && !Array.isArray(input.docs);
+function num(value: unknown): number {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))) return Number(value);
+  return 0;
 }
 
-export function androidBackupToWeb(input: Record<string, unknown>): Record<string, unknown> | null {
-  const rawBooks = list(input.books).filter(isRecord);
-  if (rawBooks.length === 0) return null;
+function flag(value: unknown): boolean {
+  return value === true;
+}
 
-  const volumes: Array<Record<string, unknown>> = [];
-  const books = rawBooks.flatMap((book) => {
-    const id = text(book.id);
-    if (!id) return [];
-    list(book.volumes).filter(isRecord).forEach((volume, index) => {
-      const volumeId = text(volume.id);
-      if (!volumeId) return;
-      volumes.push({
-        id: volumeId,
-        bookId: id,
-        title: text(volume.title, "Bagian baru"),
-        order: index,
-        createdAt: number(book.createdAt),
-      });
-    });
-    return [
-      {
-        id,
-        title: text(book.title, "Tanpa judul"),
-        author: text(book.author),
-        color: text(book.color, "clay"),
-        tags: list(book.tags).filter((tag): tag is string => typeof tag === "string"),
-        createdAt: number(book.createdAt, Date.now()),
-        updatedAt: number(book.updatedAt, Date.now()),
-      },
-    ];
-  });
+function strings(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+}
 
-  const bookIds = new Set(books.map((book) => book.id));
-  const volumeIds = new Set(volumes.map((volume) => volume.id));
+function cleanSpans(value: unknown): StyleSpan[] {
+  const styles = new Set(["BOLD", "ITALIC", "CODE", "HEADING", "BULLET", "QUOTE"]);
+  return items(value)
+    .map((item) => ({
+      start: Math.max(0, Math.round(num(item.start))),
+      end: Math.max(0, Math.round(num(item.end))),
+      style: (text(item.style) ?? "") as StyleSpan["style"],
+    }))
+    .filter((span) => styles.has(span.style) && span.end >= span.start);
+}
 
-  const docs = list(input.chapters)
-    .filter(isRecord)
-    .flatMap((chapter) => {
-      const id = text(chapter.id);
-      const bookId = text(chapter.bookId);
-      if (!id || !bookIds.has(bookId)) return [];
-      const volumeId = text(chapter.volumeId);
-      return [
-        {
-          id,
-          bookId,
-          volumeId: volumeId && volumeIds.has(volumeId) ? volumeId : null,
-          title: text(chapter.title, "Tanpa judul"),
-          body: text(chapter.body),
-          // Gaya Android disimpan sebagai rentang. Web belum punya rentang gaya,
-          // jadi teksnya dibaca apa adanya tanpa penanda.
-          markdown: false,
-          order: number(chapter.order),
-          createdAt: number(chapter.createdAt, Date.now()),
-          updatedAt: number(chapter.updatedAt, Date.now()),
-          deletedAt: number(chapter.deletedAt) || null,
-        },
-      ];
-    });
-
-  const docIds = new Set(docs.map((doc) => doc.id));
-
-  const snapshots = list(input.snapshots)
-    .filter(isRecord)
-    .flatMap((snapshot) => {
-      const docId = text(snapshot.chapterId);
-      if (!docIds.has(docId)) return [];
-      return [
-        {
-          id: text(snapshot.id) || `${docId}-${number(snapshot.createdAt)}`,
-          docId,
-          title: text(snapshot.title),
-          body: text(snapshot.body),
-          markdown: false,
-          reason: REASONS[text(snapshot.kind)] ?? "auto",
-          createdAt: number(snapshot.createdAt, Date.now()),
-        },
-      ];
-    });
-
-  const stats: Record<string, number> = {};
-  list(input.daily).filter(isRecord).forEach((entry) => {
-    const date = text(entry.date);
-    const words = number(entry.words);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && words > 0) stats[date] = words;
-  });
-
-  const rawSettings = isRecord(input.settings) ? input.settings : {};
-  const settings = {
-    theme: THEMES[text(rawSettings.theme)] ?? "paper",
-    font: ["serif", "sans", "mono"].includes(text(rawSettings.font))
-      ? text(rawSettings.font)
-      : "serif",
-    fontSize: number(rawSettings.fontSize, 19),
-    lineHeight: number(rawSettings.lineHeight, 1.75),
-    paragraphSpacing: Math.round(number(rawSettings.paragraphSpacing, 0.6) * 24),
-    pageWidth: number(rawSettings.widthDp, 720),
-    typewriter: false,
-    rulings: rawSettings.rulings === true,
-    dailyGoal: number(rawSettings.dailyGoal, 500),
-    phrases: list(rawSettings.phrases).filter((item): item is string => typeof item === "string"),
-    lastDocId: null,
-    // Profil penulis ikut dipindahkan supaya nama penulis tidak hilang.
-    profile: isRecord(rawSettings.profile)
-      ? {
-          penName: text(rawSettings.profile.penName),
-          fullName: text(rawSettings.profile.fullName),
-          bio: text(rawSettings.profile.bio),
-        }
-      : { penName: "", fullName: "", bio: "" },
+function normalizeSync(value: unknown): SyncSettings {
+  const raw = obj(value);
+  const provider = text(raw.provider) ?? "off";
+  const providers = ["off", "webdav", "drive", "dropbox", "github", "lan"];
+  return {
+    ...DEFAULT_SYNC,
+    enabled: flag(raw.enabled),
+    provider: (providers.includes(provider) ? provider : "off") as SyncSettings["provider"],
+    uploadOnClose: raw.uploadOnClose === undefined ? true : flag(raw.uploadOnClose),
+    mergeOnOpen: raw.mergeOnOpen === undefined ? true : flag(raw.mergeOnOpen),
+    webdavUrl: text(raw.webdavUrl) ?? "",
+    webdavUser: text(raw.webdavUser) ?? "",
+    webdavPassword: text(raw.webdavPassword) ?? "",
+    githubRepo: text(raw.githubRepo) ?? "",
+    githubPath: text(raw.githubPath) ?? "tinta.json",
+    githubBranch: text(raw.githubBranch) || "main",
+    githubToken: text(raw.githubToken) ?? "",
+    clientId: text(raw.clientId) ?? "",
+    clientSecret: text(raw.clientSecret) ?? "",
+    accessToken: text(raw.accessToken) ?? "",
+    refreshToken: text(raw.refreshToken) ?? "",
+    tokenExpiresAt: num(raw.tokenExpiresAt),
+    lastSyncAt: num(raw.lastSyncAt),
+    lastError: text(raw.lastError) ?? "",
   };
-
-  return { schema: 1, books, volumes, docs, snapshots, stats, settings };
 }
+
+export function normalizeSettings(value: unknown): Settings {
+  const raw = obj(value);
+  const theme = text(raw.theme);
+  const font = text(raw.font);
+  const profile = obj(raw.profile);
+  const phrases = strings(raw.phrases).map((item) => item.trim()).filter(Boolean);
+  return {
+    theme: theme === "sepia" || theme === "malam" || theme === "grafit" ? theme : "kertas",
+    fontSize: Math.min(32, Math.max(12, num(raw.fontSize) || DEFAULT_SETTINGS.fontSize)),
+    lineHeight: Math.min(3, Math.max(1.1, num(raw.lineHeight) || DEFAULT_SETTINGS.lineHeight)),
+    font: font === "sans" || font === "mono" ? font : "serif",
+    dailyGoal: Math.min(10_000, Math.max(50, Math.round(num(raw.dailyGoal) || 500))),
+    widthDp: Math.min(1200, Math.max(360, Math.round(num(raw.widthDp) || 720))),
+    paragraphSpacing:
+      typeof raw.paragraphSpacing === "number" ? Math.min(1.5, Math.max(0, raw.paragraphSpacing)) : 0.6,
+    rulings: flag(raw.rulings),
+    phrases: phrases.length > 0 ? phrases : [...DEFAULT_PHRASES],
+    lastDocId: text(raw.lastDocId) ?? null,
+    exportFont: text(raw.exportFont) || "ask",
+    seenExportFontTip: flag(raw.seenExportFontTip),
+    autoBackup: flag(raw.autoBackup),
+    backupFolder: text(raw.backupFolder) ?? "",
+    backupDocUri: text(raw.backupDocUri) ?? "",
+    lastBackupAt: num(raw.lastBackupAt),
+    exportFolder: text(raw.exportFolder) ?? "",
+    editorFontKey: text(raw.editorFontKey) ?? "",
+    profile: {
+      penName: text(profile.penName) ?? "",
+      fullName: text(profile.fullName) ?? "",
+      bio: text(profile.bio) ?? "",
+    },
+    sync: normalizeSync(raw.sync),
+  };
+}
+
+function normalizeBook(raw: Raw, fallbackTime: number): Book | null {
+  const id = text(raw.id)?.trim();
+  if (!id) return null;
+  const volumes: Volume[] = items(raw.volumes)
+    .map((volume) => {
+      const volumeId = text(volume.id)?.trim();
+      if (!volumeId) return null;
+      return { id: volumeId, title: text(volume.title) || "Bagian baru" };
+    })
+    .filter((volume): volume is Volume => volume !== null);
+  return {
+    id,
+    title: text(raw.title)?.trim() || "Tanpa judul",
+    author: text(raw.author) ?? "",
+    tags: strings(raw.tags).map((tag) => tag.trim()).filter(Boolean),
+    cover: Math.min(4, Math.max(0, Math.round(num(raw.cover)))),
+    coverImage: text(raw.coverImage) ?? "",
+    coverSource: text(raw.coverSource) ?? undefined,
+    volumes,
+    createdAt: num(raw.createdAt) || fallbackTime,
+    updatedAt: num(raw.updatedAt) || fallbackTime,
+  };
+}
+
+function normalizeSnapshot(raw: Raw, fallbackTime: number): Snapshot | null {
+  const chapterId = text(raw.chapterId)?.trim();
+  if (!chapterId) return null;
+  const kind = text(raw.kind);
+  return {
+    id: text(raw.id) || `${chapterId}-${num(raw.createdAt) || fallbackTime}`,
+    chapterId,
+    body: text(raw.body) ?? "",
+    kind:
+      kind === "manual" || kind === "sebelum-pulih" || kind === "sebelum-ganti" ? kind : "auto",
+    createdAt: num(raw.createdAt) || fallbackTime,
+    title: text(raw.title) ?? "",
+    spans: cleanSpans(raw.spans),
+  };
+}
+
+function normalizeChapter(raw: Raw, bookIds: Set<string>, volumeIds: Set<string>, fallbackTime: number): Chapter | null {
+  const id = text(raw.id)?.trim();
+  const bookId = text(raw.bookId);
+  if (!id || !bookId || !bookIds.has(bookId)) return null;
+  let body = text(raw.body) ?? "";
+  let spans = cleanSpans(raw.spans);
+  if (raw.markdown === true && spans.length === 0) {
+    const rich = markdownToRich(body);
+    body = rich.text;
+    spans = rich.spans;
+  }
+  const volumeId = text(raw.volumeId);
+  const deletedAt = num(raw.deletedAt);
+  return {
+    id,
+    bookId,
+    volumeId: volumeId && volumeIds.has(volumeId) ? volumeId : null,
+    title: text(raw.title)?.trim() || "Tanpa judul",
+    body,
+    markdown: false,
+    spans,
+    order: Math.round(num(raw.order)),
+    createdAt: num(raw.createdAt) || fallbackTime,
+    updatedAt: num(raw.updatedAt) || fallbackTime,
+    deletedAt: deletedAt > 0 ? deletedAt : null,
+  };
+}
+
+function fromWebBackup(root: Raw, now: number): AppData {
+  const volumesByBook = new Map<string, Raw[]>();
+  for (const volume of items(root.volumes)) {
+    const bookId = text(volume.bookId) ?? "";
+    const list = volumesByBook.get(bookId) ?? [];
+    list.push(volume);
+    volumesByBook.set(bookId, list);
+  }
+  const coverMap: Record<string, number> = { ink: 1, moss: 2, plum: 3, sun: 4 };
+  const books = items(root.books)
+    .map((item): Book | null => {
+      const id = text(item.id)?.trim();
+      if (!id) return null;
+      return {
+        id,
+        title: text(item.title)?.trim() || "Tanpa judul",
+        author: text(item.author) ?? "",
+        tags: strings(item.tags),
+        cover: coverMap[text(item.color) ?? ""] ?? 0,
+        coverImage: text(item.coverImage) ?? "",
+        volumes: (volumesByBook.get(id) ?? [])
+          .sort((a, b) => num(a.order) - num(b.order))
+          .map((volume) => {
+            const volumeId = text(volume.id)?.trim();
+            return volumeId ? { id: volumeId, title: text(volume.title) || "Bagian baru" } : null;
+          })
+          .filter((volume): volume is Volume => volume !== null),
+        createdAt: num(item.createdAt) || now,
+        updatedAt: num(item.updatedAt) || now,
+      };
+    })
+    .filter((book): book is Book => book !== null);
+  if (books.length === 0) throw new Error("Cadangan tidak berisi buku.");
+  const bookIds = new Set(books.map((book) => book.id));
+  const volumeIds = new Set(books.flatMap((book) => book.volumes.map((volume) => volume.id)));
+
+  const docs = items(root.docs);
+  const markdownDocs = new Set(
+    docs.filter((doc) => flag(doc.markdown)).map((doc) => text(doc.id)).filter(Boolean) as string[],
+  );
+  const chapters = docs
+    .map((item): Chapter | null => {
+      const id = text(item.id)?.trim();
+      const bookId = text(item.bookId);
+      if (!id || !bookId || !bookIds.has(bookId)) return null;
+      const rawBody = text(item.body) ?? "";
+      const rich = markdownDocs.has(id) ? markdownToRich(rawBody) : { text: rawBody, spans: [] };
+      const deletedAt = num(item.deletedAt);
+      const volumeId = text(item.volumeId);
+      return {
+        id,
+        bookId,
+        volumeId: volumeId && volumeIds.has(volumeId) ? volumeId : null,
+        title: text(item.title)?.trim() || "Tanpa judul",
+        body: rich.text,
+        markdown: false,
+        spans: rich.spans,
+        order: Math.round(num(item.order)),
+        createdAt: num(item.createdAt) || now,
+        updatedAt: num(item.updatedAt) || now,
+        deletedAt: deletedAt > 0 ? deletedAt : null,
+      };
+    })
+    .filter((chapter): chapter is Chapter => chapter !== null);
+  const chapterIds = new Set(chapters.map((chapter) => chapter.id));
+
+  const snapshots = items(root.snapshots)
+    .map((item): Snapshot | null => {
+      const chapterId = text(item.docId);
+      if (!chapterId || !chapterIds.has(chapterId)) return null;
+      const rawBody = text(item.body) ?? "";
+      const rich = markdownDocs.has(chapterId) ? markdownToRich(rawBody) : { text: rawBody, spans: [] };
+      const reason = text(item.reason);
+      return {
+        id: text(item.id) || `${chapterId}-${num(item.createdAt)}`,
+        chapterId,
+        body: rich.text,
+        title: text(item.title) ?? "",
+        spans: rich.spans,
+        kind: reason === "manual" ? "manual" : reason === "before-restore" ? "sebelum-pulih" : "auto",
+        createdAt: num(item.createdAt) || now,
+      };
+    })
+    .filter((snapshot): snapshot is Snapshot => snapshot !== null);
+
+  const daily: DayStat[] = Object.entries(obj(root.stats))
+    .map(([date, value]) => ({ date, words: Math.max(0, Math.round(num(value))) }))
+    .filter((day) => day.words > 0)
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  const rawSettings = obj(root.settings);
+  const settings = normalizeSettings({
+    ...DEFAULT_SETTINGS,
+    theme: rawSettings.theme === "night" ? "malam" : rawSettings.theme === "graphite" ? "grafit" : rawSettings.theme,
+    fontSize: num(rawSettings.fontSize) || 19,
+    lineHeight: num(rawSettings.lineHeight) || 1.75,
+    font: text(rawSettings.font) ?? "serif",
+    dailyGoal: num(rawSettings.dailyGoal) || 500,
+    widthDp: num(rawSettings.pageWidth) || 720,
+    paragraphSpacing: typeof rawSettings.paragraphSpacing === "number" ? rawSettings.paragraphSpacing / 24 : 0.6,
+    rulings: flag(rawSettings.rulings),
+    phrases: strings(rawSettings.phrases),
+    lastDocId: null,
+  });
+
+  return {
+    schema: SCHEMA_VERSION,
+    books,
+    chapters,
+    snapshots,
+    daily,
+    settings,
+  };
+}
+
+/** Baca teks cadangan (Android atau web lama) menjadi AppData. */
+export function parseBackup(rawText: string): AppData {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    throw new Error("Berkas cadangan tidak valid.");
+  }
+  if (!isObject(parsed)) throw new Error("Berkas cadangan tidak valid.");
+  const now = Date.now();
+  if (Array.isArray(parsed.chapters)) {
+    const schema = num(parsed.schema);
+    if (schema < 1 || schema > SCHEMA_VERSION) {
+      throw new Error("Cadangan ini berasal dari versi Tinta yang lebih baru. Perbarui aplikasi dulu.");
+    }
+    const books = items(parsed.books)
+      .map((item) => normalizeBook(item, now))
+      .filter((book): book is Book => book !== null);
+    if (books.length === 0 && items(parsed.chapters).length > 0) {
+      throw new Error("Cadangan tidak berisi buku.");
+    }
+    const bookIds = new Set(books.map((book) => book.id));
+    const volumeIds = new Set(books.flatMap((book) => book.volumes.map((volume) => volume.id)));
+    const chapters = items(parsed.chapters)
+      .map((item) => normalizeChapter(item, bookIds, volumeIds, now))
+      .filter((chapter): chapter is Chapter => chapter !== null);
+    const chapterIds = new Set(chapters.map((chapter) => chapter.id));
+    const snapshots = items(parsed.snapshots)
+      .map((item) => normalizeSnapshot(item, now))
+      .filter((snapshot): snapshot is Snapshot => snapshot !== null && chapterIds.has(snapshot.chapterId));
+    const daily = items(parsed.daily)
+      .map((item) => ({ date: text(item.date) ?? "", words: Math.max(0, Math.round(num(item.words))) }))
+      .filter((item) => /^\d{4}-\d{2}-\d{2}$/.test(item.date) && item.words > 0)
+      .sort((a, b) => a.date.localeCompare(b.date));
+    return {
+      schema: SCHEMA_VERSION,
+      books,
+      chapters,
+      snapshots,
+      daily,
+      settings: normalizeSettings(parsed.settings),
+    };
+  }
+  if (Array.isArray(parsed.docs)) return fromWebBackup(parsed, now);
+  throw new Error("Berkas ini bukan cadangan Tinta.");
+}
+
+/** JSON cadangan resmi: tanpa kata sandi/token dan tanpa penanda naskah terakhir. */
+export function exportJson(data: AppData): string {
+  const safe: AppData = {
+    ...data,
+    schema: SCHEMA_VERSION,
+    settings: {
+      ...data.settings,
+      lastDocId: null,
+      backupDocUri: "",
+      sync: {
+        ...data.settings.sync,
+        webdavPassword: "",
+        githubToken: "",
+        clientSecret: "",
+        accessToken: "",
+        refreshToken: "",
+        tokenExpiresAt: 0,
+      },
+    },
+  };
+  return JSON.stringify(safe, null, 2);
+}
+
+function mergeBooks(local: Book[], remote: Book[]): Book[] {
+  const merged = new Map<string, Book>();
+  for (const book of local) merged.set(book.id, book);
+  for (const incoming of remote) {
+    const current = merged.get(incoming.id);
+    if (!current) {
+      merged.set(incoming.id, incoming);
+      continue;
+    }
+    const useRemote = incoming.updatedAt > current.updatedAt;
+    const winner = useRemote ? incoming : current;
+    const loser = useRemote ? current : incoming;
+    const volumes = new Map<string, Volume>();
+    for (const volume of winner.volumes) volumes.set(volume.id, volume);
+    for (const volume of loser.volumes) if (!volumes.has(volume.id)) volumes.set(volume.id, volume);
+    merged.set(incoming.id, { ...winner, volumes: [...volumes.values()] });
+  }
+  return [...merged.values()];
+}
+
+function mergeSnapshots(local: Snapshot[], remote: Snapshot[]): Snapshot[] {
+  const merged = new Map<string, Snapshot>();
+  for (const snapshot of local) merged.set(snapshot.id, snapshot);
+  for (const snapshot of remote) if (!merged.has(snapshot.id)) merged.set(snapshot.id, snapshot);
+  const byChapter = new Map<string, Snapshot[]>();
+  for (const snapshot of merged.values()) {
+    const list = byChapter.get(snapshot.chapterId) ?? [];
+    list.push(snapshot);
+    byChapter.set(snapshot.chapterId, list);
+  }
+  const result: Snapshot[] = [];
+  for (const list of byChapter.values()) {
+    const sorted = [...list].sort((a, b) => b.createdAt - a.createdAt);
+    const manual = sorted.filter((snapshot) => snapshot.kind === "manual");
+    const automatic = sorted
+      .filter((snapshot) => snapshot.kind !== "manual")
+      .slice(0, Math.max(0, MAX_SNAPSHOTS - manual.length));
+    result.push(...manual, ...automatic);
+  }
+  return result.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+export interface MergeReport {
+  newBooks: number;
+  newChapters: number;
+  changedChapters: number;
+  newSnapshots: number;
+  changed: boolean;
+  text: string;
+}
+
+export function mergeData(local: AppData, remote: AppData): AppData {
+  const books = mergeBooks(local.books, remote.books);
+  const bookIds = new Set(books.map((book) => book.id));
+  const volumeIds = new Set(books.flatMap((book) => book.volumes.map((volume) => volume.id)));
+
+  const chapterMap = new Map<string, Chapter>();
+  for (const chapter of local.chapters) chapterMap.set(chapter.id, chapter);
+  for (const incoming of remote.chapters) {
+    const current = chapterMap.get(incoming.id);
+    chapterMap.set(
+      incoming.id,
+      !current ? incoming : incoming.updatedAt > current.updatedAt ? incoming : current,
+    );
+  }
+  const chapters = [...chapterMap.values()]
+    .filter((chapter) => bookIds.has(chapter.bookId))
+    .map((chapter) =>
+      chapter.volumeId !== null && !volumeIds.has(chapter.volumeId)
+        ? { ...chapter, volumeId: null }
+        : chapter,
+    );
+  const chapterIds = new Set(chapters.map((chapter) => chapter.id));
+  const snapshots = mergeSnapshots(local.snapshots, remote.snapshots).filter((snapshot) =>
+    chapterIds.has(snapshot.chapterId),
+  );
+
+  const days = new Map<string, number>();
+  for (const day of local.daily) days.set(day.date, day.words);
+  for (const day of remote.daily) {
+    if ((days.get(day.date) ?? 0) < day.words) days.set(day.date, day.words);
+  }
+  const daily = [...days.entries()]
+    .map(([date, words]) => ({ date, words }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  return {
+    schema: SCHEMA_VERSION,
+    books,
+    chapters,
+    snapshots,
+    daily,
+    settings: {
+      ...local.settings,
+      lastDocId:
+        local.settings.lastDocId && chapterIds.has(local.settings.lastDocId)
+          ? local.settings.lastDocId
+          : null,
+    },
+  };
+}
+
+export function mergeReport(before: AppData, after: AppData): MergeReport {
+  const oldBooks = new Set(before.books.map((book) => book.id));
+  const oldChapters = new Map(before.chapters.map((chapter) => [chapter.id, chapter]));
+  const oldSnapshots = new Set(before.snapshots.map((snapshot) => snapshot.id));
+  const newBooks = after.books.filter((book) => !oldBooks.has(book.id)).length;
+  const newChapters = after.chapters.filter((chapter) => !oldChapters.has(chapter.id)).length;
+  const changedChapters = after.chapters.filter((chapter) => {
+    const old = oldChapters.get(chapter.id);
+    if (!old) return false;
+    return old.updatedAt !== chapter.updatedAt || old.deletedAt !== chapter.deletedAt;
+  }).length;
+  const newSnapshots = after.snapshots.filter((snapshot) => !oldSnapshots.has(snapshot.id)).length;
+  const changed = newBooks + newChapters + changedChapters + newSnapshots > 0;
+  const parts: string[] = [];
+  if (newBooks > 0) parts.push(`${newBooks} buku baru`);
+  if (newChapters > 0) parts.push(`${newChapters} bab baru`);
+  if (changedChapters > 0) parts.push(`${changedChapters} bab diperbarui`);
+  if (newSnapshots > 0) parts.push(`${newSnapshots} versi riwayat`);
+  return {
+    newBooks,
+    newChapters,
+    changedChapters,
+    newSnapshots,
+    changed,
+    text: changed ? `${parts.join(", ")}.` : "Sudah sama dengan cadangan di sana.",
+  };
+}
+
+/** Buat cadangan baru tanpa mengubah data asli. */
+export function cloneData(data: AppData): AppData {
+  return {
+    ...data,
+    books: data.books.map((book) => ({ ...book, tags: [...book.tags], volumes: book.volumes.map((volume) => ({ ...volume })) })),
+    chapters: data.chapters.map((chapter) => ({ ...chapter, spans: chapter.spans.map((span) => ({ ...span })) })),
+    snapshots: data.snapshots.map((snapshot) => ({ ...snapshot, spans: snapshot.spans.map((span) => ({ ...span })) })),
+    daily: data.daily.map((day) => ({ ...day })),
+    settings: {
+      ...data.settings,
+      phrases: [...data.settings.phrases],
+      profile: { ...data.settings.profile },
+      sync: { ...data.settings.sync },
+    },
+  };
+}
+
+export function newId(prefix: string): string {
+  return `${prefix}-${uid()}`;
+}
+
+export { SCHEMA_VERSION };
