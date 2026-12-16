@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 interface ModalProps {
@@ -6,15 +6,28 @@ interface ModalProps {
   onClose: () => void;
   title: string;
   description?: string;
-  children: ReactNode;
+  children?: ReactNode;
   footer?: ReactNode;
   size?: "md" | "lg";
+  /** Lembar bawah di ponsel, dialog di tengah di layar lebar. */
+  sheet?: boolean;
+  headerAction?: ReactNode;
 }
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export function Modal({ open, onClose, title, description, children, footer, size = "md" }: ModalProps) {
+export function Modal({
+  open,
+  onClose,
+  title,
+  description,
+  children,
+  footer,
+  size = "md",
+  sheet = false,
+  headerAction,
+}: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -22,7 +35,6 @@ export function Modal({ open, onClose, title, description, children, footer, siz
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     panelRef.current?.focus();
-
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -30,9 +42,9 @@ export function Modal({ open, onClose, title, description, children, footer, siz
         return;
       }
       if (event.key !== "Tab" || !panelRef.current) return;
-      const nodes = Array.from(
-        panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE),
-      ).filter((node) => node.offsetParent !== null);
+      const nodes = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+        (node) => node.offsetParent !== null,
+      );
       if (nodes.length === 0) return;
       const first = nodes[0];
       const last = nodes[nodes.length - 1];
@@ -44,7 +56,6 @@ export function Modal({ open, onClose, title, description, children, footer, siz
         first.focus();
       }
     };
-
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = previousOverflow;
@@ -56,13 +67,13 @@ export function Modal({ open, onClose, title, description, children, footer, siz
 
   return (
     <div
-      className="modal-backdrop"
+      className={`modal-backdrop${sheet ? " modal-backdrop--sheet" : ""}`}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
       <div
-        className={`modal modal--${size}`}
+        className={`modal modal--${size}${sheet ? " modal--sheet" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
@@ -71,21 +82,22 @@ export function Modal({ open, onClose, title, description, children, footer, siz
         ref={panelRef}
       >
         <header className="modal-head">
-          <div>
+          <div className="modal-head-text">
             <h2 id="modal-title" className="modal-title">
               {title}
             </h2>
             {description ? (
-              <p className="modal-description" id="modal-description">
+              <p className="modal-desc" id="modal-description">
                 {description}
               </p>
             ) : null}
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Tutup dialog">
+          {headerAction}
+          <button type="button" className="icon-btn modal-close" onClick={onClose} aria-label="Tutup dialog">
             <X size={18} />
           </button>
         </header>
-        <div className="modal-body">{children}</div>
+        {children ? <div className="modal-body">{children}</div> : null}
         {footer ? <footer className="modal-foot">{footer}</footer> : null}
       </div>
     </div>
@@ -97,6 +109,7 @@ interface ConfirmDialogProps {
   title: string;
   message: string;
   confirmLabel?: string;
+  cancelLabel?: string;
   danger?: boolean;
   onConfirm: () => void;
   onClose: () => void;
@@ -107,6 +120,7 @@ export function ConfirmDialog({
   title,
   message,
   confirmLabel = "Lanjutkan",
+  cancelLabel = "Batal",
   danger = true,
   onConfirm,
   onClose,
@@ -118,8 +132,8 @@ export function ConfirmDialog({
       title={title}
       footer={
         <>
-          <button type="button" className="btn" onClick={onClose}>
-            Batal
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
+            {cancelLabel}
           </button>
           <button
             type="button"
@@ -135,6 +149,70 @@ export function ConfirmDialog({
       }
     >
       <p className="dialog-message">{message}</p>
+    </Modal>
+  );
+}
+
+interface TypeToConfirmDialogProps {
+  open: boolean;
+  title: string;
+  message: string;
+  keyword?: string;
+  confirmLabel: string;
+  onConfirm: () => void;
+  onClose: () => void;
+}
+
+/** Dialog berbahaya yang menuntut pengguna mengetik kata kunci. */
+export function TypeToConfirmDialog({
+  open,
+  title,
+  message,
+  keyword = "HAPUS",
+  confirmLabel,
+  onConfirm,
+  onClose,
+}: TypeToConfirmDialogProps) {
+  const [value, setValue] = useState("");
+  useEffect(() => {
+    if (open) setValue("");
+  }, [open]);
+  const matched = value.trim() === keyword;
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={title}
+      footer={
+        <>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
+            Batal
+          </button>
+          <button
+            type="button"
+            className="btn btn-danger"
+            disabled={!matched}
+            onClick={() => {
+              onConfirm();
+              onClose();
+            }}
+          >
+            {confirmLabel}
+          </button>
+        </>
+      }
+    >
+      <p className="dialog-message">{message}</p>
+      <label className="field">
+        <span className="field-label">Ketik {keyword} untuk melanjutkan</span>
+        <input
+          className="input"
+          value={value}
+          autoComplete="off"
+          onChange={(event) => setValue(event.target.value)}
+          placeholder={keyword}
+        />
+      </label>
     </Modal>
   );
 }

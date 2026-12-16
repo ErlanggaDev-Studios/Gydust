@@ -1,36 +1,48 @@
-export type ThemeId = "paper" | "sepia" | "night" | "graphite";
-export type FontId = "serif" | "sans" | "mono";
-export type SnapshotReason = "auto" | "manual" | "before-restore";
+/** Model data web, sama dengan Android 1.4.1 (skema 2). */
 
-export interface Book {
-  id: string;
-  title: string;
-  author: string;
-  color: string;
-  /** Gambar sampul sebagai data URL; kosong berarti sampul warna. */
-  coverImage?: string;
-  /** Gambar asli sebelum dipotong, supaya potongan bisa diatur ulang. */
-  coverSource?: string;
-  tags: string[];
-  createdAt: number;
-  updatedAt: number;
+export type ThemeId = "kertas" | "sepia" | "malam" | "grafit";
+export type FontId = "serif" | "sans" | "mono";
+export type RichStyle = "BOLD" | "ITALIC" | "CODE" | "HEADING" | "BULLET" | "QUOTE";
+export type SnapshotKind = "auto" | "manual" | "sebelum-pulih" | "sebelum-ganti";
+export type SyncProviderKey = "off" | "webdav" | "drive" | "dropbox" | "github" | "lan";
+
+export interface StyleSpan {
+  start: number;
+  end: number;
+  style: RichStyle;
 }
 
 export interface Volume {
   id: string;
-  bookId: string;
   title: string;
-  order: number;
-  createdAt: number;
 }
 
-export interface Doc {
+export interface Book {
+  id: string;
+  title: string;
+  /** Nama penulis di sampul dan ekspor. Kosong berarti ikut nama pena di profil. */
+  author: string;
+  tags: string[];
+  /** Indeks gradien sampul 0..4. */
+  cover: number;
+  /** Data URL gambar sampul; kosong berarti sampul warna. */
+  coverImage: string;
+  /** Gambar asli sebelum dipotong, untuk mengatur ulang potongan. */
+  coverSource?: string;
+  volumes: Volume[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface Chapter {
   id: string;
   bookId: string;
   volumeId: string | null;
   title: string;
   body: string;
+  /** Tidak dipakai lagi; dipertahankan agar cadangan lama tetap terbaca. */
   markdown: boolean;
+  spans: StyleSpan[];
   order: number;
   createdAt: number;
   updatedAt: number;
@@ -39,45 +51,77 @@ export interface Doc {
 
 export interface Snapshot {
   id: string;
-  docId: string;
-  title: string;
+  chapterId: string;
   body: string;
-  markdown: boolean;
-  reason: SnapshotReason;
+  kind: SnapshotKind;
   createdAt: number;
+  title: string;
+  spans: StyleSpan[];
+}
+
+export interface DayStat {
+  date: string;
+  words: number;
 }
 
 export interface AuthorProfile {
-  /** Nama yang tercetak di sampul dan berkas ekspor. */
   penName: string;
-  /** Nama asli untuk catatan pemilik profil. */
   fullName: string;
   bio: string;
 }
 
+export interface SyncSettings {
+  enabled: boolean;
+  provider: SyncProviderKey;
+  uploadOnClose: boolean;
+  mergeOnOpen: boolean;
+  webdavUrl: string;
+  webdavUser: string;
+  webdavPassword: string;
+  githubRepo: string;
+  githubPath: string;
+  githubBranch: string;
+  githubToken: string;
+  clientId: string;
+  clientSecret: string;
+  accessToken: string;
+  refreshToken: string;
+  tokenExpiresAt: number;
+  lastSyncAt: number;
+  lastError: string;
+}
+
 export interface Settings {
   theme: ThemeId;
-  font: FontId;
-  /** Nama keluarga font dari paket unduhan. Kosong berarti font bawaan. */
-  customFont: string;
   fontSize: number;
   lineHeight: number;
-  paragraphSpacing: number;
-  pageWidth: number;
-  typewriter: boolean;
-  rulings: boolean;
+  font: FontId;
   dailyGoal: number;
+  widthDp: number;
+  /** Jarak antarparagraf pratinjau, 0..1.5 (dikali 22px). */
+  paragraphSpacing: number;
+  rulings: boolean;
   phrases: string[];
   lastDocId: string | null;
+  /** "ask" berarti tanya huruf setiap kali ekspor. */
+  exportFont: string;
+  seenExportFontTip: boolean;
+  autoBackup: boolean;
+  backupFolder: string;
+  backupDocUri: string;
+  lastBackupAt: number;
+  exportFolder: string;
+  /** Kunci font terpasang untuk editor. Kosong berarti ikut font. */
+  editorFontKey: string;
   profile: AuthorProfile;
+  sync: SyncSettings;
 }
 
 export interface AppData {
   schema: number;
   books: Book[];
-  volumes: Volume[];
-  docs: Doc[];
+  chapters: Chapter[];
   snapshots: Snapshot[];
-  stats: Record<string, number>;
+  daily: DayStat[];
   settings: Settings;
 }

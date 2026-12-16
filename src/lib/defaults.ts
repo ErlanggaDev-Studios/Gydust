@@ -1,32 +1,66 @@
-import type { AppData, Settings } from "./types";
+import type { AppData, Settings, SyncSettings } from "./types";
 
 export const STORAGE_KEY = "tinta.v1";
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
+export const MAX_SNAPSHOTS = 40;
+export const DEFAULT_PHRASES = ["“", "”", "—", "…", "Tiba-tiba,", "Sementara itu,"];
+
+export const DEFAULT_SYNC: SyncSettings = {
+  enabled: false,
+  provider: "off",
+  uploadOnClose: true,
+  mergeOnOpen: true,
+  webdavUrl: "",
+  webdavUser: "",
+  webdavPassword: "",
+  githubRepo: "",
+  githubPath: "tinta.json",
+  githubBranch: "main",
+  githubToken: "",
+  clientId: "",
+  clientSecret: "",
+  accessToken: "",
+  refreshToken: "",
+  tokenExpiresAt: 0,
+  lastSyncAt: 0,
+  lastError: "",
+};
 
 export const DEFAULT_SETTINGS: Settings = {
-  theme: "paper",
-  font: "serif",
-  customFont: "",
+  theme: "kertas",
   fontSize: 19,
   lineHeight: 1.75,
-  paragraphSpacing: 10,
-  pageWidth: 720,
-  typewriter: false,
-  rulings: false,
+  font: "serif",
   dailyGoal: 500,
-  phrases: ["“", "”", "—", "…", "Tiba-tiba,", "Sementara itu,"],
+  widthDp: 720,
+  paragraphSpacing: 0.6,
+  rulings: false,
+  phrases: [...DEFAULT_PHRASES],
   lastDocId: null,
+  exportFont: "ask",
+  seenExportFontTip: false,
+  autoBackup: false,
+  backupFolder: "",
+  backupDocUri: "",
+  lastBackupAt: 0,
+  exportFolder: "",
+  editorFontKey: "",
   profile: { penName: "", fullName: "", bio: "" },
+  sync: { ...DEFAULT_SYNC },
 };
 
 export function emptyData(settings: Settings = DEFAULT_SETTINGS): AppData {
   return {
     schema: SCHEMA_VERSION,
     books: [],
-    volumes: [],
-    docs: [],
+    chapters: [],
     snapshots: [],
-    stats: {},
-    settings: { ...settings, phrases: [...settings.phrases] },
+    daily: [],
+    settings: {
+      ...settings,
+      phrases: [...settings.phrases],
+      profile: { ...settings.profile },
+      sync: { ...settings.sync },
+    },
   };
 }

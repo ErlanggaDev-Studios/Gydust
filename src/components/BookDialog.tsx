@@ -1,251 +1,276 @@
-import { useEffect, useState } from "react";
-import { Crop, ImagePlus, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ImagePlus, Trash2 } from "lucide-react";
 import type { Book } from "../lib/types";
-import { COVERS, coverClass } from "./Cover";
+import { COVERS } from "../lib/covers";
+import { useStore } from "../lib/store";
 import { Modal } from "./Modal";
 import { CoverCropDialog } from "./CoverCropDialog";
 
-export interface BookValues {
-  title: string;
-  author: string;
-  tags: string[];
-  color: string;
-  coverImage: string;
-  coverSource: string;
+interface BookDialogProps {
+  open: boolean;
+  book?: Book;
+  onClose: () => void;
+  onSaved: (id: string) => void;
 }
 
-/** Lebar gambar asli yang disimpan, supaya potongan tetap bisa diatur ulang. */
-const SOURCE_WIDTH = 1600;
+export function parseTags(value: string): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const part of value.split(",")) {
+    const tag = part.trim().replace(/^#+/, "").trim();
+    if (!tag) continue;
+    const key = tag.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(tag.slice(0, 24));
+  }
+  return result.slice(0, 8);
+}
 
-/** Perkecil gambar menjadi JPEG data URL supaya ikut tersimpan di perangkat. */
-function readCover(file: File): Promise<string> {
+function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const image = new Image();
-    image.onload = () => {
-      URL.revokeObjectURL(url);
-      const scale = Math.min(1, SOURCE_WIDTH / image.width);
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(image.width * scale));
-      canvas.height = Math.max(1, Math.round(image.height * scale));
-      const context = canvas.getContext("2d");
-      if (!context) {
-        reject(new Error("Gambar tidak bisa dibaca."));
-        return;
-      }
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      resolve(canvas.toDataURL("image/jpeg", 0.88));
-    };
-    image.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("Berkas ini bukan gambar yang didukung."));
-    };
-    image.src = url;
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("Berkas tidak bisa dibaca."));
+    reader.readAsDataURL(file);
   });
 }
 
-interface BookDialogProps {
-  open: boolean;
-  book: Book | null;
-  onClose: () => void;
-  onSubmit: (values: BookValues) => void;
-}
-
-export function BookDialog({ open, book, onClose, onSubmit }: BookDialogProps) {
+/** Dialog buat/ubah buku: judul, penulis, tag, sampul warna atau gambar. */
+export function BookDialog({ open, book, onClose, onSaved }: BookDialogProps) {
+  const { data, createBook, updateBook, authorFor } = useStore();
   const [title, setTitle] = useState("");
   const [author, setAuthor] = useState("");
   const [tags, setTags] = useState("");
-  const [color, setColor] = useState("clay");
+  const [cover, setCover] = useState(0);
   const [coverImage, setCoverImage] = useState("");
-  const [coverSource, setCoverSource] = useState("");
-  const [cropOpen, setCropOpen] = useState(false);
-  const [cropSource, setCropSource] = useState("");
-  const [coverError, setCoverError] = useState("");
-  const [cropError, setCropError] = useState("");
+  const [coverSource, setCoverSource] = useState<string | undefined>(undefined);
+  const [error, setError] = useState("");
+  const [shake, setShake] = useState(false);
+  const [cropSource, setCropSource] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
     setTitle(book?.title ?? "");
     setAuthor(book?.author ?? "");
-    setTags(book?.tags.join(", ") ?? "");
-    setColor(book?.color ?? COVERS[0].id);
+    setTags((book?.tags ?? []).join(", "));
+    setCover(book?.cover ?? 0);
     setCoverImage(book?.coverImage ?? "");
-    setCoverSource(book?.coverSource ?? "");
-    setCropOpen(false);
-    setCropSource("");
-    setCoverError("");
+    setCoverSource(book?.coverSource);
+    setError("");
+    setShake(false);
+    setCropSource(null);
   }, [open, book]);
 
-  const submit = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!title.trim()) return;
-    onSubmit({
+  const knownTags = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of data.books) for (const tag of item.tags) set.add(tag);
+    return [...set].sort((a, b) => a.localeCompare(b, "id"));
+  }, [data.books]);
+
+  const parsedTags = parseTags(tags);
+
+  const addTag = (tag: string) => {
+    const current = parseTags(tags);
+    if (current.some((item) => item.toLowerCase() === tag.toLowerCase())) return;
+    setTags([...current, tag].join(", "));
+  };
+
+  const submit = () => {
+    if (!title.trim()) {
+      setError("Judul belum diisi.");
+      setShake(true);
+      window.setTimeout(() => setShake(false), 320);
+      return;
+    }
+    const input = {
       title: title.trim(),
       author: author.trim(),
-      tags: tags
-        .split(",")
-        .map((tag) => tag.trim())
-        .filter(Boolean)
-        .slice(0, 6),
-      color,
+      tags: parsedTags,
+      cover,
       coverImage,
       coverSource,
-    });
+    };
+    if (book) {
+      updateBook(book.id, input);
+      onSaved(book.id);
+    } else {
+      const id = createBook(input);
+      onSaved(id);
+    }
     onClose();
   };
 
+  const profile = data.settings.profile;
+  const previewAuthor = author.trim() || authorFor(book ?? ({ author: "", title: title || "Tanpa judul", tags: [], cover, coverImage, volumes: [], id: "", createdAt: 0, updatedAt: 0 }));
+
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={book ? "Ubah buku" : "Buku baru"}
-      description={book ? "Perbarui identitas buku tanpa menyentuh isinya." : "Beri nama bukunya dulu. Semua bisa diubah nanti."}
-      footer={
-        <>
-          <button type="button" className="btn" onClick={onClose}>
-            Batal
-          </button>
-          <button type="submit" form="book-form" className="btn btn-primary">
-            {book ? "Simpan perubahan" : "Buat buku"}
-          </button>
-        </>
-      }
-    >
-      <form id="book-form" className="form" onSubmit={submit}>
-        <label className="field">
-          <span className="label">Judul buku</span>
-          <input
-            className="input"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder="Misalnya: Catatan Harian"
-            maxLength={80}
-            autoFocus
-            required
-          />
-        </label>
-        <label className="field">
-          <span className="label">Penulis</span>
-          <input
-            className="input"
-            value={author}
-            onChange={(event) => setAuthor(event.target.value)}
-            placeholder="Nama pena atau namamu"
-            maxLength={60}
-          />
-        </label>
-        <label className="field">
-          <span className="label">Label</span>
-          <input
-            className="input"
-            value={tags}
-            onChange={(event) => setTags(event.target.value)}
-            placeholder="fiksi, jurnal, draf"
-            maxLength={120}
-          />
-          <span className="hint">Pisahkan dengan koma. Maksimal enam label.</span>
-        </label>
-        <fieldset className="field">
-          <legend className="label">Warna sampul</legend>
-          <div className="cover-options">
-            {COVERS.map((cover) => (
-              <button
-                key={cover.id}
-                type="button"
-                className={`cover-option ${coverClass(cover.id)}${color === cover.id ? " is-active" : ""}`}
-                onClick={() => setColor(cover.id)}
-                aria-pressed={color === cover.id}
-                aria-label={`Sampul ${cover.label}`}
-                title={cover.label}
+    <>
+      <Modal
+        open={open && cropSource === null}
+        onClose={onClose}
+        title={book ? "Ubah buku" : "Buku baru"}
+        description="Tulis judul, penulis, dan tag. Semua bisa diubah nanti."
+        footer={
+          <>
+            <button type="button" className="btn btn-secondary" onClick={onClose}>
+              Batal
+            </button>
+            <button type="button" className="btn btn-primary" onClick={submit}>
+              Simpan
+            </button>
+          </>
+        }
+      >
+        <div className={`book-form${shake ? " shake" : ""}`}>
+          <label className="field">
+            <span className="field-label">Judul buku</span>
+            <input
+              className={`input${error ? " input--error" : ""}`}
+              value={title}
+              onChange={(event) => {
+                setTitle(event.target.value);
+                if (error) setError("");
+              }}
+              placeholder="Misalnya: Hujan di Kota Tua"
+              autoFocus
+            />
+            {error ? <span className="field-error">{error}</span> : null}
+          </label>
+          <label className="field">
+            <span className="field-label">Penulis (opsional)</span>
+            <input
+              className="input"
+              value={author}
+              onChange={(event) => setAuthor(event.target.value)}
+              placeholder={profile.penName.trim() ? `Ikut nama pena: ${profile.penName.trim()}` : "Nama penulis di buku ini"}
+            />
+          </label>
+          <label className="field">
+            <span className="field-label">Tag</span>
+            <input
+              className="input"
+              value={tags}
+              onChange={(event) => setTags(event.target.value)}
+              placeholder="fiksi, draf, 2026"
+            />
+            <span className="field-hint">Pisahkan dengan koma. Tag dipakai untuk menyaring di Cari &amp; ganti.</span>
+          </label>
+          {knownTags.length > 0 ? (
+            <div className="tag-suggestions">
+              {knownTags.slice(0, 12).map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  className={`chip chip--sm${parsedTags.some((item) => item.toLowerCase() === tag.toLowerCase()) ? " chip--selected" : ""}`}
+                  onClick={() => addTag(tag)}
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          <div className="cover-editor">
+            <div className="cover-editor-preview">
+              <div
+                className="cover cover--md"
+                style={{
+                  background: coverImage
+                    ? COVERS[cover].top
+                    : `linear-gradient(150deg, ${COVERS[cover].top}, ${COVERS[cover].bottom})`,
+                  color: COVERS[cover].ink,
+                }}
               >
-                <span className="cover-option-sheen" />
-              </button>
-            ))}
+                {coverImage ? (
+                  <img src={coverImage} alt="Pratinjau sampul" className="cover-img" />
+                ) : (
+                  <>
+                    <span className="cover-title">{title.trim() || "Tanpa judul"}</span>
+                    <span className="cover-mark" style={{ background: COVERS[cover].accent }} />
+                    <span className="cover-brand">{previewAuthor.trim() || "tinta"}</span>
+                  </>
+                )}
+              </div>
+            </div>
+            <div className="cover-editor-controls">
+              <span className="field-label">Gambar sampul</span>
+              <div className="button-row">
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => fileRef.current?.click()}>
+                  <ImagePlus size={15} />
+                  {coverImage ? "Ganti sampul" : "Pilih dari galeri"}
+                </button>
+                {coverImage ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => {
+                      setCoverImage("");
+                      setCoverSource(undefined);
+                    }}
+                  >
+                    <Trash2 size={15} />
+                    Hapus gambar
+                  </button>
+                ) : null}
+              </div>
+              <span className="field-hint">Atau pilih warna sampul:</span>
+              <div className="swatch-row">
+                {COVERS.map((palette, index) => (
+                  <button
+                    key={palette.name}
+                    type="button"
+                    className={`swatch${cover === index && !coverImage ? " swatch--selected" : ""}`}
+                    style={{ background: `linear-gradient(150deg, ${palette.top}, ${palette.bottom})` }}
+                    onClick={() => {
+                      setCover(index);
+                      setCoverImage("");
+                      setCoverSource(undefined);
+                    }}
+                    aria-label={`Warna sampul ${palette.name}`}
+                    title={palette.name}
+                  />
+                ))}
+              </div>
+              <span className="field-hint">
+                Gambar dipotong 3:4 dan disimpan di perangkat ini. Warna dipakai bila tidak ada gambar.
+              </span>
+            </div>
           </div>
-        </fieldset>
-        <div className="field">
-          <span className="label">Gambar sampul</span>
-          <p className="hint">
-            Pilih foto, atur potongannya, lalu simpan. Gambar menutupi warna sampul saat di rak
-            buku.
-          </p>
-          <div className="cover-image-row">
-            {coverImage ? (
-              <img className="cover-image-preview" src={coverImage} alt="Pratinjau sampul" />
-            ) : null}
-            <label className="btn">
-              <input
-                type="file"
-                accept="image/*"
-                className="visually-hidden"
-                onChange={async (event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = "";
-                  if (!file) return;
-                  try {
-                    const source = await readCover(file);
-                    setCoverSource(source);
-                    setCropSource(source);
-                    setCropError("");
-                    setCropOpen(true);
-                  } catch (error) {
-                    setCoverError(
-                      error instanceof Error ? error.message : "Gambar tidak bisa dibaca.",
-                    );
-                  }
-                }}
-              />
-              {coverImage ? "Ganti gambar sampul" : "Pasang gambar sampul"}
-            </label>
-            {coverImage ? (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  setCropSource(coverSource || coverImage);
-                  setCropError("");
-                  setCropOpen(true);
-                }}
-              >
-                <Crop size={16} />
-                Atur potongan sampul
-              </button>
-            ) : null}
-            {coverImage ? (
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => {
-                  setCoverImage("");
-                  setCoverSource("");
-                }}
-              >
-                <Trash2 size={16} />
-                Hapus gambar
-              </button>
-            ) : null}
-          </div>
-          {coverError ? <p className="hint hint-danger">{coverError}</p> : null}
-          {cropError ? <p className="hint hint-danger">{cropError}</p> : null}
         </div>
-      </form>
+      </Modal>
+
       <CoverCropDialog
-        open={cropOpen}
-        source={cropSource}
-        onCancel={() => setCropOpen(false)}
+        open={cropSource !== null}
+        source={cropSource ?? ""}
+        onCancel={() => setCropSource(null)}
         onApply={(dataUrl) => {
-          if (dataUrl) {
-            setCoverImage(dataUrl);
-            setCoverSource(cropSource);
-          }
-          setCropOpen(false);
+          setCoverImage(dataUrl);
+          setCoverSource(cropSource ?? undefined);
+          setCropSource(null);
         }}
       />
-      {coverImage ? (
-        <p className="hint cover-source-note">
-          <ImagePlus size={14} aria-hidden="true" /> Potongan bisa diatur ulang kapan saja.
-        </p>
-      ) : null}
-    </Modal>
+
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={async (event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (!file) return;
+          try {
+            const dataUrl = await readFileAsDataUrl(file);
+            setCropSource(dataUrl);
+          } catch {
+            setError("Gambar tidak bisa dibaca.");
+          }
+        }}
+      />
+    </>
   );
 }
+
+export { readFileAsDataUrl };

@@ -5,10 +5,24 @@ export interface ToastPayload {
   tone: ToastTone;
 }
 
+export interface SnackbarPayload {
+  message: string;
+  actionLabel?: string;
+  onAction?: () => void;
+  duration?: number;
+  tone?: ToastTone;
+}
+
 export const TOAST_EVENT = "tinta:toast";
+export const SNACKBAR_EVENT = "tinta:snackbar";
 
 export function toast(message: string, tone: ToastTone = "info"): void {
   window.dispatchEvent(
     new CustomEvent<ToastPayload>(TOAST_EVENT, { detail: { message, tone } }),
   );
+}
+
+/** Pesan bawah dengan satu aksi, misalnya "Urungkan". */
+export function showSnackbar(payload: SnackbarPayload): void {
+  window.dispatchEvent(new CustomEvent<SnackbarPayload>(SNACKBAR_EVENT, { detail: payload }));
 }
