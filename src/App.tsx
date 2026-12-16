@@ -1,97 +1,213 @@
-import { useEffect } from "react";
-import { useRoute } from "./lib/router";
-import { useStore } from "./lib/store";
-import { Shell } from "./components/Shell";
+import { useEffect, useRef } from "react";
 import { Toasts } from "./components/Toasts";
-import { LibraryScreen } from "./screens/Library";
+import { Shell } from "./components/Shell";
+import { exportJson } from "./lib/backup";
+import { writeToFolder } from "./lib/folders";
+import { useDisplayMode } from "./lib/motion";
+import { navigate, useRoute } from "./lib/router";
+import { useStore } from "./lib/store";
+import {
+  SYNCHRONIZED_PROVIDERS,
+  completeOAuth,
+  online,
+  pullSync,
+  pushSync,
+} from "./lib/sync";
+import { toast } from "./lib/toast";
 import { BookView } from "./screens/BookView";
 import { EditorScreen } from "./screens/Editor";
+import { FontPacksScreen } from "./screens/FontPacks";
 import { HistoryScreen } from "./screens/History";
-import { SearchScreen } from "./screens/Search";
-import { StatsScreen } from "./screens/Stats";
-import { TrashScreen } from "./screens/Trash";
-import { SettingsScreen } from "./screens/Settings";
+import { LibraryScreen } from "./screens/Library";
 import { NotFoundScreen } from "./screens/NotFound";
+import { SearchScreen } from "./screens/Search";
+import { SettingsScreen } from "./screens/Settings";
+import { StatsScreen } from "./screens/Stats";
+import { SyncScreen } from "./screens/Sync";
+import { TrashScreen } from "./screens/Trash";
 
 const TITLES: Record<string, string> = {
   library: "Pustaka",
   book: "Buku",
+  editor: "Menulis",
   history: "Riwayat",
   search: "Cari & ganti",
   stats: "Statistik",
   trash: "Sampah",
   settings: "Setelan",
-  "not-found": "Tidak ditemukan",
+  sync: "Sinkronisasi",
+  fontpacks: "Paket font",
+  notfound: "Tidak ditemukan",
 };
+
+const BACKUP_DEBOUNCE = 30_000;
+
+function backupKey(data: ReturnType<ReturnType<typeof useStore>["getData"]>): string {
+  return exportJson({
+    ...data,
+    settings: { ...data.settings, lastBackupAt: 0, backupDocUri: "" },
+  });
+}
 
 export default function App() {
   const route = useRoute();
-  const { data } = useStore();
+  const store = useStore();
+  const { data, getData, updateSync, applySync, updateSettings } = store;
   const settings = data.settings;
+  useDisplayMode();
 
+  const oauthHandled = useRef(false);
+  const syncStarted = useRef(false);
+  const lastBackupRef = useRef("");
+  const hiddenUploadRef = useRef(false);
+
+  // Tema, warna bilah peramban, dan judul halaman.
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = settings.theme;
-    root.style.setProperty("--editor-size", `${settings.fontSize}px`);
-    root.style.setProperty("--editor-leading", String(settings.lineHeight));
-    root.style.setProperty("--editor-para", `${settings.paragraphSpacing}px`);
-    root.style.setProperty("--page-width", `${settings.pageWidth}px`);
-    root.style.setProperty(
-      "--editor-font",
-      settings.customFont
-        ? `"${settings.customFont}", var(--font-serif)`
-        : settings.font === "serif"
-          ? "var(--font-serif)"
-          : settings.font === "sans"
-            ? "var(--font-sans)"
-            : "var(--font-mono)",
-    );
-    const meta = document.querySelector('meta[name="theme-color"]');
-    meta?.setAttribute(
-      "content",
-      settings.theme === "night" || settings.theme === "graphite" ? "#121616" : "#f4efe4",
-    );
-  }, [settings]);
+    const dark = settings.theme === "malam" || settings.theme === "grafit";
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", dark ? "#121616" : settings.theme === "sepia" ? "#EBDFC9" : "#F4EFE4");
+  }, [settings.theme]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
   }, [route]);
 
-  const activeDoc =
-    route.name === "editor" || route.name === "history"
-      ? data.docs.find((doc) => doc.id === route.docId)
-      : null;
+  useEffect(() => {
+    const activeChapterId = route.name === "editor" || route.name === "history" ? route.id : null;
+    const chapter = activeChapterId ? data.chapters.find((item) => item.id === activeChapterId) : null;
+    const page =
+      route.name === "book"
+        ? data.books.find((book) => book.id === route.id)?.title ?? TITLES[route.name]
+        : chapter
+          ? chapter.title
+          : TITLES[route.name] ?? "Tinta";
+    document.title = page === "Pustaka" ? "Tinta — menulis tanpa kehilangan" : `${page} — Tinta`;
+  }, [route, data.books, data.chapters]);
+
+  // Selesaikan pengalihan OAuth Google Drive / Dropbox bila halaman dibuka dengan ?code=...
+  useEffect(() => {
+    if (oauthHandled.current) return;
+    oauthHandled.current = true;
+    const params = new URLSearchParams(window.location.search);
+    if (!params.get("code") || !params.get("state") || !sessionStorage.getItem("tinta.oauth")) return;
+    completeOAuth(getData().settings.sync, updateSync)
+      .then((provider) => {
+        if (provider) {
+          toast("Akun tersambung.", "success");
+          navigate("sinkronisasi");
+        }
+      })
+      .catch((error: unknown) => {
+        toast(error instanceof Error ? error.message : "Sambungan gagal.", "danger");
+      });
+  }, [getData, updateSync]);
+
+  // Tarik dan gabung saat aplikasi dibuka.
+  useEffect(() => {
+    if (syncStarted.current) return;
+    syncStarted.current = true;
+    const sync = getData().settings.sync;
+    if (!sync.enabled || !sync.mergeOnOpen) return;
+    if (!SYNCHRONIZED_PROVIDERS.includes(sync.provider)) return;
+    void online().then((connected) => {
+      if (!connected) return;
+      pullSync(sync, applySync, updateSync)
+        .then((result) => {
+          if (result.startsWith("Digabung.") && !result.endsWith("Sudah sama dengan cadangan di sana.")) {
+            toast(`Sinkron: ${result}`);
+          }
+        })
+        .catch((error: unknown) => {
+          toast(error instanceof Error ? error.message : "Sinkronisasi gagal.", "danger");
+        });
+    });
+  }, [getData, applySync, updateSync]);
+
+  // Unggah saat halaman ditutup atau disembunyikan (best effort di peramban).
+  useEffect(() => {
+    const uploadOnClose = () => {
+      if (hiddenUploadRef.current) return;
+      const current = getData();
+      const sync = current.settings.sync;
+      if (!sync.enabled || !sync.uploadOnClose) return;
+      if (!SYNCHRONIZED_PROVIDERS.includes(sync.provider)) return;
+      hiddenUploadRef.current = true;
+      pushSync(sync, current, updateSync)
+        .catch(() => {
+          // Halaman mungkin sudah ditutup.
+        })
+        .finally(() => {
+          window.setTimeout(() => {
+            hiddenUploadRef.current = false;
+          }, 1500);
+        });
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") uploadOnClose();
+    };
+    window.addEventListener("pagehide", uploadOnClose);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", uploadOnClose);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [getData, updateSync]);
+
+  // Cadangan otomatis ke folder pilihan dengan jeda 30 detik.
+  useEffect(() => {
+    if (!settings.autoBackup || !settings.backupFolder) return;
+    const key = backupKey(data);
+    if (key === lastBackupRef.current) return;
+    const timer = window.setTimeout(async () => {
+      const current = getData();
+      if (!current.settings.autoBackup || !current.settings.backupFolder) return;
+      const written = await writeToFolder("backup", "tinta-cadangan.json", exportJson(current));
+      if (written) {
+        lastBackupRef.current = key;
+        updateSettings({ lastBackupAt: Date.now(), backupDocUri: written });
+      }
+    }, BACKUP_DEBOUNCE);
+    return () => window.clearTimeout(timer);
+  }, [data, settings.autoBackup, settings.backupFolder, getData, updateSettings]);
 
   useEffect(() => {
-    const page = activeDoc?.title || TITLES[route.name] || "Tinta";
-    document.title = page === "Tinta" ? "Tinta — menulis tanpa kehilangan" : `${page} — Tinta`;
-  }, [route.name, activeDoc?.title]);
+    const flush = () => {
+      const current = getData();
+      if (!current.settings.autoBackup || !current.settings.backupFolder) return;
+      const key = backupKey(current);
+      if (key === lastBackupRef.current) return;
+      lastBackupRef.current = key;
+      void writeToFolder("backup", "tinta-cadangan.json", exportJson(current)).then((written) => {
+        if (written) updateSettings({ lastBackupAt: Date.now(), backupDocUri: written });
+      });
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [getData, updateSettings]);
 
-  if (route.name === "editor") {
-    return (
-      <>
-        <EditorScreen docId={route.docId} />
-        <Toasts />
-      </>
-    );
-  }
-
-  if (route.name === "history") {
-    return (
-      <>
-        <HistoryScreen docId={route.docId} />
-        <Toasts />
-      </>
-    );
-  }
-
-  let screen;
+  let screen = <NotFoundScreen />;
   switch (route.name) {
     case "library":
       screen = <LibraryScreen />;
       break;
     case "book":
-      screen = <BookView bookId={route.bookId} />;
+      screen = <BookView bookId={route.id} />;
+      break;
+    case "editor":
+      screen = <EditorScreen chapterId={route.id} />;
+      break;
+    case "history":
+      screen = <HistoryScreen chapterId={route.id} />;
       break;
     case "search":
       screen = <SearchScreen />;
@@ -105,13 +221,19 @@ export default function App() {
     case "settings":
       screen = <SettingsScreen />;
       break;
+    case "sync":
+      screen = <SyncScreen />;
+      break;
+    case "fontpacks":
+      screen = <FontPacksScreen />;
+      break;
     default:
       screen = <NotFoundScreen />;
   }
 
   return (
     <>
-      <Shell route={route}>{screen}</Shell>
+      <Shell>{screen}</Shell>
       <Toasts />
     </>
   );

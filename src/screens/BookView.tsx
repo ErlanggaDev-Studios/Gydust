@@ -1,654 +1,870 @@
-import { useMemo, useState, type DragEvent } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowUp,
-  ChevronDown,
+  BookOpen,
+  Check,
   ChevronRight,
-  Copy,
-  FolderPlus,
-  GripVertical,
-  Layers,
-  Move,
-  Pencil,
+  FilePlus2,
+  MoreVertical,
+  PenLine,
   Plus,
-  Trash2,
 } from "lucide-react";
-import { useStore } from "../lib/store";
-import { navigate } from "../lib/router";
-import { countWords, excerpt, formatNumber, timeAgo } from "../lib/text";
-import type { Doc, Volume } from "../lib/types";
+import { readFileAsDataUrl } from "../components/BookDialog";
 import { BookCover } from "../components/Cover";
-import { BookDialog, type BookValues } from "../components/BookDialog";
-import { Menu, MenuItem, MenuSeparator, MenuLabel } from "../components/Menu";
-import { ConfirmDialog, Modal } from "../components/Modal";
-import { MoveDocDialog } from "../components/MoveDocDialog";
+import { CoverCropDialog } from "../components/CoverCropDialog";
 import { EmptyState } from "../components/EmptyState";
-import { toast } from "../lib/toast";
+import { ExportSheet } from "../components/ExportSheet";
+import { ConfirmDialog, Modal } from "../components/Modal";
+import { Menu, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
+import { IconAction, TopBar } from "../components/TopBar";
+import type { ExportDocument } from "../lib/canvas";
+import { documentForBook, orderedChapters } from "../lib/export";
+import {
+  EASE_SOFT,
+  EASE_STANDARD,
+  SPRING_EASE,
+  entranceStyle,
+  useEntranceGate,
+  useReducedMotion,
+} from "../lib/motion";
+import { back, navigate } from "../lib/router";
+import { useStore, type BookUndo } from "../lib/store";
+import { countWords, formatDate, formatNumber, relative, shortDate } from "../lib/text";
+import { showSnackbar, toast } from "../lib/toast";
+import type { Book, Chapter, Volume } from "../lib/types";
 
-interface BookViewProps {
-  bookId: string;
-}
+type DialogState =
+  | { kind: "chapter"; volumeId?: string | null }
+  | { kind: "volume" }
+  | { kind: "rename-volume"; volume: Volume }
+  | { kind: "delete-volume"; volume: Volume }
+  | { kind: "author" }
+  | { kind: "move-volume"; chapter: Chapter }
+  | { kind: "move-book"; chapter: Chapter }
+  | { kind: "trash"; chapter: Chapter }
+  | { kind: "delete-book" }
+  | null;
 
-export function BookView({ bookId }: BookViewProps) {
-  const { data, actions } = useStore();
+export function BookView({ bookId }: { bookId: string }) {
+  const store = useStore();
+  const {
+    data,
+    authorFor,
+    openChapter,
+    addChapter,
+    addVolume,
+    renameVolume,
+    deleteVolume,
+    moveVolume,
+    moveChapter,
+    moveChapterToVolume,
+    moveChapterToBook,
+    duplicateChapter,
+    deleteChapter,
+    restoreChapter,
+    deleteBook,
+    setBookCover,
+    removeBookCover,
+    updateBook,
+  } = store;
+  const reduced = useReducedMotion();
+  const play = useEntranceGate(
+    { key: `book-${bookId}`, maxIndex: 5, duration: 260, stagger: 12, delay: 20, tail: 60 },
+    reduced,
+  );
   const book = data.books.find((item) => item.id === bookId);
+  const [dialog, setDialog] = useState<DialogState>(null);
+  const [exportDoc, setExportDoc] = useState<ExportDocument | null>(null);
+  const [crop, setCrop] = useState<{ source: string } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [dialogTitle, setDialogTitle] = useState("");
+  const [chapterVolume, setChapterVolume] = useState<string | null>(null);
+  const [authorInput, setAuthorInput] = useState("");
 
-  const [editingBook, setEditingBook] = useState(false);
-  const [deletingBook, setDeletingBook] = useState(false);
-  const [volumeEditor, setVolumeEditor] = useState<{ id: string | null; title: string } | null>(null);
-  const [deletingVolume, setDeletingVolume] = useState<Volume | null>(null);
-  const [moveDoc, setMoveDoc] = useState<Doc | null>(null);
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const [draggingDoc, setDraggingDoc] = useState<string | null>(null);
-  const [dropDoc, setDropDoc] = useState<string | null>(null);
-  const [draggingVolume, setDraggingVolume] = useState<string | null>(null);
-
-  const docs = useMemo(
-    () =>
-      data.docs
-        .filter((doc) => doc.bookId === bookId && doc.deletedAt === null)
-        .sort((a, b) => a.order - b.order || a.createdAt - b.createdAt),
-    [data.docs, bookId],
-  );
-
-  const volumes = useMemo(
-    () =>
-      data.volumes
-        .filter((volume) => volume.bookId === bookId)
-        .sort((a, b) => a.order - b.order || a.createdAt - b.createdAt),
-    [data.volumes, bookId],
-  );
-
-  const volumeIds = useMemo(() => new Set(volumes.map((volume) => volume.id)), [volumes]);
-  const looseDocs = docs.filter((doc) => !doc.volumeId || !volumeIds.has(doc.volumeId));
-  const totalWords = docs.reduce((total, doc) => total + countWords(doc.body), 0);
+  const structure = useMemo(() => {
+    if (!book) return { volumes: [] as Array<{ volume: Volume; chapters: Chapter[] }>, loose: [] as Chapter[] };
+    const active = data.chapters.filter((chapter) => chapter.bookId === book.id && chapter.deletedAt === null);
+    const byOrder = (a: Chapter, b: Chapter) => a.order - b.order || a.createdAt - b.createdAt;
+    const volumes = book.volumes.map((volume) => ({
+      volume,
+      chapters: active.filter((chapter) => chapter.volumeId === volume.id).sort(byOrder),
+    }));
+    const loose = active.filter((chapter) => chapter.volumeId === null).sort(byOrder);
+    return { volumes, loose };
+  }, [book, data.chapters]);
 
   if (!book) {
     return (
-      <EmptyState
-        icon={<Layers size={26} />}
-        title="Buku tidak ditemukan"
-        description="Buku ini mungkin sudah dihapus. Kembali ke pustaka untuk memilih buku lain."
-        action={
-          <a className="btn btn-primary" href="#/pustaka">
-            <ArrowLeft size={16} />
-            Ke pustaka
-          </a>
-        }
-      />
+      <div className="page">
+        <TopBar title="Buku" onBack={() => navigate("pustaka")} />
+        <div className="page-body">
+          <EmptyState
+            icon={<BookOpen size={26} />}
+            title="Buku tidak ditemukan"
+            text="Buku ini mungkin sudah dihapus dari perangkat."
+            action={
+              <button type="button" className="btn btn-primary" onClick={() => navigate("pustaka")}>
+                Kembali ke pustaka
+              </button>
+            }
+          />
+        </div>
+      </div>
     );
   }
 
-  const docsIn = (volumeId: string | null): Doc[] =>
-    (volumeId ? docs.filter((doc) => doc.volumeId === volumeId) : looseDocs).sort(
-      (a, b) => a.order - b.order || a.createdAt - b.createdAt,
-    );
+  const activeChapters = orderedChapters(data, book);
+  const totalWords = activeChapters.reduce((sum, chapter) => sum + countWords(chapter.body), 0);
+  const author = authorFor(book);
+  const hasCover = Boolean(book.coverImage);
+  const hasCoverSource = Boolean(book.coverSource || book.coverImage);
+  const otherBooks = data.books.filter((item) => item.id !== book.id);
 
-  const openDoc = (doc: Doc) => {
-    actions.updateSettings({ lastDocId: doc.id });
-    navigate(`#/tulis/${doc.id}`);
-  };
-
-  const addDoc = (volumeId: string | null) => {
-    const id = actions.createDoc(book.id, volumeId, "Tanpa judul");
-    actions.updateSettings({ lastDocId: id });
-    navigate(`#/tulis/${id}`);
-  };
-
-  const toggleVolume = (volumeId: string) => {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(volumeId)) next.delete(volumeId);
-      else next.add(volumeId);
-      return next;
-    });
-  };
-
-  const saveVolume = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!volumeEditor) return;
-    const title = volumeEditor.title.trim();
-    if (!title) return;
-    if (volumeEditor.id) {
-      actions.renameVolume(volumeEditor.id, title);
-      toast("Nama bagian diperbarui.", "success");
-    } else {
-      actions.createVolume(book.id, title);
-      toast("Bagian baru ditambahkan.", "success");
+  const openDialog = (next: DialogState) => {
+    setDialog(next);
+    if (next?.kind === "chapter") {
+      setDialogTitle("");
+      setChapterVolume(next.volumeId ?? null);
+    } else if (next?.kind === "volume") {
+      setDialogTitle("Bagian baru");
+    } else if (next?.kind === "rename-volume") {
+      setDialogTitle(next.volume.title);
+    } else if (next?.kind === "author") {
+      setAuthorInput(book.author);
     }
-    setVolumeEditor(null);
   };
 
-  const shiftDoc = (doc: Doc, direction: -1 | 1) => {
-    const list = docsIn(doc.volumeId);
-    const index = list.findIndex((item) => item.id === doc.id);
-    const target = index + direction;
-    if (index < 0 || target < 0 || target >= list.length) return;
-    const ids = list.map((item) => item.id);
-    [ids[index], ids[target]] = [ids[target], ids[index]];
-    actions.placeDocs(ids, book.id, doc.volumeId);
+  const chapterNumbers = new Map<string, { up: boolean; down: boolean }>();
+  activeChapters.forEach((chapter, index) => {
+    chapterNumbers.set(chapter.id, { up: index > 0, down: index < activeChapters.length - 1 });
+  });
+
+  const openEditor = (chapter: Chapter) => {
+    openChapter(chapter.id);
+    navigate(`tulis/${chapter.id}`);
   };
 
-  const shiftVolume = (volume: Volume, direction: -1 | 1) => {
-    const index = volumes.findIndex((item) => item.id === volume.id);
-    const target = index + direction;
-    if (index < 0 || target < 0 || target >= volumes.length) return;
-    const ids = volumes.map((item) => item.id);
-    [ids[index], ids[target]] = [ids[target], ids[index]];
-    actions.reorderVolumes(book.id, ids);
+  const submitChapter = () => {
+    const title = dialogTitle.trim() || "Bab tanpa judul";
+    const id = addChapter(book.id, chapterVolume, title);
+    setDialog(null);
+    openChapter(id);
+    navigate(`tulis/${id}`);
   };
 
-  const handleDocDrop = (target: Doc) => {
-    setDropDoc(null);
-    if (!draggingDoc || draggingDoc === target.id) {
-      setDraggingDoc(null);
-      return;
-    }
-    const source = docs.find((doc) => doc.id === draggingDoc);
-    if (!source) {
-      setDraggingDoc(null);
-      return;
-    }
-    const targetVolume = target.volumeId;
-    const list = docsIn(targetVolume).filter((doc) => doc.id !== source.id);
-    const index = list.findIndex((doc) => doc.id === target.id);
-    const ids = list.map((doc) => doc.id);
-    ids.splice(index < 0 ? ids.length : index, 0, source.id);
-    actions.placeDocs(ids, book.id, targetVolume);
-    setDraggingDoc(null);
-    toast("Urutan naskah diperbarui.", "success");
-  };
+  let entryIndex = 0;
 
-  const handleSectionDrop = (volumeId: string | null) => {
-    if (!draggingDoc) return;
-    const source = docs.find((doc) => doc.id === draggingDoc);
-    setDraggingDoc(null);
-    setDropDoc(null);
-    if (!source || source.volumeId === volumeId) return;
-    actions.moveDoc(source.id, book.id, volumeId);
-    toast("Naskah dipindahkan.", "success");
-  };
-
-  const handleVolumeDrop = (event: DragEvent, target: Volume) => {
-    event.preventDefault();
-    if (!draggingVolume || draggingVolume === target.id) {
-      setDraggingVolume(null);
-      return;
-    }
-    const ids = volumes.map((volume) => volume.id).filter((id) => id !== draggingVolume);
-    const index = ids.indexOf(target.id);
-    ids.splice(index < 0 ? ids.length : index, 0, draggingVolume);
-    actions.reorderVolumes(book.id, ids);
-    setDraggingVolume(null);
-    toast("Urutan bagian diperbarui.", "success");
-  };
-
-  const renderDoc = (doc: Doc) => (
-    <div
-      key={doc.id}
-      className={`doc-row${draggingDoc === doc.id ? " is-dragging" : ""}${
-        dropDoc === doc.id ? " is-drop-target" : ""
-      }`}
-      draggable
-      onDragStart={(event) => {
-        event.dataTransfer.setData("text/plain", doc.id);
-        event.dataTransfer.effectAllowed = "move";
-        setDraggingDoc(doc.id);
-      }}
-      onDragEnd={() => {
-        setDraggingDoc(null);
-        setDropDoc(null);
-      }}
-      onDragOver={(event) => {
-        if (!draggingDoc) return;
-        event.preventDefault();
-        event.stopPropagation();
-        setDropDoc(doc.id);
-      }}
-      onDragLeave={() => setDropDoc((current) => (current === doc.id ? null : current))}
-      onDrop={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        handleDocDrop(doc);
-      }}
-    >
-      <span className="drag-handle" aria-hidden="true" title="Tarik untuk mengubah urutan">
-        <GripVertical size={15} />
-      </span>
-      <button type="button" className="doc-main" onClick={() => openDoc(doc)}>
-        <span className="doc-title">{doc.title || "Tanpa judul"}</span>
-        <span className="doc-excerpt">{excerpt(doc.body, 96) || "Belum ada isi. Buka dan mulai menulis."}</span>
-        <span className="doc-meta">
-          {formatNumber(countWords(doc.body))} kata · diperbarui {timeAgo(doc.updatedAt)}
-        </span>
-      </button>
-      <Menu label={`Aksi untuk ${doc.title || "naskah"}`} className="doc-menu">
-        {(close) => (
+  return (
+    <div className="page page--medium">
+      <TopBar
+        title={book.title}
+        subtitle={`${activeChapters.length} bab · ${formatNumber(totalWords)} kata`}
+        onBack={() => back()}
+        actions={
           <>
-            <MenuLabel>Naskah</MenuLabel>
-            <MenuItem
-              icon={<Pencil size={15} />}
-              onClick={() => {
-                close();
-                openDoc(doc);
-              }}
-            >
-              Buka dan sunting
-            </MenuItem>
-            <MenuItem
-              icon={<Copy size={15} />}
-              onClick={() => {
-                close();
-                const id = actions.duplicateDoc(doc.id);
-                if (id) toast("Salinan dibuat.", "success");
-              }}
-            >
-              Duplikat
-            </MenuItem>
-            <MenuItem
-              icon={<Move size={15} />}
-              onClick={() => {
-                close();
-                setMoveDoc(doc);
-              }}
-            >
-              Pindahkan ke…
-            </MenuItem>
-            <MenuSeparator />
-            <MenuItem
-              icon={<ArrowUp size={15} />}
-              onClick={() => {
-                close();
-                shiftDoc(doc, -1);
-              }}
-              disabled={docsIn(doc.volumeId)[0]?.id === doc.id}
-            >
-              Naikkan
-            </MenuItem>
-            <MenuItem
-              icon={<ArrowDown size={15} />}
-              onClick={() => {
-                close();
-                shiftDoc(doc, 1);
-              }}
-              disabled={docsIn(doc.volumeId).at(-1)?.id === doc.id}
-            >
-              Turunkan
-            </MenuItem>
-            <MenuSeparator />
-            <MenuItem
-              icon={<Trash2 size={15} />}
-              danger
-              onClick={() => {
-                close();
-                actions.deleteDoc(doc.id);
-                toast("Naskah dipindahkan ke sampah. Masih bisa dipulihkan.", "info");
-              }}
-            >
-              Pindahkan ke sampah
-            </MenuItem>
+            <IconAction label="Bab baru" onClick={() => openDialog({ kind: "chapter" })}>
+              <Plus size={21} />
+            </IconAction>
+            <Menu label="Menu buku" trigger={<MoreVertical size={19} />}>
+              {(close) => (
+                <>
+                  <MenuLabel>{book.title}</MenuLabel>
+                  <MenuItem
+                    icon={<PenLine size={15} />}
+                    onClick={() => {
+                      close();
+                      openDialog({ kind: "author" });
+                    }}
+                  >
+                    Ubah penulis buku…
+                  </MenuItem>
+                  <MenuItem
+                    icon={<FilePlus2 size={15} />}
+                    onClick={() => {
+                      close();
+                      openDialog({ kind: "volume" });
+                    }}
+                  >
+                    Tambah bagian
+                  </MenuItem>
+                  <MenuSeparator />
+                  <MenuItem
+                    onClick={() => {
+                      close();
+                      fileInputRef.current?.click();
+                    }}
+                  >
+                    {hasCover ? "Ganti gambar sampul" : "Pasang gambar sampul"}
+                  </MenuItem>
+                  {hasCoverSource ? (
+                    <MenuItem
+                      onClick={() => {
+                        close();
+                        setCrop({ source: book.coverSource || book.coverImage });
+                      }}
+                    >
+                      Atur potongan sampul…
+                    </MenuItem>
+                  ) : null}
+                  {hasCover ? (
+                    <MenuItem
+                      onClick={() => {
+                        close();
+                        removeBookCover(book.id);
+                        toast("Gambar sampul dihapus.");
+                      }}
+                    >
+                      Hapus gambar sampul
+                    </MenuItem>
+                  ) : null}
+                  <MenuSeparator />
+                  <MenuItem
+                    onClick={() => {
+                      close();
+                      setExportDoc(documentForBook(data, book));
+                    }}
+                  >
+                    Ekspor buku…
+                  </MenuItem>
+                  <MenuItem
+                    danger
+                    onClick={() => {
+                      close();
+                      openDialog({ kind: "delete-book" });
+                    }}
+                  >
+                    Hapus buku
+                  </MenuItem>
+                </>
+              )}
+            </Menu>
           </>
+        }
+      />
+
+      <div className="page-body stack">
+        <section
+          className="card book-hero enter"
+          style={entranceStyle(play, {
+            index: 0,
+            from: "TOP",
+            distance: 12,
+            duration: 260,
+            easing: SPRING_EASE,
+            maxIndex: 5,
+            stagger: 12,
+            delay: 20,
+          })}
+        >
+          <BookCover title={book.title} cover={book.cover} coverImage={book.coverImage} size="lg" />
+          <div className="book-hero-info">
+            <h2 className="book-hero-title">{book.title}</h2>
+            <p className="book-hero-author">{author}</p>
+            {book.tags.length > 0 ? (
+              <div className="book-tags">
+                {book.tags.map((tag) => (
+                  <span key={tag} className="tag">
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+            <p className="book-hero-dates">
+              <span>Dibuat {formatDate(book.createdAt)}</span>
+              <span>Tersunting {relative(book.updatedAt)}</span>
+            </p>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => openDialog({ kind: "author" })}>
+              <PenLine size={15} />
+              Ubah penulis
+            </button>
+          </div>
+        </section>
+
+        {activeChapters.length === 0 ? (
+          <div
+            className="enter"
+            style={entranceStyle(play, {
+              index: 1,
+              from: "START",
+              distance: 12,
+              duration: 220,
+              easing: EASE_STANDARD,
+              maxIndex: 5,
+              stagger: 12,
+              delay: 20,
+            })}
+          >
+            <EmptyState
+              icon={<PenLine size={26} />}
+              title="Belum ada bab"
+              text="Tambahkan bab pertama. Kamu bisa mulai menulis tanpa judul yang rapi."
+              action={
+                <button type="button" className="btn btn-primary" onClick={() => openDialog({ kind: "chapter" })}>
+                  <Plus size={17} />
+                  Tulis bab pertama
+                </button>
+              }
+            />
+          </div>
+        ) : (
+          <div className="entry-list">
+            {structure.volumes.map(({ volume, chapters }, volumeIndex) => (
+              <section key={volume.id} className="volume-group">
+                <div
+                  className="volume-head enter"
+                  style={entranceStyle(play, {
+                    index: Math.min(entryIndex + 1, 5),
+                    from: "START",
+                    distance: 8,
+                    duration: 200,
+                    easing: EASE_STANDARD,
+                    maxIndex: 5,
+                    stagger: 12,
+                    delay: 20,
+                  })}
+                >
+                  <div className="volume-title-wrap">
+                    <h3 className="volume-title">{volume.title}</h3>
+                    <span className="volume-count">{chapters.length} bab</span>
+                  </div>
+                  <div className="volume-actions">
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => {
+                        setDialog({ kind: "chapter", volumeId: volume.id });
+                        setDialogTitle("");
+                        setChapterVolume(volume.id);
+                      }}
+                    >
+                      <Plus size={15} />
+                      Bab
+                    </button>
+                    <Menu label={`Menu bagian ${volume.title}`} trigger={<MoreVertical size={17} />}>
+                      {(close) => (
+                        <>
+                          <MenuItem
+                            disabled={volumeIndex === 0}
+                            onClick={() => {
+                              close();
+                              moveVolume(book.id, volume.id, -1);
+                            }}
+                          >
+                            Naikkan bagian
+                          </MenuItem>
+                          <MenuItem
+                            disabled={volumeIndex === book.volumes.length - 1}
+                            onClick={() => {
+                              close();
+                              moveVolume(book.id, volume.id, 1);
+                            }}
+                          >
+                            Turunkan bagian
+                          </MenuItem>
+                          <MenuSeparator />
+                          <MenuItem
+                            onClick={() => {
+                              close();
+                              openDialog({ kind: "rename-volume", volume });
+                            }}
+                          >
+                            Ganti nama bagian
+                          </MenuItem>
+                          <MenuItem
+                            danger
+                            onClick={() => {
+                              close();
+                              openDialog({ kind: "delete-volume", volume });
+                            }}
+                          >
+                            Hapus bagian
+                          </MenuItem>
+                        </>
+                      )}
+                    </Menu>
+                  </div>
+                </div>
+                {chapters.map((chapter, index) => {
+                  entryIndex += 1;
+                  return renderChapterRow(chapter, index, chapters.length, entryIndex);
+                })}
+              </section>
+            ))}
+
+            {structure.loose.length > 0 ? (
+              <section className="volume-group volume-group--loose">
+                {structure.volumes.length > 0 ? (
+                  <div
+                    className="volume-head enter"
+                    style={entranceStyle(play, {
+                      index: Math.min(entryIndex + 1, 5),
+                      from: "START",
+                      distance: 8,
+                      duration: 200,
+                      easing: EASE_STANDARD,
+                      maxIndex: 5,
+                      stagger: 12,
+                      delay: 20,
+                    })}
+                  >
+                    <div className="volume-title-wrap">
+                      <h3 className="volume-title">Tanpa bagian</h3>
+                      <span className="volume-count">{structure.loose.length} bab</span>
+                    </div>
+                  </div>
+                ) : null}
+                {structure.loose.map((chapter, index) => {
+                  entryIndex += 1;
+                  return renderChapterRow(chapter, index, structure.loose.length, entryIndex);
+                })}
+              </section>
+            ) : null}
+          </div>
         )}
-      </Menu>
+
+        <button
+          type="button"
+          className="btn btn-secondary add-chapter-btn enter"
+          onClick={() => openDialog({ kind: "chapter" })}
+          style={entranceStyle(play, {
+            index: 5,
+            from: "BOTTOM",
+            distance: 8,
+            duration: 200,
+            easing: EASE_STANDARD,
+            maxIndex: 5,
+            stagger: 12,
+            delay: 20,
+          })}
+        >
+          <Plus size={17} />
+          Tambah bab
+        </button>
+      </div>
+
+      {/* Dialog tambah bab */}
+      <Modal
+        open={dialog?.kind === "chapter"}
+        onClose={() => setDialog(null)}
+        title="Bab baru"
+        description="Judul boleh dikosongkan. Kamu bisa mengubahnya nanti."
+        footer={
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => setDialog(null)}>
+              Batal
+            </button>
+            <button type="button" className="btn btn-primary" onClick={submitChapter}>
+              Tulis
+            </button>
+          </>
+        }
+      >
+        <div className="stack-sm">
+          <label className="field">
+            <span className="field-label">Judul bab</span>
+            <input
+              className="input"
+              value={dialogTitle}
+              onChange={(event) => setDialogTitle(event.target.value)}
+              placeholder="Bab tanpa judul"
+              autoFocus
+            />
+          </label>
+          {book.volumes.length > 0 ? (
+            <label className="field">
+              <span className="field-label">Bagian</span>
+              <select
+                className="select"
+                value={chapterVolume ?? ""}
+                onChange={(event) => setChapterVolume(event.target.value || null)}
+              >
+                <option value="">Tanpa bagian</option>
+                {book.volumes.map((volume) => (
+                  <option key={volume.id} value={volume.id}>
+                    {volume.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+        </div>
+      </Modal>
+
+      {/* Dialog tambah bagian */}
+      <Modal
+        open={dialog?.kind === "volume"}
+        onClose={() => setDialog(null)}
+        title="Tambah bagian"
+        description="Bagian mengelompokkan bab di dalam buku, misalnya Bab I dan Bab II."
+        footer={
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => setDialog(null)}>
+              Batal
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                addVolume(book.id, dialogTitle);
+                setDialog(null);
+              }}
+            >
+              Tambah
+            </button>
+          </>
+        }
+      >
+        <label className="field">
+          <span className="field-label">Nama bagian</span>
+          <input
+            className="input"
+            value={dialogTitle}
+            onChange={(event) => setDialogTitle(event.target.value)}
+            placeholder="Bagian baru"
+            autoFocus
+          />
+        </label>
+      </Modal>
+
+      {/* Dialog ganti nama bagian */}
+      <Modal
+        open={dialog?.kind === "rename-volume"}
+        onClose={() => setDialog(null)}
+        title="Ganti nama bagian"
+        footer={
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => setDialog(null)}>
+              Batal
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                if (dialog?.kind === "rename-volume") renameVolume(book.id, dialog.volume.id, dialogTitle);
+                setDialog(null);
+              }}
+            >
+              Simpan
+            </button>
+          </>
+        }
+      >
+        <label className="field">
+          <span className="field-label">Nama bagian</span>
+          <input
+            className="input"
+            value={dialogTitle}
+            onChange={(event) => setDialogTitle(event.target.value)}
+            autoFocus
+          />
+        </label>
+      </Modal>
+
+      <ConfirmDialog
+        open={dialog?.kind === "delete-volume"}
+        title={dialog?.kind === "delete-volume" ? `Hapus bagian “${dialog.volume.title}”?` : "Hapus bagian?"}
+        message="Bab di dalamnya tidak ikut terhapus; bab itu dipindah ke luar bagian."
+        confirmLabel="Hapus bagian"
+        onClose={() => setDialog(null)}
+        onConfirm={() => {
+          if (dialog?.kind === "delete-volume") {
+            deleteVolume(book.id, dialog.volume.id);
+            toast("Bagian dihapus.");
+          }
+        }}
+      />
+
+      {/* Dialog penulis */}
+      <Modal
+        open={dialog?.kind === "author"}
+        onClose={() => setDialog(null)}
+        title="Ubah penulis buku"
+        footer={
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => setDialog(null)}>
+              Batal
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                updateBook(book.id, {
+                  title: book.title,
+                  author: authorInput,
+                  tags: book.tags,
+                  cover: book.cover,
+                  coverImage: book.coverImage,
+                  coverSource: book.coverSource,
+                });
+                setDialog(null);
+                toast("Penulis buku diperbarui.");
+              }}
+            >
+              Simpan
+            </button>
+          </>
+        }
+      >
+        <label className="field">
+          <span className="field-label">Nama penulis (opsional)</span>
+          <input
+            className="input"
+            value={authorInput}
+            onChange={(event) => setAuthorInput(event.target.value)}
+            placeholder={data.settings.profile.penName.trim() || "Nama pena dari profil"}
+            autoFocus
+          />
+          <span className="field-hint">
+            Kosongkan untuk memakai nama pena profil
+            {data.settings.profile.penName.trim() ? ` (${data.settings.profile.penName.trim()})` : " (belum diisi)"}.
+          </span>
+        </label>
+      </Modal>
+
+      {/* Dialog pindah bagian */}
+      <Modal
+        open={dialog?.kind === "move-volume"}
+        onClose={() => setDialog(null)}
+        title="Pindah bagian"
+        description={dialog?.kind === "move-volume" ? `Pilih bagian untuk “${dialog.chapter.title}”.` : undefined}
+      >
+        <div className="option-list">
+          {[{ id: null as string | null, title: "Tanpa bagian" }, ...book.volumes.map((volume) => ({ id: volume.id as string | null, title: volume.title }))].map(
+            (option) => {
+              const selected = dialog?.kind === "move-volume" && dialog.chapter.volumeId === option.id;
+              return (
+                <button
+                  key={option.id ?? "none"}
+                  type="button"
+                  className={`option-row${selected ? " option-row--selected" : ""}`}
+                  onClick={() => {
+                    if (dialog?.kind === "move-volume") {
+                      moveChapterToVolume(dialog.chapter.id, option.id);
+                      setDialog(null);
+                      toast("Bab dipindahkan.");
+                    }
+                  }}
+                >
+                  <span>{option.title}</span>
+                  {selected ? <Check size={16} /> : null}
+                </button>
+              );
+            },
+          )}
+        </div>
+      </Modal>
+
+      {/* Dialog pindah buku */}
+      <Modal
+        open={dialog?.kind === "move-book"}
+        onClose={() => setDialog(null)}
+        title="Pindah ke buku lain"
+        description={dialog?.kind === "move-book" ? `Pilih buku tujuan untuk “${dialog.chapter.title}”.` : undefined}
+      >
+        {otherBooks.length === 0 ? (
+          <p className="dialog-message">Belum ada buku lain. Buat buku baru dari Pustaka dulu.</p>
+        ) : (
+          <div className="option-list">
+            {otherBooks.map((target) => (
+              <button
+                key={target.id}
+                type="button"
+                className="option-row"
+                onClick={() => {
+                  if (dialog?.kind === "move-book") {
+                    moveChapterToBook(dialog.chapter.id, target.id);
+                    setDialog(null);
+                    toast(`Bab dipindahkan ke ${target.title}.`);
+                  }
+                }}
+              >
+                <span>{target.title}</span>
+                <ChevronRight size={16} />
+              </button>
+            ))}
+          </div>
+        )}
+      </Modal>
+
+      <ConfirmDialog
+        open={dialog?.kind === "trash"}
+        title="Pindahkan ke sampah?"
+        message={
+          dialog?.kind === "trash"
+            ? `Naskah “${dialog.chapter.title}” bisa dipulihkan dari Sampah di Setelan.`
+            : ""
+        }
+        confirmLabel="Pindahkan"
+        onClose={() => setDialog(null)}
+        onConfirm={() => {
+          if (dialog?.kind === "trash") {
+            const chapter = dialog.chapter;
+            deleteChapter(chapter.id);
+            showSnackbar({
+              message: `Bab “${chapter.title}” dipindahkan ke sampah.`,
+              actionLabel: "Urungkan",
+              onAction: () => {
+                restoreChapter(chapter.id);
+                toast("Bab dikembalikan.");
+              },
+            });
+          }
+        }}
+      />
+
+      <ConfirmDialog
+        open={dialog?.kind === "delete-book"}
+        title={`Hapus “${book.title}”?`}
+        message="Seluruh bab dan riwayat di dalam buku ini akan dihapus permanen dari perangkat. Tindakan ini tidak bisa dibatalkan."
+        confirmLabel="Hapus buku"
+        onClose={() => setDialog(null)}
+        onConfirm={() => {
+          const undo: BookUndo | null = deleteBook(book.id);
+          navigate("pustaka");
+          if (undo) {
+            showSnackbar({
+              message: `Buku “${book.title}” dihapus.`,
+              actionLabel: "Urungkan",
+              onAction: () => {
+                store.restoreBook(undo);
+                toast("Buku dikembalikan.");
+              },
+            });
+          }
+        }}
+      />
+
+      <ExportSheet open={exportDoc !== null} doc={exportDoc} onClose={() => setExportDoc(null)} />
+
+      <CoverCropDialog
+        open={crop !== null}
+        source={crop?.source ?? ""}
+        onCancel={() => setCrop(null)}
+        onApply={(dataUrl) => {
+          setBookCover(book.id, dataUrl, crop?.source);
+          setCrop(null);
+          toast("Gambar sampul diperbarui.");
+        }}
+      />
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={async (event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (!file) return;
+          try {
+            const source = await readFileAsDataUrl(file);
+            setCrop({ source });
+          } catch {
+            toast("Gambar tidak bisa dibaca.", "danger");
+          }
+        }}
+      />
     </div>
   );
 
-  return (
-    <div className="book-screen">
-      <a className="back-link" href="#/pustaka">
-        <ArrowLeft size={15} />
-        Pustaka
-      </a>
-
-      <header className="book-hero">
-        <BookCover title={book.title} color={book.color} image={book.coverImage} />
-        <div className="book-hero-info">
-          <h1>{book.title}</h1>
-          <p className="book-hero-author">{book.author || "Tanpa penulis"}</p>
-          <p className="book-hero-meta">
-            {docs.length} naskah
-            {volumes.length > 0 ? ` · ${volumes.length} bagian` : ""} · {formatNumber(totalWords)} kata
-          </p>
-          {book.tags.length > 0 ? (
-            <div className="book-card-tags">
-              {book.tags.map((tag) => (
-                <span className="mini-tag" key={tag}>
-                  {tag}
-                </span>
-              ))}
-            </div>
-          ) : null}
-        </div>
-        <div className="book-hero-actions">
-          <button type="button" className="btn btn-primary" onClick={() => addDoc(null)}>
-            <Plus size={16} />
-            Bab baru
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => setVolumeEditor({ id: null, title: "" })}
-          >
-            <FolderPlus size={16} />
-            Bagian
-          </button>
-          <Menu label={`Aksi untuk buku ${book.title}`}>
+  function renderChapterRow(chapter: Chapter, index: number, count: number, orderIndex: number) {
+    const words = countWords(chapter.body);
+    const numbers = {
+      up: orderIndex > 1,
+      down: orderIndex < activeChapters.length,
+    };
+    void index;
+    void count;
+    void chapterNumbers;
+    return (
+      <article
+        key={chapter.id}
+        className="card chapter-row enter"
+        style={entranceStyle(play, {
+          index: Math.min(orderIndex, 5),
+          from: "END",
+          distance: 10,
+          duration: 220,
+          easing: EASE_SOFT,
+          maxIndex: 5,
+          stagger: 12,
+          delay: 20,
+        })}
+      >
+        <button type="button" className="chapter-row-main" onClick={() => openEditor(chapter)}>
+          <span className="chapter-info">
+            <span className="chapter-title">{chapter.title}</span>
+            <span className="chapter-meta">
+              {formatNumber(words)} kata · {relative(chapter.updatedAt)}
+            </span>
+          </span>
+          <ChevronRight size={18} className="chapter-chevron" />
+        </button>
+        <div onClick={(event) => event.stopPropagation()}>
+          <Menu label={`Menu bab ${chapter.title}`} trigger={<MoreVertical size={18} />}>
             {(close) => (
               <>
                 <MenuItem
-                  icon={<Plus size={15} />}
+                  disabled={!numbers.up}
                   onClick={() => {
                     close();
-                    addDoc(null);
+                    moveChapter(chapter.id, -1);
                   }}
                 >
-                  Bab baru
+                  Naikkan
                 </MenuItem>
                 <MenuItem
-                  icon={<FolderPlus size={15} />}
+                  disabled={!numbers.down}
                   onClick={() => {
                     close();
-                    setVolumeEditor({ id: null, title: "" });
+                    moveChapter(chapter.id, 1);
                   }}
                 >
-                  Bagian baru
-                </MenuItem>
-                <MenuItem
-                  icon={<Pencil size={15} />}
-                  onClick={() => {
-                    close();
-                    setEditingBook(true);
-                  }}
-                >
-                  Ubah detail buku
+                  Turunkan
                 </MenuItem>
                 <MenuSeparator />
                 <MenuItem
-                  icon={<Trash2 size={15} />}
+                  onClick={() => {
+                    close();
+                    setDialog({ kind: "move-volume", chapter });
+                  }}
+                >
+                  Pindah bagian
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    close();
+                    setDialog({ kind: "move-book", chapter });
+                  }}
+                >
+                  Pindah ke buku lain…
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    close();
+                    const id = duplicateChapter(chapter.id);
+                    if (id) toast("Bab diduplikat.");
+                  }}
+                >
+                  Duplikat
+                </MenuItem>
+                <MenuSeparator />
+                <MenuItem
                   danger
                   onClick={() => {
                     close();
-                    setDeletingBook(true);
+                    setDialog({ kind: "trash", chapter });
                   }}
                 >
-                  Hapus buku
+                  Pindahkan ke sampah
                 </MenuItem>
               </>
             )}
           </Menu>
         </div>
-      </header>
-
-      {docs.length === 0 && volumes.length === 0 ? (
-        <EmptyState
-          icon={<Plus size={26} />}
-          title="Buku ini masih kosong"
-          description="Tambahkan bab pertama, atau buat bagian dulu kalau ini naskah panjang."
-          action={
-            <div className="button-row">
-              <button type="button" className="btn btn-primary" onClick={() => addDoc(null)}>
-                <Plus size={16} />
-                Tulis bab pertama
-              </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => setVolumeEditor({ id: null, title: "" })}
-              >
-                <FolderPlus size={16} />
-                Buat bagian
-              </button>
-            </div>
-          }
-        />
-      ) : null}
-
-      <div className="book-sections">
-        {looseDocs.length > 0 || (volumes.length > 0 && docs.length > 0) ? (
-          looseDocs.length > 0 ? (
-            <section
-              className="volume volume--loose"
-              onDragOver={(event) => {
-                if (!draggingDoc) return;
-                event.preventDefault();
-              }}
-              onDrop={(event) => {
-                event.preventDefault();
-                handleSectionDrop(null);
-              }}
-            >
-              <header className="volume-head">
-                <span className="volume-icon" aria-hidden="true">
-                  <Layers size={15} />
-                </span>
-                <h2 className="volume-title">Tanpa bagian</h2>
-                <span className="volume-count">{looseDocs.length}</span>
-                <div className="volume-actions">
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    onClick={() => addDoc(null)}
-                    aria-label="Tambah bab tanpa bagian"
-                    title="Tambah bab"
-                  >
-                    <Plus size={16} />
-                  </button>
-                </div>
-              </header>
-              <div className="volume-body">{looseDocs.map(renderDoc)}</div>
-            </section>
-          ) : null
-        ) : null}
-
-        {volumes.map((volume) => {
-          const isCollapsed = collapsed.has(volume.id);
-          const items = docsIn(volume.id);
-          return (
-            <section
-              className="volume"
-              key={volume.id}
-              onDragOver={(event) => {
-                if (!draggingDoc) return;
-                event.preventDefault();
-              }}
-              onDrop={(event) => {
-                event.preventDefault();
-                handleSectionDrop(volume.id);
-              }}
-            >
-              <header
-                className="volume-head"
-                draggable
-                onDragStart={(event) => {
-                  event.dataTransfer.setData("text/plain", volume.id);
-                  event.dataTransfer.effectAllowed = "move";
-                  setDraggingVolume(volume.id);
-                }}
-                onDragEnd={() => setDraggingVolume(null)}
-                onDragOver={(event) => {
-                  if (draggingVolume) event.preventDefault();
-                }}
-                onDrop={(event) => handleVolumeDrop(event, volume)}
-              >
-                <span className="drag-handle volume-grip" aria-hidden="true" title="Tarik untuk mengurutkan bagian">
-                  <GripVertical size={14} />
-                </span>
-                <button
-                  type="button"
-                  className="volume-toggle"
-                  onClick={() => toggleVolume(volume.id)}
-                  aria-expanded={!isCollapsed}
-                >
-                  {isCollapsed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
-                  <h2 className="volume-title">{volume.title}</h2>
-                  <span className="volume-count">{items.length}</span>
-                </button>
-                <div className="volume-actions">
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    onClick={() => addDoc(volume.id)}
-                    aria-label={`Tambah bab di ${volume.title}`}
-                    title="Tambah bab"
-                  >
-                    <Plus size={16} />
-                  </button>
-                  <Menu label={`Aksi untuk bagian ${volume.title}`}>
-                    {(close) => (
-                      <>
-                        <MenuItem
-                          icon={<Plus size={15} />}
-                          onClick={() => {
-                            close();
-                            addDoc(volume.id);
-                          }}
-                        >
-                          Bab baru di bagian ini
-                        </MenuItem>
-                        <MenuItem
-                          icon={<Pencil size={15} />}
-                          onClick={() => {
-                            close();
-                            setVolumeEditor({ id: volume.id, title: volume.title });
-                          }}
-                        >
-                          Ubah nama bagian
-                        </MenuItem>
-                        <MenuItem
-                          icon={<ArrowUp size={15} />}
-                          onClick={() => {
-                            close();
-                            shiftVolume(volume, -1);
-                          }}
-                          disabled={volumes[0]?.id === volume.id}
-                        >
-                          Naikkan bagian
-                        </MenuItem>
-                        <MenuItem
-                          icon={<ArrowDown size={15} />}
-                          onClick={() => {
-                            close();
-                            shiftVolume(volume, 1);
-                          }}
-                          disabled={volumes.at(-1)?.id === volume.id}
-                        >
-                          Turunkan bagian
-                        </MenuItem>
-                        <MenuSeparator />
-                        <MenuItem
-                          icon={<Trash2 size={15} />}
-                          danger
-                          onClick={() => {
-                            close();
-                            setDeletingVolume(volume);
-                          }}
-                        >
-                          Hapus bagian
-                        </MenuItem>
-                      </>
-                    )}
-                  </Menu>
-                </div>
-              </header>
-              {isCollapsed ? null : (
-                <div className="volume-body">
-                  {items.length > 0 ? (
-                    items.map(renderDoc)
-                  ) : (
-                    <button type="button" className="volume-empty" onClick={() => addDoc(volume.id)}>
-                      <Plus size={15} />
-                      Bagian ini masih kosong. Tambahkan bab.
-                    </button>
-                  )}
-                </div>
-              )}
-            </section>
-          );
-        })}
-      </div>
-
-      {docs.length > 0 ? (
-        <p className="book-footnote">
-          Tarik kartu bab atau bagian untuk mengubah urutan. Tautan judul, urutan, dan riwayat tetap
-          tersimpan saat kamu memindahkan naskah.
-        </p>
-      ) : null}
-
-      <BookDialog
-        open={editingBook}
-        book={book}
-        onClose={() => setEditingBook(false)}
-        onSubmit={(values: BookValues) => {
-          actions.updateBook(book.id, values);
-          toast("Detail buku diperbarui.", "success");
-        }}
-      />
-
-      <Modal
-        open={volumeEditor !== null}
-        onClose={() => setVolumeEditor(null)}
-        title={volumeEditor?.id ? "Ubah nama bagian" : "Bagian baru"}
-        description="Bagian membantu mengelompokkan bab dalam naskah panjang. Bisa diurutkan sesuka hati."
-        footer={
-          <>
-            <button type="button" className="btn" onClick={() => setVolumeEditor(null)}>
-              Batal
-            </button>
-            <button type="submit" form="volume-form" className="btn btn-primary">
-              {volumeEditor?.id ? "Simpan" : "Buat bagian"}
-            </button>
-          </>
-        }
-      >
-        <form id="volume-form" className="form" onSubmit={saveVolume}>
-          <label className="field">
-            <span className="label">Nama bagian</span>
-            <input
-              className="input"
-              value={volumeEditor?.title ?? ""}
-              onChange={(event) =>
-                setVolumeEditor((current) =>
-                  current ? { ...current, title: event.target.value } : current,
-                )
-              }
-              placeholder="Misalnya: Bagian I — Peron"
-              maxLength={80}
-              autoFocus
-              required
-            />
-          </label>
-        </form>
-      </Modal>
-
-      <ConfirmDialog
-        open={deletingVolume !== null}
-        title={`Hapus bagian “${deletingVolume?.title ?? ""}”?`}
-        message="Bab di dalamnya tidak akan dihapus. Mereka akan dipindahkan ke “Tanpa bagian”."
-        confirmLabel="Hapus bagian"
-        onClose={() => setDeletingVolume(null)}
-        onConfirm={() => {
-          if (!deletingVolume) return;
-          actions.deleteVolume(deletingVolume.id);
-          setDeletingVolume(null);
-          toast("Bagian dihapus, bab dipindahkan ke Tanpa bagian.", "info");
-        }}
-      />
-
-      <ConfirmDialog
-        open={deletingBook}
-        title={`Hapus “${book.title}”?`}
-        message={`Seluruh ${docs.length} naskah dan riwayatnya di buku ini akan dihapus permanen. Ekspor cadangan dulu kalau masih ragu.`}
-        confirmLabel="Hapus buku"
-        onClose={() => setDeletingBook(false)}
-        onConfirm={() => {
-          actions.deleteBook(book.id);
-          toast("Buku dihapus.", "danger");
-          navigate("#/pustaka");
-        }}
-      />
-
-      <MoveDocDialog doc={moveDoc} open={moveDoc !== null} onClose={() => setMoveDoc(null)} />
-    </div>
-  );
+      </article>
+    );
+  }
 }
+
+export { shortDate };
+export type { Book };

@@ -1,43 +1,48 @@
-import type { AppData, Book, Doc, Volume } from "./types";
+import type { AppData, Book, Chapter, DayStat } from "./types";
 import { countWords, dayKey } from "./text";
 import { DEFAULT_SETTINGS, SCHEMA_VERSION } from "./defaults";
+import { markdownToRich } from "./richtext";
 
 const DAY = 86_400_000;
 
-export function seedData(): AppData {
-  const now = Date.now();
+/** Data contoh, sama dengan Seed.kt di Android 1.4.1. */
+export function seedData(now = Date.now()): AppData {
   const at = (daysAgo: number) => now - daysAgo * DAY;
+  const catatan = "b-catatan";
+  const hujan = "b-hujan";
 
   const books: Book[] = [
     {
-      id: "b-catatan",
+      id: catatan,
       title: "Catatan Kecil",
-      author: "Kamu",
-      color: "clay",
+      author: "",
       tags: ["jurnal"],
+      cover: 0,
+      coverImage: "",
+      volumes: [],
       createdAt: at(9),
       updatedAt: at(1),
     },
     {
-      id: "b-hujan",
+      id: hujan,
       title: "Hujan di Kota Tua",
-      author: "Kamu",
-      color: "ink",
+      author: "",
       tags: ["fiksi", "draf"],
+      cover: 1,
+      coverImage: "",
+      volumes: [
+        { id: "v-satu", title: "Bagian I — Peron" },
+        { id: "v-dua", title: "Bagian II — Surat" },
+      ],
       createdAt: at(6),
       updatedAt: at(1),
     },
   ];
 
-  const volumes: Volume[] = [
-    { id: "v-satu", bookId: "b-hujan", title: "Bagian I — Peron", order: 0, createdAt: at(6) },
-    { id: "v-dua", bookId: "b-hujan", title: "Bagian II — Surat", order: 1, createdAt: at(3) },
-  ];
-
-  const docs: Doc[] = [
+  const raw: Array<Omit<Chapter, "spans" | "markdown"> & { markdown: boolean }> = [
     {
       id: "d-selamat",
-      bookId: "b-catatan",
+      bookId: catatan,
       volumeId: null,
       title: "Mulai dari sini",
       markdown: true,
@@ -45,13 +50,13 @@ export function seedData(): AppData {
       createdAt: at(9),
       updatedAt: at(1),
       deletedAt: null,
-      body: `Selamat datang di tinta.
+      body: `Selamat datang di Tinta.
 
 Ini ruang menulis yang menganggap tulisanmu lebih penting daripada aplikasinya. Tidak ada tombol simpan, karena menyimpan seharusnya tidak perlu kamu ingat.
 
 **Tiga hal yang perlu kamu tahu:**
 
-1. Semua yang kamu tulis tersimpan otomatis di peramban ini.
+1. Semua yang kamu tulis tersimpan otomatis di perangkat ini.
 2. Setiap perubahan punya riwayat. Buka menu ⋯ → **Riwayat** untuk melihat dan memulihkan versi lama.
 3. Semua fitur terbuka. Tidak ada akun, iklan, atau versi Pro.
 
@@ -59,16 +64,16 @@ Coba sekarang: hapus teks ini, lalu mulai dengan kalimatmu sendiri. Atau biarkan
 
 **Tips kecil**
 
-- Tekan ⌘/Ctrl + B untuk tebal, ⌘/Ctrl + I untuk miring.
-- Nyalakan Markdown lewat tombol di kanan atas kalau kamu suka menulis dengan sintaks.
+- Tekan lama teks untuk memilih, lalu gunakan bilah format di bawah.
+- Nyalakan Markdown lewat menu ⋯ kalau kamu suka menulis dengan sintaks.
 - Buka **Statistik** untuk melihat hari-hari yang sudah kamu isi.
-- Ekspor kapan saja ke TXT, Markdown, HTML, gambar, atau PDF. Gratis.
+- Bagikan atau ekspor Markdown kapan saja. Gratis.
 
 Selamat menulis.`,
     },
     {
       id: "d-ide",
-      bookId: "b-catatan",
+      bookId: catatan,
       volumeId: null,
       title: "Ide yang belum selesai",
       markdown: false,
@@ -86,7 +91,7 @@ Pilih satu, beri waktu dua puluh menit, lalu lihat apakah masih menarik besok.`,
     },
     {
       id: "d-bab1",
-      bookId: "b-hujan",
+      bookId: hujan,
       volumeId: "v-satu",
       title: "Bab 1 — Kereta Terlambat",
       markdown: false,
@@ -112,7 +117,7 @@ Peron perlahan menghilang di balik jendela. Hujan menulis garis-garis miring di 
     },
     {
       id: "d-bab2",
-      bookId: "b-hujan",
+      bookId: hujan,
       volumeId: "v-satu",
       title: "Bab 2 — Payung Pinjaman",
       markdown: false,
@@ -134,7 +139,7 @@ Aku membaca kalimat itu tiga kali, lalu menyeduh kopi, lalu menulis balasan yang
     },
     {
       id: "d-bab3",
-      bookId: "b-hujan",
+      bookId: hujan,
       volumeId: "v-dua",
       title: "Bab 3 — Surat Tanpa Alamat",
       markdown: false,
@@ -154,19 +159,34 @@ Mungkin suatu hari kita akan bertemu di peron yang sama, sama-sama basah, sama-s
     },
   ];
 
-  const stats: Record<string, number> = {};
-  for (const doc of docs) {
-    const key = dayKey(doc.createdAt);
-    stats[key] = (stats[key] ?? 0) + countWords(doc.body);
+  const chapters: Chapter[] = raw.map((chapter) => {
+    if (chapter.markdown) {
+      const { text, spans } = markdownToRich(chapter.body);
+      return { ...chapter, body: text, spans, markdown: true };
+    }
+    return { ...chapter, spans: [] };
+  });
+
+  const grouped = new Map<string, number>();
+  for (const chapter of chapters) {
+    const key = dayKey(chapter.createdAt);
+    grouped.set(key, (grouped.get(key) ?? 0) + countWords(chapter.body));
   }
+  const daily: DayStat[] = [...grouped.entries()]
+    .map(([date, words]) => ({ date, words }))
+    .sort((a, b) => a.date.localeCompare(b.date));
 
   return {
     schema: SCHEMA_VERSION,
     books,
-    volumes,
-    docs,
+    chapters,
     snapshots: [],
-    stats,
-    settings: { ...DEFAULT_SETTINGS, phrases: [...DEFAULT_SETTINGS.phrases] },
+    daily,
+    settings: {
+      ...DEFAULT_SETTINGS,
+      phrases: [...DEFAULT_SETTINGS.phrases],
+      profile: { ...DEFAULT_SETTINGS.profile },
+      sync: { ...DEFAULT_SETTINGS.sync },
+    },
   };
 }

@@ -1,275 +1,263 @@
-import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Clock, FileText, RotateCcw, Sparkles } from "lucide-react";
-import { useStore } from "../lib/store";
-import { navigate } from "../lib/router";
-import { countWords, formatDateTime, formatNumber } from "../lib/text";
-import { diffLines, diffStats } from "../lib/diff";
-import { renderMarkdown } from "../lib/markdown";
-import type { SnapshotReason } from "../lib/types";
-import { ConfirmDialog } from "../components/Modal";
+import { useMemo, useState } from "react";
+import { History as HistoryIcon, Plus, RotateCcw } from "lucide-react";
 import { EmptyState } from "../components/EmptyState";
+import { ConfirmDialog, Modal } from "../components/Modal";
+import { IconAction, TopBar } from "../components/TopBar";
+import { diffLines, diffStats } from "../lib/diff";
+import {
+  EASE_OUT,
+  EASE_SOFT,
+  EASE_STANDARD,
+  entranceStyle,
+  useEntranceGate,
+  useReducedMotion,
+} from "../lib/motion";
+import { back, navigate } from "../lib/router";
+import { useStore } from "../lib/store";
+import { countWords, formatNumber, relative, shortDate, snippet, timeOnly } from "../lib/text";
 import { toast } from "../lib/toast";
+import type { Snapshot, SnapshotKind } from "../lib/types";
 
-const REASON_LABEL: Record<SnapshotReason, string> = {
-  auto: "Otomatis",
-  manual: "Disimpan manual",
-  "before-restore": "Cadangan sebelum pulihkan",
+const KIND_LABEL: Record<SnapshotKind, string> = {
+  manual: "MANUAL",
+  "sebelum-pulih": "SEBELUM PULIH",
+  "sebelum-ganti": "SEBELUM GANTI",
+  auto: "OTOMATIS",
 };
 
-interface HistoryProps {
-  docId: string;
-}
+const MAX_DIFF_ROWS = 350;
 
-export function HistoryScreen({ docId }: HistoryProps) {
-  const { data, actions } = useStore();
-  const doc = data.docs.find((item) => item.id === docId);
-  const book = data.books.find((item) => item.id === doc?.bookId);
+export function HistoryScreen({ chapterId }: { chapterId: string }) {
+  const { data, manualSnapshot, restoreSnapshot } = useStore();
+  const reduced = useReducedMotion();
+  const play = useEntranceGate(
+    { key: `history-${chapterId}`, maxIndex: 5, duration: 260, stagger: 12, tail: 60 },
+    reduced,
+  );
+  const chapter = data.chapters.find((item) => item.id === chapterId);
+  const [selected, setSelected] = useState<Snapshot | null>(null);
+  const [restoreTarget, setRestoreTarget] = useState<Snapshot | null>(null);
 
   const snapshots = useMemo(
     () =>
       data.snapshots
-        .filter((snapshot) => snapshot.docId === docId)
+        .filter((snapshot) => snapshot.chapterId === chapterId)
         .sort((a, b) => b.createdAt - a.createdAt),
-    [data.snapshots, docId],
+    [data.snapshots, chapterId],
   );
 
-  const [selectedId, setSelectedId] = useState<string | null>(snapshots[0]?.id ?? null);
-  const [tab, setTab] = useState<"diff" | "preview">("diff");
-  const [restoreOpen, setRestoreOpen] = useState(false);
+  const diff = useMemo(() => {
+    if (!selected || !chapter) return { rows: [], stats: { added: 0, removed: 0 } };
+    const rows = diffLines(selected.body, chapter.body);
+    return { rows, stats: diffStats(rows) };
+  }, [selected, chapter]);
 
-  useEffect(() => {
-    if (!snapshots.some((snapshot) => snapshot.id === selectedId)) {
-      setSelectedId(snapshots[0]?.id ?? null);
-    }
-  }, [snapshots, selectedId]);
-
-  const selected = snapshots.find((snapshot) => snapshot.id === selectedId) ?? null;
-  const diff = useMemo(
-    () => (selected && doc ? diffLines(selected.body, doc.body) : []),
-    [selected, doc],
-  );
-  const stats = useMemo(() => diffStats(diff), [diff]);
-  const changed = Boolean(
-    selected && doc && (selected.body !== doc.body || selected.title !== doc.title),
-  );
-  const visibleRows = diff.slice(0, 500);
-
-  if (!doc) {
+  if (!chapter) {
     return (
-      <div className="history-screen">
-        <EmptyState
-          icon={<FileText size={26} />}
-          title="Naskah tidak ditemukan"
-          description="Riwayat hanya tersedia untuk naskah yang masih ada di pustaka."
-          action={
-            <a className="btn btn-primary" href="#/pustaka">
-              <ArrowLeft size={16} />
-              Ke pustaka
-            </a>
-          }
-        />
+      <div className="page">
+        <TopBar title="Riwayat" onBack={() => navigate("pustaka")} />
+        <div className="page-body">
+          <EmptyState
+            icon={<HistoryIcon size={26} />}
+            title="Naskah tidak ditemukan"
+            text="Riwayat hanya tersedia untuk naskah yang masih ada."
+            action={
+              <button type="button" className="btn btn-primary" onClick={() => navigate("pustaka")}>
+                Kembali ke pustaka
+              </button>
+            }
+          />
+        </div>
       </div>
     );
   }
 
+  const words = countWords(chapter.body);
+  const visibleRows = diff.rows.slice(0, MAX_DIFF_ROWS);
+  const truncated = diff.rows.length > MAX_DIFF_ROWS;
+
   return (
-    <div className="history-screen">
-      <header className="editor-top">
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={() => navigate(`#/tulis/${doc.id}`)}
-          aria-label="Kembali ke editor"
-        >
-          <ArrowLeft size={19} />
-        </button>
-        <div className="editor-crumbs">
-          <span className="crumb-current">Riwayat</span>
-          <span aria-hidden="true">/</span>
-          <span>{doc.title || "Tanpa judul"}</span>
-        </div>
-        <div className="editor-top-actions">
-          <button
-            type="button"
-            className="btn btn-sm"
+    <div className="page page--narrow">
+      <TopBar
+        title="Riwayat"
+        subtitle={chapter.title}
+        onBack={() => navigate(`tulis/${chapter.id}`)}
+        actions={
+          <IconAction
+            label="Simpan versi"
             onClick={() => {
-              actions.snapshot(doc.id, "manual");
-              toast("Versi sekarang disimpan.", "success");
+              manualSnapshot(chapter.id);
+              toast("Versi disimpan.", "success");
             }}
           >
-            <Sparkles size={14} />
-            <span className="hide-sm">Simpan versi</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={() => navigate(`#/tulis/${doc.id}`)}
-          >
-            Kembali menulis
-          </button>
-        </div>
-      </header>
+            <Plus size={21} />
+          </IconAction>
+        }
+      />
 
-      <main className="history-main">
-        <div className="history-heading">
-          <p className="eyebrow">{book?.title ?? "Pustaka"}</p>
-          <h1>Riwayat versi</h1>
-          <p className="page-sub">
-            Versi otomatis dibuat saat membuka naskah, setiap dua menit saat menulis, dan sebelum
-            memulihkan versi lama. Maksimal 40 versi terbaru per naskah.
+      <div className="page-body stack">
+        <section
+          className="card card--pad now-card enter"
+          style={entranceStyle(play, {
+            index: 0,
+            from: "BOTTOM",
+            distance: 10,
+            duration: 260,
+            easing: EASE_OUT,
+            maxIndex: 5,
+            stagger: 12,
+          })}
+        >
+          <span className="version-kind version-kind--now">VERSI SEKARANG</span>
+          <p className="now-title">{chapter.title}</p>
+          <p className="now-meta">
+            {relative(chapter.updatedAt)} · {formatNumber(words)} kata
           </p>
+          <p className="now-snippet">{snippet(chapter.body, 180) || "Naskah masih kosong."}</p>
+        </section>
+
+        <div
+          className="shelf-head enter"
+          style={entranceStyle(play, {
+            index: 1,
+            from: "START",
+            distance: 8,
+            duration: 200,
+            easing: EASE_STANDARD,
+            maxIndex: 5,
+            stagger: 12,
+          })}
+        >
+          <h2 className="section-heading">Versi tersimpan</h2>
+          <span className="shelf-count">{snapshots.length} versi · manual selalu disimpan</span>
         </div>
 
-        <div className="history-layout">
-          <aside className="history-list" aria-label="Daftar versi">
-            <div className="history-list-head">
-              <span>
-                <Clock size={14} aria-hidden="true" /> {snapshots.length} versi
-              </span>
+        {snapshots.length === 0 ? (
+          <div
+            className="enter"
+            style={entranceStyle(play, {
+              index: 2,
+              from: "START",
+              distance: 10,
+              duration: 220,
+              easing: EASE_SOFT,
+              maxIndex: 5,
+              stagger: 12,
+            })}
+          >
+            <EmptyState
+              icon={<HistoryIcon size={26} />}
+              title="Belum ada versi lain"
+              text="Versi dibuat saat naskah dibuka, setiap dua menit saat menulis, dan saat kamu menekan +."
+              action={
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    manualSnapshot(chapter.id);
+                    toast("Versi disimpan.", "success");
+                  }}
+                >
+                  <Plus size={17} />
+                  Simpan versi sekarang
+                </button>
+              }
+            />
+          </div>
+        ) : (
+          <div className="version-list">
+            {snapshots.map((snapshot, index) => (
+              <button
+                key={snapshot.id}
+                type="button"
+                className="card version-card enter"
+                onClick={() => setSelected(snapshot)}
+                style={entranceStyle(play, {
+                  index: Math.min(index + 2, 5),
+                  from: "START",
+                  distance: 10,
+                  duration: 210,
+                  easing: EASE_SOFT,
+                  maxIndex: 5,
+                  stagger: 12,
+                })}
+              >
+                <span className={`version-kind version-kind--${snapshot.kind}`}>
+                  {KIND_LABEL[snapshot.kind]}
+                </span>
+                <span className="version-title">
+                  {shortDate(snapshot.createdAt)} · {timeOnly(snapshot.createdAt)}
+                </span>
+                <span className="version-meta">
+                  {formatNumber(countWords(snapshot.body))} kata
+                  {snapshot.title && snapshot.title !== chapter.title ? ` · ${snapshot.title}` : ""}
+                </span>
+                <span className="version-snippet">{snippet(snapshot.body, 110) || "Naskah kosong."}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <Modal
+        open={selected !== null}
+        onClose={() => setSelected(null)}
+        title="Bandingkan versi"
+        description={
+          selected
+            ? `${shortDate(selected.createdAt)} ${timeOnly(selected.createdAt)} · +${diff.stats.added} / −${diff.stats.removed} baris terhadap versi sekarang`
+            : undefined
+        }
+        size="lg"
+        footer={
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => setSelected(null)}>
+              Tutup
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                if (selected) setRestoreTarget(selected);
+                setSelected(null);
+              }}
+            >
+              Pulihkan
+            </button>
+          </>
+        }
+      >
+        <div className="diff" role="table" aria-label="Perbedaan versi">
+          {visibleRows.map((row, index) => (
+            <div key={`${index}-${row.kind}`} className={`diff-row diff-row--${row.kind}`} role="row">
+              <span className="diff-gutter">{row.kind === "add" ? "+" : row.kind === "remove" ? "−" : " "}</span>
+              <span className="diff-text">{row.text || "\u200b"}</span>
             </div>
-            {snapshots.length === 0 ? (
-              <div className="history-list-empty">
-                <p>Belum ada riwayat.</p>
-                <p className="hint">Tulis beberapa kalimat, lalu simpan versi manual.</p>
-              </div>
-            ) : (
-              <ul className="history-items">
-                {snapshots.map((snapshot) => (
-                  <li key={snapshot.id}>
-                    <button
-                      type="button"
-                      className={`history-item${snapshot.id === selectedId ? " is-active" : ""}`}
-                      onClick={() => setSelectedId(snapshot.id)}
-                      aria-pressed={snapshot.id === selectedId}
-                    >
-                      <span className="history-item-time">{formatDateTime(snapshot.createdAt)}</span>
-                      <span className="history-item-title">{snapshot.title || "Tanpa judul"}</span>
-                      <span className="history-item-meta">
-                        {formatNumber(countWords(snapshot.body))} kata · {REASON_LABEL[snapshot.reason]}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </aside>
-
-          <section className="history-detail" aria-live="polite">
-            {selected ? (
-              <>
-                <header className="history-detail-head">
-                  <div>
-                    <h2>{selected.title || "Tanpa judul"}</h2>
-                    <p className="hint">
-                      {formatDateTime(selected.createdAt)} · {formatNumber(countWords(selected.body))} kata
-                    </p>
-                  </div>
-                  <div className="segmented" role="group" aria-label="Tampilan versi">
-                    <button
-                      type="button"
-                      className={tab === "diff" ? "is-active" : ""}
-                      onClick={() => setTab("diff")}
-                      aria-pressed={tab === "diff"}
-                    >
-                      Bandingkan
-                    </button>
-                    <button
-                      type="button"
-                      className={tab === "preview" ? "is-active" : ""}
-                      onClick={() => setTab("preview")}
-                      aria-pressed={tab === "preview"}
-                    >
-                      Pratinjau
-                    </button>
-                  </div>
-                </header>
-
-                {tab === "diff" ? (
-                  <div className="diff-wrap">
-                    <p className="diff-summary">
-                      <span className="diff-added">+{stats.added}</span>
-                      <span className="diff-removed">−{stats.removed}</span>
-                      baris dibandingkan dengan versi sekarang.
-                    </p>
-                    {changed ? (
-                      <div className="diff-table" role="table" aria-label="Perbedaan versi">
-                        {visibleRows.map((row, index) => (
-                          <div
-                            key={`${row.kind}-${index}`}
-                            className={`diff-row diff-row--${row.kind}`}
-                            role="row"
-                          >
-                            <span className="diff-sign" aria-hidden="true">
-                              {row.kind === "add" ? "+" : row.kind === "remove" ? "−" : " "}
-                            </span>
-                            <span className="diff-text">{row.text || " "}</span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="diff-empty">Versi ini identik dengan isi naskah sekarang.</p>
-                    )}
-                    {diff.length > visibleRows.length ? (
-                      <p className="hint">Menampilkan 500 baris pertama dari {diff.length} baris.</p>
-                    ) : null}
-                  </div>
-                ) : (
-                  <div className="history-preview markdown-body">
-                    {selected.markdown ? (
-                      <div dangerouslySetInnerHTML={{ __html: renderMarkdown(selected.body) }} />
-                    ) : (
-                      <pre className="history-plain">{selected.body || "(naskah kosong)"}</pre>
-                    )}
-                  </div>
-                )}
-
-                <footer className="history-detail-foot">
-                  <p className="hint">
-                    Memulihkan versi ini akan menyimpan isi sekarang sebagai cadangan lebih dulu.
-                  </p>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    disabled={!changed}
-                    onClick={() => setRestoreOpen(true)}
-                  >
-                    <RotateCcw size={15} />
-                    Pulihkan versi ini
-                  </button>
-                </footer>
-              </>
-            ) : (
-              <EmptyState
-                compact
-                icon={<Clock size={24} />}
-                title="Belum ada yang bisa dipulihkan"
-                description="Riwayat dibuat otomatis saat kamu menulis. Versi manual bisa dibuat kapan saja lewat tombol Simpan versi."
-              />
-            )}
-          </section>
+          ))}
+          {truncated ? (
+            <p className="hint diff-more">
+              Menampilkan {MAX_DIFF_ROWS} dari {diff.rows.length} baris. Pulihkan untuk melihat seluruh isi.
+            </p>
+          ) : null}
         </div>
-      </main>
+      </Modal>
 
       <ConfirmDialog
-        open={restoreOpen}
+        open={restoreTarget !== null}
         title="Pulihkan versi ini?"
-        message={
-          selected
-            ? `Isi naskah sekarang akan disimpan sebagai cadangan, lalu diganti dengan versi ${formatDateTime(
-                selected.createdAt,
-              )}. Kamu masih bisa kembali lagi lewat Riwayat.`
-            : ""
-        }
+        message="Isi naskah sekarang akan diganti. Versi saat ini tetap disimpan sebagai “sebelum pulih”."
         confirmLabel="Pulihkan"
-        danger={false}
-        onClose={() => setRestoreOpen(false)}
+        cancelLabel="Batal"
+        onClose={() => setRestoreTarget(null)}
         onConfirm={() => {
-          if (!selected) return;
-          actions.restoreSnapshot(selected.id);
-          toast("Versi lama dipulihkan. Isi sebelumnya aman di riwayat.", "success");
-          navigate(`#/tulis/${doc.id}`);
+          if (restoreTarget) {
+            restoreSnapshot(restoreTarget.id);
+            toast("Versi dipulihkan.", "success");
+          }
         }}
       />
     </div>
   );
 }
+
+export { RotateCcw, back };

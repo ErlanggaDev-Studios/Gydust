@@ -1,129 +1,181 @@
 import { useMemo, useState } from "react";
-import { FileText, RotateCcw, Trash2 } from "lucide-react";
-import { useStore } from "../lib/store";
-import { countWords, formatDateTime, formatNumber, timeAgo } from "../lib/text";
-import type { Doc } from "../lib/types";
-import { PageHeader } from "../components/PageHeader";
+import { RotateCcw, Trash2 } from "lucide-react";
 import { EmptyState } from "../components/EmptyState";
 import { ConfirmDialog } from "../components/Modal";
+import { IconAction, TopBar } from "../components/TopBar";
+import {
+  SPRING_EASE,
+  EASE_SOFT,
+  entranceStyle,
+  useEntranceGate,
+  useReducedMotion,
+} from "../lib/motion";
+import { navigate } from "../lib/router";
+import { useStore } from "../lib/store";
+import { relative, snippet } from "../lib/text";
 import { toast } from "../lib/toast";
 
-export function TrashScreen() {
-  const { data, actions } = useStore();
-  const [purgeTarget, setPurgeTarget] = useState<Doc | null>(null);
-  const [emptyOpen, setEmptyOpen] = useState(false);
+type ConfirmState =
+  | { kind: "empty"; count: number }
+  | { kind: "purge"; chapterId: string; title: string }
+  | null;
 
-  const trashed = useMemo(
+export function TrashScreen() {
+  const { data, restoreChapter, purgeChapter, emptyTrash } = useStore();
+  const reduced = useReducedMotion();
+  const play = useEntranceGate(
+    { key: "trash", maxIndex: 3, duration: 300, stagger: 12, tail: 70 },
+    reduced,
+  );
+  const [confirm, setConfirm] = useState<ConfirmState>(null);
+
+  const deleted = useMemo(
     () =>
-      data.docs
-        .filter((doc) => doc.deletedAt !== null)
+      data.chapters
+        .filter((chapter) => chapter.deletedAt !== null)
         .sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0)),
-    [data.docs],
+    [data.chapters],
   );
 
   return (
-    <div className="trash-screen">
-      <PageHeader
-        eyebrow="Keamanan"
+    <div className="page page--medium">
+      <TopBar
         title="Sampah"
-        subtitle="Naskah yang kamu hapus tidak langsung lenyap. Pulihkan kapan saja, atau bersihkan saat sudah yakin."
+        subtitle={`${deleted.length} naskah yang dipindahkan`}
+        onBack={() => navigate("pustaka")}
         actions={
-          trashed.length > 0 ? (
-            <button type="button" className="btn btn-danger-ghost" onClick={() => setEmptyOpen(true)}>
-              <Trash2 size={16} />
-              Kosongkan sampah
-            </button>
-          ) : undefined
+          deleted.length > 0 ? (
+            <IconAction label="Kosongkan sampah" danger onClick={() => setConfirm({ kind: "empty", count: deleted.length })}>
+              <Trash2 size={19} />
+            </IconAction>
+          ) : null
         }
       />
 
-      {trashed.length > 0 ? (
-        <div className="trash-note">
-          <FileText size={15} aria-hidden="true" />
-          <span>
-            {trashed.length} naskah di sampah. Tidak ada penghapusan otomatis — selama tidak
-            dikosongkan, semuanya tetap di sini.
-          </span>
-        </div>
-      ) : null}
-
-      {trashed.length === 0 ? (
-        <EmptyState
-          icon={<Trash2 size={26} />}
-          title="Sampah kosong"
-          description="Kalau kamu menghapus naskah, ia akan muncul di sini dulu. Tidak ada yang hilang tanpa kesempatan kedua."
-          action={
-            <a className="btn btn-primary" href="#/pustaka">
-              Ke pustaka
-            </a>
-          }
-        />
-      ) : (
-        <ul className="trash-list">
-          {trashed.map((doc) => {
-            const book = data.books.find((item) => item.id === doc.bookId);
-            return (
-              <li className="trash-row" key={doc.id}>
-                <span className="trash-icon" aria-hidden="true">
-                  <FileText size={18} />
-                </span>
-                <div className="trash-main">
-                  <h2>{doc.title || "Tanpa judul"}</h2>
-                  <p>
-                    {book?.title ?? "Tanpa buku"} · {formatNumber(countWords(doc.body))} kata ·{" "}
-                    dihapus {doc.deletedAt ? timeAgo(doc.deletedAt) : "baru saja"}
-                  </p>
-                  <p className="hint">{doc.deletedAt ? formatDateTime(doc.deletedAt) : ""}</p>
-                </div>
-                <div className="trash-actions">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => {
-                      actions.restoreDoc(doc.id);
-                      toast("Naskah dikembalikan ke bukunya.", "success");
-                    }}
+      <div className="page-body stack">
+        {deleted.length === 0 ? (
+          <div
+            className="enter"
+            style={entranceStyle(play, {
+              index: 0,
+              from: "TOP",
+              distance: 12,
+              duration: 300,
+              easing: SPRING_EASE,
+              maxIndex: 3,
+              stagger: 12,
+            })}
+          >
+            <EmptyState
+              icon={<Trash2 size={26} />}
+              title="Sampah kosong"
+              text="Naskah yang dipindahkan ke sampah akan muncul di sini dan bisa dipulihkan."
+              action={
+                <button type="button" className="btn btn-primary" onClick={() => navigate("pustaka")}>
+                  Kembali
+                </button>
+              }
+            />
+          </div>
+        ) : (
+          <>
+            <p
+              className="card card--pad trash-note enter"
+              style={entranceStyle(play, {
+                index: 0,
+                from: "TOP",
+                distance: 8,
+                duration: 220,
+                easing: EASE_SOFT,
+                maxIndex: 3,
+                stagger: 12,
+              })}
+            >
+              Naskah di sini tidak tampil di pustaka. Pemulihan mengembalikannya ke buku asal.
+            </p>
+            <div className="trash-list">
+              {deleted.map((chapter, index) => {
+                const book = data.books.find((item) => item.id === chapter.bookId);
+                return (
+                  <article
+                    key={chapter.id}
+                    className="card trash-row enter"
+                    style={entranceStyle(play, {
+                      index: Math.min(index + 1, 3),
+                      from: "TOP",
+                      distance: 14,
+                      duration: 300,
+                      easing: SPRING_EASE,
+                      maxIndex: 3,
+                      stagger: 12,
+                    })}
                   >
-                    <RotateCcw size={14} />
-                    Pulihkan
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-danger-ghost"
-                    onClick={() => setPurgeTarget(doc)}
-                  >
-                    Hapus permanen
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                    <div className="trash-info">
+                      <h3 className="trash-title">{chapter.title}</h3>
+                      <p className="trash-meta">
+                        {book?.title ?? "Buku terhapus"} · {relative(chapter.deletedAt ?? chapter.updatedAt)}
+                      </p>
+                      <p className="trash-snippet">{snippet(chapter.body, 110) || "Naskah kosong."}</p>
+                    </div>
+                    <div className="trash-actions">
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => {
+                          restoreChapter(chapter.id);
+                          toast(`Naskah dikembalikan ke ${book?.title ?? "buku asal"}.`, "success");
+                        }}
+                      >
+                        <RotateCcw size={15} />
+                        Pulihkan
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-danger-text btn-sm"
+                        onClick={() => setConfirm({ kind: "purge", chapterId: chapter.id, title: chapter.title })}
+                      >
+                        Hapus permanen
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
 
       <ConfirmDialog
-        open={purgeTarget !== null}
-        title={`Hapus permanen “${purgeTarget?.title ?? ""}”?`}
-        message="Naskah dan seluruh riwayat versinya akan dihapus dari peramban ini. Tindakan ini tidak bisa dibatalkan."
-        confirmLabel="Hapus permanen"
-        onClose={() => setPurgeTarget(null)}
+        open={confirm?.kind === "empty"}
+        title="Kosongkan sampah?"
+        message={
+          confirm?.kind === "empty"
+            ? `${confirm.count} naskah dan riwayatnya akan dihapus permanen. Ini tidak bisa dibatalkan.`
+            : ""
+        }
+        confirmLabel="Kosongkan"
+        onClose={() => setConfirm(null)}
         onConfirm={() => {
-          if (!purgeTarget) return;
-          actions.purgeDoc(purgeTarget.id);
-          setPurgeTarget(null);
-          toast("Naskah dihapus permanen.", "danger");
+          emptyTrash();
+          toast("Sampah dikosongkan.");
         }}
       />
 
       <ConfirmDialog
-        open={emptyOpen}
-        title="Kosongkan seluruh sampah?"
-        message={`${trashed.length} naskah beserta riwayatnya akan dihapus permanen. Naskah yang masih di buku tidak terpengaruh.`}
-        confirmLabel="Kosongkan sampah"
-        onClose={() => setEmptyOpen(false)}
+        open={confirm?.kind === "purge"}
+        title="Hapus permanen?"
+        message={
+          confirm?.kind === "purge"
+            ? `“${confirm.title}” dan riwayatnya akan hilang selamanya. Ini tidak bisa dibatalkan.`
+            : ""
+        }
+        confirmLabel="Hapus permanen"
+        onClose={() => setConfirm(null)}
         onConfirm={() => {
-          actions.emptyTrash();
-          toast("Sampah dikosongkan.", "danger");
+          if (confirm?.kind === "purge") {
+            purgeChapter(confirm.chapterId);
+            toast("Naskah dihapus permanen.");
+          }
         }}
       />
     </div>
