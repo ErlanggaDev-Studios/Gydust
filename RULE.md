@@ -84,6 +84,13 @@ Jangan menaruh token atau kata sandi di log, pesan galat, atau commit.
 - Jangan memaksa push (`push --force`) ke `main`.
 - Jangan meng-commit keystore, kata sandi, atau kunci rahasia.
 
+## Peta kode (INDEX.md)
+
+- Setiap perubahan kode atau pemindahan file **wajib** memperbarui `INDEX.md` di akar repo.
+- Perbarui tabel "Mau ubah apa → file + fungsi", daftar "Lokasi lama → baru", dan
+  ringkasan satu baris untuk file baru/pecahan.
+- Jangan menambah file baru tanpa mencatatnya di `INDEX.md`.
+
 ## Android
 
 - `versionCode` dan `versionName` di `android/app/build.gradle.kts` naik bersama.
