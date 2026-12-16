@@ -7,6 +7,7 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -28,10 +29,20 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
 /**
- * Kurva masuk khas Tinta: emphasized decelerate Material 3.
- * Mulai cepat lalu berhenti pelan, cocok untuk elemen yang baru tampil.
+ * Token kurva Tinta. Dipilih dari panduan publik:
+ * - Ease-out/decelerate: Material 3 emphasized decelerate dan Fluent decelerate.
+ * - Ease-in-out: Material 3 emphasized / Fluent easy ease untuk perubahan dua arah.
+ * - Soft-out: easeOutCubic untuk elemen kecil yang ingin terasa ringan.
+ * - Ease-in: hanya untuk batang grafik 7 hari yang diminta melambat lalu mempercepat.
  */
-val TintaEntranceEase = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+val TintaEaseOut = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+val TintaEaseStandard = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+val TintaEaseSoft = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+val TintaEaseInOut = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
+val TintaBarEase = CubicBezierEasing(0.5f, 0f, 0.9f, 0.55f)
+
+/** Nama lama dipertahankan agar pemanggil lama tetap jelas. */
+val TintaEntranceEase = TintaEaseOut
 
 enum class EntranceFrom {
     TOP,
@@ -74,14 +85,19 @@ private fun readAnimatorScale(resolver: ContentResolver): Float =
  * Gerbang animasi masuk layar. Bernilai true hanya selama animasi pembuka
  * berjalan, lalu false. Item lazy yang baru muncul saat scroll tidak ikut
  * menganimasikan diri lagi.
+ *
+ * [durationMillis] adalah durasi terlama satu elemen. Total gerbang =
+ * delay + maxIndex * stagger + duration + tail.
  */
 @Composable
 fun rememberEntranceGate(
     animate: Boolean,
     key: Any? = Unit,
-    maxIndex: Int = 8,
-    durationMillis: Int = 280,
-    staggerMillis: Int = 38,
+    maxIndex: Int = 5,
+    durationMillis: Int = 240,
+    staggerMillis: Int = 14,
+    delayMillis: Int = 0,
+    tailMillis: Int = 70,
 ): Boolean {
     var open by remember(key) { mutableStateOf(animate) }
     LaunchedEffect(key, animate) {
@@ -90,40 +106,48 @@ fun rememberEntranceGate(
             return@LaunchedEffect
         }
         open = true
-        delay((durationMillis + maxIndex * staggerMillis + 80).toLong())
+        val span = delayMillis + maxIndex * staggerMillis + durationMillis + tailMillis
+        delay(span.toLong())
         open = false
     }
     return animate && open
 }
 
 /**
- * Animasi masuk satu kali: fade + geser kecil, hanya alpha dan translation
- * di graphicsLayer (fase draw, tanpa recomposition per frame).
+ * Animasi masuk satu kali: fade + geser kecil + skala opsional, hanya di
+ * graphicsLayer (fase draw, tanpa recomposition per frame).
+ *
+ * [springDamping] diisi untuk gerak pantul kecil. Kosongkan untuk memakai
+ * tween dengan [easing].
  */
 @Composable
 fun Modifier.entrance(
     play: Boolean = true,
     index: Int = 0,
     from: EntranceFrom = EntranceFrom.TOP,
-    distance: Dp = 18.dp,
-    durationMillis: Int = 280,
-    staggerMillis: Int = 38,
-    maxIndex: Int = 8,
-    springy: Boolean = false,
+    distance: Dp = 10.dp,
+    durationMillis: Int = 240,
+    staggerMillis: Int = 14,
+    maxIndex: Int = 5,
+    delayMillis: Int = 0,
+    easing: Easing = TintaEaseOut,
+    springDamping: Float? = null,
+    springStiffness: Float = Spring.StiffnessMedium,
+    scaleFrom: Float = 1f,
 ): Modifier {
     val motion = rememberMotionEnabled()
     val active = play && motion
     val progress = remember { Animatable(if (active) 0f else 1f) }
     LaunchedEffect(active) {
         if (active) {
-            val wait = (index.coerceIn(0, maxIndex) * staggerMillis).toLong()
+            val wait = (delayMillis + index.coerceIn(0, maxIndex) * staggerMillis).toLong()
             if (wait > 0) delay(wait)
-            if (springy) {
+            if (springDamping != null) {
                 progress.animateTo(
                     targetValue = 1f,
                     animationSpec = spring(
-                        dampingRatio = 0.84f,
-                        stiffness = Spring.StiffnessMedium,
+                        dampingRatio = springDamping,
+                        stiffness = springStiffness,
                     ),
                 )
             } else {
@@ -131,7 +155,7 @@ fun Modifier.entrance(
                     targetValue = 1f,
                     animationSpec = tween(
                         durationMillis = durationMillis,
-                        easing = TintaEntranceEase,
+                        easing = easing,
                     ),
                 )
             }
@@ -155,16 +179,37 @@ fun Modifier.entrance(
         alpha = value.coerceIn(0f, 1f)
         translationX = (1f - value) * shiftX
         translationY = (1f - value) * shiftY
+        if (scaleFrom != 1f) {
+            val scale = scaleFrom + (1f - scaleFrom) * value
+            scaleX = scale
+            scaleY = scale
+        }
     }
 }
+
+/**
+ * Dialog dan lembar: naik pendek dari bawah dengan skala sangat kecil agar
+ * terasa muncul dari permukaan, bukan bergeser jauh. 200 ms, ease-out lembut.
+ */
+@Composable
+fun Modifier.dialogEntrance(): Modifier = entrance(
+    from = EntranceFrom.BOTTOM,
+    distance = 12.dp,
+    durationMillis = 200,
+    easing = TintaEaseSoft,
+    scaleFrom = 0.98f,
+)
 
 /** Batang grafik tumbuh dari bawah lewat scaleY di graphicsLayer. */
 @Composable
 fun GrowFromBottom(
     play: Boolean,
     index: Int = 0,
-    durationMillis: Int = 320,
-    staggerMillis: Int = 38,
+    durationMillis: Int = 260,
+    staggerMillis: Int = 12,
+    delayMillis: Int = 150,
+    easing: Easing = TintaBarEase,
+    maxIndex: Int = 6,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -173,13 +218,13 @@ fun GrowFromBottom(
     val progress = remember { Animatable(if (active) 0f else 1f) }
     LaunchedEffect(active) {
         if (active) {
-            val wait = (index.coerceIn(0, 8) * staggerMillis).toLong()
+            val wait = (delayMillis + index.coerceIn(0, maxIndex) * staggerMillis).toLong()
             if (wait > 0) delay(wait)
             progress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(
                     durationMillis = durationMillis,
-                    easing = TintaEntranceEase,
+                    easing = easing,
                 ),
             )
         } else {

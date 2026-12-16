@@ -71,6 +71,9 @@ import id.tinta.app.export.ExportWriter
 import id.tinta.app.export.ImageExport
 import id.tinta.app.export.usesFont
 import id.tinta.app.ui.components.entrance
+import id.tinta.app.ui.components.TintaEaseSoft
+import id.tinta.app.ui.components.TintaEaseStandard
+import id.tinta.app.ui.components.dialogEntrance
 import id.tinta.app.ui.components.rememberEntranceGate
 import id.tinta.app.ui.components.rememberMotionEnabled
 import id.tinta.app.ui.theme.LocalTintaColors
@@ -134,9 +137,10 @@ fun ExportSheet(
     val sheetEntrance = rememberEntranceGate(
         animate = motion,
         key = step,
-        maxIndex = 9,
-        durationMillis = 260,
-        staggerMillis = 34,
+        maxIndex = 3,
+        durationMillis = 220,
+        staggerMillis = 14,
+        tailMillis = 60,
     )
     // true sesudah berkas berhasil disimpan, supaya tombol menampilkan centang.
     var done by remember { mutableStateOf(false) }
@@ -348,7 +352,16 @@ fun ExportSheet(
                     "Ekspor",
                     style = MaterialTheme.typography.titleLarge,
                     color = colors.ink,
-                    modifier = Modifier.entrance(play = sheetEntrance, index = 0, from = EntranceFrom.TOP, distance = 18.dp),
+                    modifier = Modifier.entrance(
+                        play = sheetEntrance,
+                        index = 0,
+                        from = EntranceFrom.TOP,
+                        distance = 10.dp,
+                        durationMillis = 200,
+                        staggerMillis = 14,
+                        maxIndex = 3,
+                        easing = TintaEaseStandard,
+                    ),
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -359,7 +372,16 @@ fun ExportSheet(
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.muted,
-                    modifier = Modifier.entrance(play = sheetEntrance, index = 1, from = EntranceFrom.TOP, distance = 14.dp),
+                    modifier = Modifier.entrance(
+                        play = sheetEntrance,
+                        index = 1,
+                        from = EntranceFrom.TOP,
+                        distance = 8.dp,
+                        durationMillis = 200,
+                        staggerMillis = 14,
+                        maxIndex = 3,
+                        easing = TintaEaseSoft,
+                    ),
                 )
                 if (savedFont != null) {
                     Spacer(Modifier.height(4.dp))
@@ -368,7 +390,16 @@ fun ExportSheet(
                             "Matikan “Tanya setiap ekspor” di Setelan untuk memilih ulang.",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.accent,
-                        modifier = Modifier.entrance(play = sheetEntrance, index = 2, from = EntranceFrom.TOP, distance = 12.dp),
+                        modifier = Modifier.entrance(
+                            play = sheetEntrance,
+                            index = 2,
+                            from = EntranceFrom.TOP,
+                            distance = 6.dp,
+                            durationMillis = 180,
+                            staggerMillis = 14,
+                            maxIndex = 3,
+                            easing = TintaEaseStandard,
+                        ),
                     )
                 }
                 Spacer(Modifier.height(14.dp))
@@ -418,10 +449,12 @@ fun ExportSheet(
                         modifier = Modifier.entrance(
                             play = sheetEntrance,
                             index = index + 3,
-                            from = EntranceFrom.TOP,
-                            distance = 16.dp,
-                            durationMillis = 260,
-                            staggerMillis = 34,
+                            from = EntranceFrom.BOTTOM,
+                            distance = 10.dp,
+                            durationMillis = 220,
+                            staggerMillis = 14,
+                            maxIndex = 3,
+                            easing = TintaEaseSoft,
                         ),
                     )
                 }
@@ -440,10 +473,12 @@ fun ExportSheet(
                     modifier = Modifier.entrance(
                         play = sheetEntrance,
                         index = 4,
-                        from = EntranceFrom.TOP,
-                        distance = 16.dp,
-                        durationMillis = 260,
-                        staggerMillis = 34,
+                        from = EntranceFrom.BOTTOM,
+                        distance = 8.dp,
+                        durationMillis = 200,
+                        staggerMillis = 14,
+                        maxIndex = 3,
+                        easing = TintaEaseStandard,
                     ),
                 )
                 if (settings.exportFolder.isNotBlank()) {
@@ -463,9 +498,12 @@ fun ExportSheet(
                     Modifier.entrance(
                         play = sheetEntrance,
                         index = 0,
-                        from = EntranceFrom.TOP,
-                        distance = 18.dp,
-                        durationMillis = 260,
+                        from = EntranceFrom.START,
+                        distance = 10.dp,
+                        durationMillis = 220,
+                        staggerMillis = 14,
+                        maxIndex = 3,
+                        easing = TintaEaseSoft,
                     ),
                 ) {
                     FontStep(
@@ -494,11 +532,7 @@ fun ExportSheet(
     if (showTip && step != null) {
         AlertDialog(
             onDismissRequest = { dismissTip() },
-            modifier = Modifier.entrance(
-                from = EntranceFrom.BOTTOM,
-                distance = 16.dp,
-                durationMillis = 240,
-            ),
+            modifier = Modifier.dialogEntrance(),
             containerColor = colors.surface,
             titleContentColor = colors.ink,
             textContentColor = colors.muted,
@@ -730,11 +764,7 @@ private fun HelpDialog(onDismiss: () -> Unit) {
     val colors = LocalTintaColors.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.entrance(
-            from = EntranceFrom.BOTTOM,
-            distance = 16.dp,
-            durationMillis = 240,
-        ),
+        modifier = Modifier.dialogEntrance(),
         containerColor = colors.surface,
         titleContentColor = colors.ink,
         textContentColor = colors.muted,

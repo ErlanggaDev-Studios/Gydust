@@ -1,5 +1,6 @@
 package id.tinta.app.ui.screens
 
+import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +38,7 @@ import id.tinta.app.ui.components.ConfirmDialog
 import id.tinta.app.ui.components.EmptyPanel
 import id.tinta.app.ui.components.EntranceFrom
 import id.tinta.app.ui.components.IconAction
+import id.tinta.app.ui.components.TintaEaseSoft
 import id.tinta.app.ui.components.TintaTopBar
 import id.tinta.app.ui.components.entrance
 import id.tinta.app.ui.components.rememberEntranceGate
@@ -52,7 +54,7 @@ fun TrashScreen(
     val data by store.state.collectAsStateWithLifecycle()
     val colors = LocalTintaColors.current
     val motion = rememberMotionEnabled()
-    val entrance = rememberEntranceGate(motion, maxIndex = 9, staggerMillis = 36)
+    val entrance = rememberEntranceGate(motion, maxIndex = 3, durationMillis = 300, staggerMillis = 12, tailMillis = 70)
     val deleted = data.chapters
         .filter { it.deletedAt != null }
         .sortedByDescending { it.deletedAt }
@@ -81,7 +83,18 @@ fun TrashScreen(
         ) {
             if (deleted.isEmpty()) {
                 item {
-                    Box(Modifier.entrance(play = entrance, index = 0, from = EntranceFrom.TOP, distance = 20.dp, springy = true)) {
+                    Box(
+                        Modifier.entrance(
+                            play = entrance,
+                            index = 0,
+                            from = EntranceFrom.TOP,
+                            distance = 12.dp,
+                            staggerMillis = 12,
+                            maxIndex = 3,
+                            springDamping = 0.8f,
+                            springStiffness = Spring.StiffnessMedium,
+                        ),
+                    ) {
                         EmptyPanel(
                             title = "Sampah kosong",
                             body = "Naskah yang dipindahkan ke sampah akan muncul di sini dan bisa dipulihkan.",
@@ -96,7 +109,16 @@ fun TrashScreen(
                         "Naskah di sini tidak tampil di pustaka. Pemulihan mengembalikannya ke buku asal.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.muted,
-                        modifier = Modifier.entrance(play = entrance, index = 0, from = EntranceFrom.TOP, distance = 14.dp),
+                        modifier = Modifier.entrance(
+                            play = entrance,
+                            index = 0,
+                            from = EntranceFrom.TOP,
+                            distance = 8.dp,
+                            durationMillis = 220,
+                            staggerMillis = 12,
+                            maxIndex = 3,
+                            easing = TintaEaseSoft,
+                        ),
                     )
                 }
                 itemsIndexed(deleted, key = { _, chapter -> chapter.id }) { index, chapter ->
@@ -107,9 +129,11 @@ fun TrashScreen(
                                 play = entrance,
                                 index = index + 1,
                                 from = EntranceFrom.TOP,
-                                distance = 18.dp,
-                                durationMillis = 280,
-                                staggerMillis = 36,
+                                distance = 14.dp,
+                                staggerMillis = 12,
+                                maxIndex = 3,
+                                springDamping = 0.8f,
+                                springStiffness = Spring.StiffnessMedium,
                             )
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(13.dp))

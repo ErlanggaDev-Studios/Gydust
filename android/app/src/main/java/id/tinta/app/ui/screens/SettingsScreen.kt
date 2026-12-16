@@ -69,6 +69,8 @@ import id.tinta.app.ui.components.ExportSheet
 import id.tinta.app.ui.components.PrimaryButton
 import id.tinta.app.ui.components.TypeToConfirmDialog
 import id.tinta.app.ui.components.SecondaryButton
+import id.tinta.app.ui.components.TintaEaseSoft
+import id.tinta.app.ui.components.TintaEaseStandard
 import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TintaTopBar
 import id.tinta.app.ui.components.entrance
@@ -95,7 +97,7 @@ fun SettingsScreen(
     val colors = LocalTintaColors.current
     val context = LocalContext.current
     val motion = rememberMotionEnabled()
-    val entrance = rememberEntranceGate(motion, maxIndex = 10, staggerMillis = 34)
+    val entrance = rememberEntranceGate(motion, maxIndex = 6, durationMillis = 240, staggerMillis = 10, tailMillis = 50)
     val settings = data.settings
     val profile = settings.profile
     var confirmReset by remember { mutableStateOf(false) }
@@ -258,7 +260,11 @@ fun SettingsScreen(
                             play = entrance,
                             index = 0,
                             from = EntranceFrom.START,
-                            distance = 18.dp,
+                            distance = 12.dp,
+                            durationMillis = 280,
+                            staggerMillis = 10,
+                            maxIndex = 6,
+                            easing = TintaEaseSoft,
                         )
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
@@ -279,9 +285,9 @@ fun SettingsScreen(
                 }
             }
 
-            item { SectionLabel("Profil penulis", Modifier.entrance(play = entrance, index = 1, from = EntranceFrom.START)) }
+            item { SectionLabel("Profil penulis", Modifier.entrance(play = entrance, index = 1, from = EntranceFrom.START, distance = 6.dp, durationMillis = 180, staggerMillis = 10, maxIndex = 6, easing = TintaEaseStandard)) }
             item {
-                SettingCard(modifier = Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.START)) {
+                SettingCard(modifier = Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 230, staggerMillis = 10, maxIndex = 6, easing = TintaEaseSoft)) {
                     Text("Nama pena", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -322,9 +328,9 @@ fun SettingsScreen(
                 }
             }
 
-            item { SectionLabel("Tampilan", Modifier.entrance(play = entrance, index = 3, from = EntranceFrom.START)) }
+            item { SectionLabel("Tampilan", Modifier.entrance(play = entrance, index = 3, from = EntranceFrom.START, distance = 6.dp, durationMillis = 180, staggerMillis = 10, maxIndex = 6, easing = TintaEaseStandard)) }
             item {
-                SettingCard(modifier = Modifier.entrance(play = entrance, index = 4, from = EntranceFrom.START)) {
+                SettingCard(modifier = Modifier.entrance(play = entrance, index = 4, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 230, staggerMillis = 10, maxIndex = 6, easing = TintaEaseSoft)) {
                     Text("Tema", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -477,9 +483,9 @@ fun SettingsScreen(
                 }
             }
 
-            item { SectionLabel("Huruf ekspor", Modifier.entrance(play = entrance, index = 5, from = EntranceFrom.START)) }
+            item { SectionLabel("Huruf ekspor", Modifier.entrance(play = entrance, index = 5, from = EntranceFrom.START, distance = 6.dp, durationMillis = 180, staggerMillis = 10, maxIndex = 6, easing = TintaEaseStandard)) }
             item {
-                SettingCard(modifier = Modifier.entrance(play = entrance, index = 6, from = EntranceFrom.START)) {
+                SettingCard(modifier = Modifier.entrance(play = entrance, index = 6, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 230, staggerMillis = 10, maxIndex = 6, easing = TintaEaseSoft)) {
                     Text("Huruf untuk berkas ekspor", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -607,9 +613,9 @@ fun SettingsScreen(
                 }
             }
 
-            item { SectionLabel("Data", Modifier.entrance(play = entrance, index = 7, from = EntranceFrom.START)) }
+            item { SectionLabel("Data", Modifier.entrance(play = entrance, index = 7, from = EntranceFrom.START, distance = 6.dp, durationMillis = 180, staggerMillis = 10, maxIndex = 6, easing = TintaEaseStandard)) }
             item {
-                SettingCard(modifier = Modifier.entrance(play = entrance, index = 8, from = EntranceFrom.START)) {
+                SettingCard(modifier = Modifier.entrance(play = entrance, index = 8, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 230, staggerMillis = 10, maxIndex = 6, easing = TintaEaseSoft)) {
                     Text("Cadangan lokal", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -742,9 +748,9 @@ fun SettingsScreen(
                 }
             }
 
-            item { SectionLabel("Sinkronisasi", Modifier.entrance(play = entrance, index = 9, from = EntranceFrom.START)) }
+            item { SectionLabel("Sinkronisasi", Modifier.entrance(play = entrance, index = 9, from = EntranceFrom.START, distance = 6.dp, durationMillis = 180, staggerMillis = 10, maxIndex = 6, easing = TintaEaseStandard)) }
             item {
-                SettingCard(modifier = Modifier.entrance(play = entrance, index = 10, from = EntranceFrom.START)) {
+                SettingCard(modifier = Modifier.entrance(play = entrance, index = 10, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 230, staggerMillis = 10, maxIndex = 6, easing = TintaEaseSoft)) {
                     Text("Cadangan ke cloud sendiri", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -774,9 +780,9 @@ fun SettingsScreen(
                 }
             }
 
-            item { SectionLabel("Folder ekspor", Modifier.entrance(play = entrance, index = 11, from = EntranceFrom.START)) }
+            item { SectionLabel("Folder ekspor", Modifier.entrance(play = entrance, index = 11, from = EntranceFrom.START, distance = 6.dp, durationMillis = 180, staggerMillis = 10, maxIndex = 6, easing = TintaEaseStandard)) }
             item {
-                SettingCard(modifier = Modifier.entrance(play = entrance, index = 12, from = EntranceFrom.START)) {
+                SettingCard(modifier = Modifier.entrance(play = entrance, index = 12, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 230, staggerMillis = 10, maxIndex = 6, easing = TintaEaseSoft)) {
                     Text("Semua ekspor ke satu folder", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -820,9 +826,9 @@ fun SettingsScreen(
                 }
             }
 
-            item { SectionLabel("Zona bahaya", Modifier.entrance(play = entrance, index = 13, from = EntranceFrom.START)) }
+            item { SectionLabel("Zona bahaya", Modifier.entrance(play = entrance, index = 13, from = EntranceFrom.START, distance = 6.dp, durationMillis = 180, staggerMillis = 10, maxIndex = 6, easing = TintaEaseStandard)) }
             item {
-                SettingCard(modifier = Modifier.entrance(play = entrance, index = 14, from = EntranceFrom.START)) {
+                SettingCard(modifier = Modifier.entrance(play = entrance, index = 14, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 230, staggerMillis = 10, maxIndex = 6, easing = TintaEaseSoft)) {
                     Text(
                         "Hapus semua data",
                         style = MaterialTheme.typography.titleMedium,
@@ -844,10 +850,10 @@ fun SettingsScreen(
                 }
             }
 
-            item { SectionLabel("Tentang", Modifier.entrance(play = entrance, index = 15, from = EntranceFrom.START)) }
+            item { SectionLabel("Tentang", Modifier.entrance(play = entrance, index = 15, from = EntranceFrom.START, distance = 6.dp, durationMillis = 180, staggerMillis = 10, maxIndex = 6, easing = TintaEaseStandard)) }
             item {
-                SettingCard(modifier = Modifier.entrance(play = entrance, index = 16, from = EntranceFrom.START)) {
-                    Text("Tinta 1.4.0", style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                SettingCard(modifier = Modifier.entrance(play = entrance, index = 16, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 230, staggerMillis = 10, maxIndex = 6, easing = TintaEaseSoft)) {
+                    Text("Tinta 1.4.1", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "Editor menulis untuk naskah panjang. Tulis buku, cerpen, puisi, atau catatan " +

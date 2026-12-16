@@ -409,11 +409,7 @@ fun ConfirmDialog(
     val colors = LocalTintaColors.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.entrance(
-            from = EntranceFrom.BOTTOM,
-            distance = 16.dp,
-            durationMillis = 240,
-        ),
+        modifier = Modifier.dialogEntrance(),
         containerColor = colors.surface,
         titleContentColor = colors.ink,
         textContentColor = colors.muted,
@@ -476,11 +472,7 @@ fun TypeToConfirmDialog(
     val matches = typed.trim().equals(keyword, ignoreCase = true)
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.entrance(
-            from = EntranceFrom.BOTTOM,
-            distance = 16.dp,
-            durationMillis = 240,
-        ),
+        modifier = Modifier.dialogEntrance(),
         containerColor = colors.surface,
         titleContentColor = colors.ink,
         textContentColor = colors.muted,

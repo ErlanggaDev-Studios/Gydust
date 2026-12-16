@@ -57,6 +57,9 @@ import id.tinta.app.ui.components.ShakeBox
 import id.tinta.app.ui.components.UndoSnackbar
 import id.tinta.app.ui.components.TintaTextField
 import id.tinta.app.ui.components.TagPill
+import id.tinta.app.ui.components.TintaEaseOut
+import id.tinta.app.ui.components.TintaEaseSoft
+import id.tinta.app.ui.components.TintaEaseStandard
 import id.tinta.app.ui.components.TintaTopBar
 import id.tinta.app.ui.components.entrance
 import id.tinta.app.ui.components.rememberEntranceGate
@@ -88,7 +91,7 @@ fun SearchScreen(
     val colors = LocalTintaColors.current
     val context = LocalContext.current
     val motion = rememberMotionEnabled()
-    val entrance = rememberEntranceGate(motion, maxIndex = 3, staggerMillis = 36)
+    val entrance = rememberEntranceGate(motion, maxIndex = 2, durationMillis = 220, staggerMillis = 12, tailMillis = 50)
     var query by remember { mutableStateOf("") }
     var replacement by remember { mutableStateOf("") }
     var caseSensitive by remember { mutableStateOf(false) }
@@ -182,9 +185,10 @@ fun SearchScreen(
     val resultGate = rememberEntranceGate(
         animate = motion,
         key = Triple(debouncedQuery, tagFilter, bookFilter),
-        maxIndex = 9,
-        durationMillis = 260,
-        staggerMillis = 34,
+        maxIndex = 4,
+        durationMillis = 200,
+        staggerMillis = 14,
+        tailMillis = 50,
     )
 
     Scaffold(
@@ -229,8 +233,11 @@ fun SearchScreen(
                         play = entrance,
                         index = 0,
                         from = EntranceFrom.TOP,
-                        distance = 26.dp,
-                        durationMillis = 300,
+                        distance = 12.dp,
+                        durationMillis = 220,
+                        staggerMillis = 12,
+                        maxIndex = 2,
+                        easing = TintaEaseOut,
                     ),
                     // X mengosongkan kata kunci dan langsung memperlihatkan hasil lagi.
                     onClear = { debouncedQuery = "" },
@@ -239,7 +246,7 @@ fun SearchScreen(
             item {
                 Row(
                     modifier = Modifier
-                        .entrance(play = entrance, index = 1, from = EntranceFrom.TOP, distance = 18.dp, durationMillis = 280, staggerMillis = 36)
+                        .entrance(play = entrance, index = 1, from = EntranceFrom.START, distance = 8.dp, durationMillis = 200, staggerMillis = 12, maxIndex = 2, easing = TintaEaseStandard)
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -277,7 +284,7 @@ fun SearchScreen(
             if (allTags.isNotEmpty()) {
                 item {
                     Column(
-                        Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.TOP, distance = 16.dp, durationMillis = 280, staggerMillis = 36),
+                        Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.END, distance = 8.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 2, easing = TintaEaseSoft),
                     ) {
                         Text("Filter tag", style = MaterialTheme.typography.labelSmall, color = colors.muted)
                         Spacer(Modifier.height(6.dp))
@@ -304,8 +311,8 @@ fun SearchScreen(
                 item {
                     // Pola baru yang salah memicu getar sekali, agar mata tertuju ke pesan.
                     Box(
-                        Modifier.entrance(play = resultGate, index = 0, from = EntranceFrom.TOP, distance = 14.dp, durationMillis = 240,
-                            staggerMillis = 34),
+                        Modifier.entrance(play = resultGate, index = 0, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 180,
+                            staggerMillis = 14, maxIndex = 4, easing = TintaEaseStandard),
                     ) {
                         ShakeBox(shake = invalidShake) {
                             Text(
@@ -323,12 +330,12 @@ fun SearchScreen(
                         "${tagBooks.size} buku berlabel “$tagFilter”. Ketuk kata kunci untuk mencari di dalamnya.",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.muted,
-                        modifier = Modifier.entrance(play = resultGate, index = 0, from = EntranceFrom.TOP, distance = 12.dp, durationMillis = 240, staggerMillis = 34),
+                        modifier = Modifier.entrance(play = resultGate, index = 0, from = EntranceFrom.BOTTOM, distance = 8.dp, durationMillis = 180, staggerMillis = 14, maxIndex = 4, easing = TintaEaseSoft),
                     )
                 }
                 if (tagBooks.isEmpty()) {
                     item {
-                        Box(Modifier.entrance(play = resultGate, index = 1, from = EntranceFrom.TOP, distance = 16.dp, durationMillis = 240, staggerMillis = 34)) {
+                        Box(Modifier.entrance(play = resultGate, index = 1, from = EntranceFrom.BOTTOM, distance = 10.dp, durationMillis = 200, staggerMillis = 14, maxIndex = 4, easing = TintaEaseSoft)) {
                             EmptyPanel(
                                 title = "Tidak ada buku dengan tag ini",
                                 body = "Tambahkan tag itu ke sebuah buku lewat menu Ubah buku.",
@@ -342,8 +349,8 @@ fun SearchScreen(
                         }
                         Column(
                             Modifier
-                                .entrance(play = resultGate, index = index + 1, from = EntranceFrom.TOP, distance = 16.dp, durationMillis = 240,
-                                    staggerMillis = 34)
+                                .entrance(play = resultGate, index = index + 1, from = EntranceFrom.BOTTOM, distance = 10.dp, durationMillis = 200,
+                                    staggerMillis = 14, maxIndex = 4, easing = TintaEaseSoft)
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(colors.surface)
@@ -366,12 +373,12 @@ fun SearchScreen(
                         "$total kecocokan di ${hits.size} naskah",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.muted,
-                        modifier = Modifier.entrance(play = resultGate, index = 0, from = EntranceFrom.TOP, distance = 12.dp, durationMillis = 240, staggerMillis = 34),
+                        modifier = Modifier.entrance(play = resultGate, index = 0, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 180, staggerMillis = 14, maxIndex = 4, easing = TintaEaseStandard),
                     )
                 }
             } else {
                 item {
-                    Box(Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.TOP, distance = 18.dp)) {
+                    Box(Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.BOTTOM, distance = 10.dp, durationMillis = 220, staggerMillis = 12, maxIndex = 2, easing = TintaEaseSoft)) {
                         EmptyPanel(
                             title = "Cari di seluruh pustaka",
                             body = "Ketik kata untuk menemukan naskah. Nyalakan regex atau bedakan huruf besar-kecil bila perlu.",
@@ -383,7 +390,7 @@ fun SearchScreen(
             if (query.isNotBlank() && !invalid) {
                 item {
                     Row(
-                        modifier = Modifier.entrance(play = resultGate, index = 1, from = EntranceFrom.TOP, distance = 14.dp, durationMillis = 240, staggerMillis = 34),
+                        modifier = Modifier.entrance(play = resultGate, index = 1, from = EntranceFrom.BOTTOM, distance = 10.dp, durationMillis = 200, staggerMillis = 14, maxIndex = 4, easing = TintaEaseSoft),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -417,10 +424,12 @@ fun SearchScreen(
                         .entrance(
                             play = resultGate,
                             index = index + 2,
-                            from = EntranceFrom.TOP,
-                            distance = 16.dp,
-                            durationMillis = 260,
-                            staggerMillis = 34,
+                            from = EntranceFrom.BOTTOM,
+                            distance = 10.dp,
+                            durationMillis = 200,
+                            staggerMillis = 14,
+                            maxIndex = 4,
+                            easing = TintaEaseSoft,
                         )
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(13.dp))
