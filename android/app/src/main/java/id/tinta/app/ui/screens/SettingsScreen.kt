@@ -39,6 +39,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Versi tampilan aplikasi; samakan dengan build.gradle.kts dan package.json. */
+internal const val TINTA_VERSION = "1.4.4"
+
 @Composable
 fun SettingsScreen(
     store: TintaStore,

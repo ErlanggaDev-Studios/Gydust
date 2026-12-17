@@ -939,9 +939,9 @@ img {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* Konten terlihat sejak awal; animasi hanya ditambahkan saat JS menandai
+     item masuk viewport. Tanpa IntersectionObserver, konten tetap statis. */
   .reveal-ready .enter {
-    opacity: 0;
-    transform: translate3d(var(--enter-x, 0px), var(--enter-y, 18px), 0) scale(var(--enter-scale, 1));
     transition:
       opacity var(--enter-duration, 560ms) var(--enter-easing, var(--ease-out)) var(--reveal-delay, 0ms),
       transform var(--enter-duration, 560ms) var(--enter-easing, var(--ease-out)) var(--reveal-delay, 0ms);
@@ -949,22 +949,21 @@ img {
   }
 
   .reveal-ready .enter.is-in {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    animation: tintaEnter var(--enter-duration, 560ms) var(--enter-easing, var(--ease-out)) var(--reveal-delay, 0ms) both;
   }
 
   .reveal-ready .enter.is-leaving {
+    animation: none;
     transition: none;
     opacity: var(--reveal-exit, 1);
     transform: translate3d(0, calc((1 - var(--reveal-exit, 1)) * -12px), 0) scale(1);
   }
 
   .reveal-ready .enter.is-out {
+    animation: none;
     opacity: 0;
     transform: translate3d(0, -12px, 0) scale(1);
-    transition-duration: 200ms;
-    transition-timing-function: var(--ease-exit);
-    transition-delay: 0ms;
+    transition: opacity 200ms var(--ease-exit) 0ms, transform 200ms var(--ease-exit) 0ms;
   }
 }
 
