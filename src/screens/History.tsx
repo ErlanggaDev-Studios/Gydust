@@ -22,6 +22,7 @@ const KIND_LABEL: Record<SnapshotKind, string> = {
   manual: "MANUAL",
   "sebelum-pulih": "SEBELUM PULIH",
   "sebelum-ganti": "SEBELUM GANTI",
+  konflik: "KONFLIK",
   auto: "OTOMATIS",
 };
 

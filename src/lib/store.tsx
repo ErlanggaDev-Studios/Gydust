@@ -23,12 +23,19 @@ import type {
   Settings,
   Snapshot,
   SnapshotKind,
+  Tombstone,
   StyleSpan,
   SyncSettings,
   Volume,
 } from "./types";
 import { MAX_SNAPSHOTS, STORAGE_KEY, emptyData } from "./defaults";
-import { cloneData, mergeData, mergeReport, parseBackup, type MergeReport } from "./backup";
+import {
+  cloneData,
+  mergeDataWithConflicts,
+  mergeReport,
+  parseBackup,
+  type MergeReport,
+} from "./backup";
 import { countWords, dayKey, uid } from "./text";
 import { normalizeSpansForText } from "./richtext";
 import { seedData } from "./seed";
@@ -159,6 +166,19 @@ function addDaily(daily: DayStat[], delta: number): DayStat[] {
     return daily.map((day) => (day.date === key ? { ...day, words: day.words + delta } : day));
   }
   return [...daily, { date: key, words: delta }].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Tombstone hidup (90 hari) untuk buku atau bab, dengan id yang sama diganti yang terbaru. */
+function withTombstone(
+  tombstones: Tombstone[],
+  id: string,
+  kind: Tombstone["kind"],
+  at: number,
+): Tombstone[] {
+  return [
+    ...tombstones.filter((item) => !(item.id === id && item.kind === kind)),
+    { id, kind, deletedAt: at },
+  ];
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -347,6 +367,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         books: current.books.filter((item) => item.id !== id),
         chapters: current.chapters.filter((chapter) => chapter.bookId !== id),
         snapshots: current.snapshots.filter((snapshot) => !chapterIds.has(snapshot.chapterId)),
+        tombstones: withTombstone(current.tombstones ?? [], id, "book", Date.now()),
         settings: { ...current.settings, lastDocId },
       });
       return { book, chapters, snapshots };
@@ -370,6 +391,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ...current.snapshots.filter((snapshot) => !chapterIds.has(snapshot.chapterId)),
           ...undo.snapshots,
         ],
+        // Buku yang dipulihkan tidak boleh dihapus lagi oleh tombstone lama.
+        tombstones: (current.tombstones ?? []).filter(
+          (item) =>
+            !(item.kind === "book" && item.id === undo.book.id) &&
+            !(item.kind === "chapter" && chapterIds.has(item.id)),
+        ),
       });
     },
     [commit],
@@ -602,6 +629,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!chapter) return;
       chapter.deletedAt = null;
       chapter.updatedAt = Date.now();
+      draft.tombstones = (draft.tombstones ?? []).filter(
+        (item) => !(item.kind === "chapter" && item.id === chapterId),
+      );
       touchBook(draft, chapter.bookId);
       commit(draft);
     },
@@ -613,6 +643,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const draft = cloneData(dataRef.current);
       draft.chapters = draft.chapters.filter((chapter) => chapter.id !== chapterId);
       draft.snapshots = draft.snapshots.filter((snapshot) => snapshot.chapterId !== chapterId);
+      draft.tombstones = withTombstone(draft.tombstones ?? [], chapterId, "chapter", Date.now());
       if (draft.settings.lastDocId === chapterId) draft.settings.lastDocId = null;
       commit(draft);
     },
@@ -621,11 +652,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const emptyTrash = useCallback(() => {
     const draft = cloneData(dataRef.current);
+    const now = Date.now();
     const removed = new Set(
       draft.chapters.filter((chapter) => chapter.deletedAt !== null).map((chapter) => chapter.id),
     );
     draft.chapters = draft.chapters.filter((chapter) => !removed.has(chapter.id));
     draft.snapshots = draft.snapshots.filter((snapshot) => !removed.has(snapshot.chapterId));
+    for (const id of removed) draft.tombstones = withTombstone(draft.tombstones ?? [], id, "chapter", now);
     if (draft.settings.lastDocId && removed.has(draft.settings.lastDocId)) {
       draft.settings.lastDocId = null;
     }
@@ -763,7 +796,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const current = dataRef.current;
       commit({
         ...current,
-        settings: { ...current.settings, profile: { ...current.settings.profile, ...patch } },
+        settings: {
+          ...current.settings,
+          profile: { ...current.settings.profile, ...patch },
+          sync: { ...current.settings.sync, portableUpdatedAt: Date.now() },
+        },
       });
     },
     [commit],
@@ -811,9 +848,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     (text: string): MergeReport => {
       const remote = parseBackup(text);
       const local = dataRef.current;
-      const merged = mergeData(local, remote);
+      const { data: merged, conflicts } = mergeDataWithConflicts(local, remote);
       const report = mergeReport(local, merged);
-      if (report.changed) {
+      if (report.changed || conflicts.length > 0) {
         saveNow(merged);
         commit(merged);
       }

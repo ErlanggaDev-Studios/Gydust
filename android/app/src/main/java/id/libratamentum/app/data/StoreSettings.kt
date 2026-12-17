@@ -4,7 +4,12 @@ package id.libratamentum.app.data
 
 internal class StoreSettings(private val store: LibratamentumStore) {
     fun updateProfile(transform: (AuthorProfile) -> AuthorProfile) {
-        updateSettings { settings -> settings.copy(profile = transform(settings.profile)) }
+        updateSettings { settings ->
+            settings.copy(
+                profile = transform(settings.profile),
+                sync = settings.sync.copy(portableUpdatedAt = store.now()),
+            )
+        }
     }
 
     /**
@@ -21,11 +26,19 @@ internal class StoreSettings(private val store: LibratamentumStore) {
     fun addPhrase(phrase: String) {
         if (phrase.isBlank()) return
         updateSettings { settings ->
-            settings.copy(phrases = (settings.phrases + phrase.trim()).distinct().take(20))
+            settings.copy(
+                phrases = (settings.phrases + phrase.trim()).distinct().take(20),
+                sync = settings.sync.copy(portableUpdatedAt = store.now()),
+            )
         }
     }
 
     fun removePhrase(phrase: String) {
-        updateSettings { settings -> settings.copy(phrases = settings.phrases - phrase) }
+        updateSettings { settings ->
+            settings.copy(
+                phrases = settings.phrases - phrase,
+                sync = settings.sync.copy(portableUpdatedAt = store.now()),
+            )
+        }
     }
 }

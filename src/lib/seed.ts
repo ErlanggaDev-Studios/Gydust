@@ -182,6 +182,7 @@ Mungkin suatu hari kita akan bertemu di peron yang sama, sama-sama basah, sama-s
     chapters,
     snapshots: [],
     daily,
+    tombstones: [],
     settings: {
       ...DEFAULT_SETTINGS,
       phrases: [...DEFAULT_SETTINGS.phrases],

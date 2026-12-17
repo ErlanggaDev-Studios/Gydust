@@ -70,6 +70,15 @@ data class Snapshot(
     val spans: List<StyleSpan> = emptyList(),
 )
 
+/** Penanda hapus permanen untuk buku atau bab, disimpan 90 hari di cloud. */
+@Serializable
+data class Tombstone(
+    val id: String,
+    /** "book" atau "chapter". */
+    val kind: String,
+    val deletedAt: Long,
+)
+
 @Serializable
 data class DayStat(
     val date: String,
@@ -140,6 +149,8 @@ data class SyncSettings(
     val lastSyncAt: Long = 0L,
     /** Pesan galat terakhir. Kosong berarti sinkronisasi terakhir berhasil. */
     val lastError: String = "",
+    /** Waktu perubahan setelan portabel terakhir, untuk merge cloud. */
+    val portableUpdatedAt: Long = 0L,
 )
 
 @Serializable
@@ -153,10 +164,11 @@ data class AuthorProfile(
 
 @Serializable
 data class AppData(
-    val schema: Int = 2,
+    val schema: Int = CURRENT_SCHEMA,
     val books: List<Book> = emptyList(),
     val chapters: List<Chapter> = emptyList(),
     val snapshots: List<Snapshot> = emptyList(),
     val daily: List<DayStat> = emptyList(),
+    val tombstones: List<Tombstone> = emptyList(),
     val settings: Settings = Settings(),
 )

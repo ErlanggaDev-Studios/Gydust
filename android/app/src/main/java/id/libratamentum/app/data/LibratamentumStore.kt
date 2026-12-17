@@ -19,8 +19,24 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import java.io.File
 
-internal const val CURRENT_SCHEMA = 2
+internal const val CURRENT_SCHEMA = 3
 internal const val MAX_SNAPSHOTS = 40
+/** Tombstone disimpan 90 hari di cloud. */
+internal const val TOMBSTONE_TTL_MILLIS = 90L * 24 * 3600 * 1000
+
+/** Penanda hapus permanen yang masih berlaku (belum kedaluwarsa). */
+internal fun List<Tombstone>.fresh(now: Long): List<Tombstone> =
+    this.filter { now - it.deletedAt < TOMBSTONE_TTL_MILLIS }
+
+internal fun List<Tombstone>.put(id: String, kind: String, at: Long, now: Long): List<Tombstone> =
+    fresh(now).filterNot { it.id == id && it.kind == kind } + Tombstone(id, kind, at)
+
+internal fun List<Tombstone>.remove(id: String): List<Tombstone> =
+    filterNot { it.id == id }
+
+/** Tombstone untuk buku ini atau bab mana pun di dalamnya. */
+internal fun Tombstone.matches(bookId: String, chapterBookId: (String) -> String?): Boolean =
+    (kind == "book" && id == bookId) || (kind == "chapter" && chapterBookId(id) == bookId)
 
 class LibratamentumStore(context: Context) {
     internal val appContext = context.applicationContext
@@ -59,7 +75,7 @@ class LibratamentumStore(context: Context) {
             saveNow(seeded)
             return seeded
         }
-        if (decoded.schema >= 2) return decoded
+        if (decoded.schema >= CURRENT_SCHEMA) return decoded
         val migrated = migrate(decoded)
         saveNow(migrated)
         return migrated
@@ -70,8 +86,8 @@ class LibratamentumStore(context: Context) {
      * Versi ini memindahkannya ke [StyleSpan] supaya teks murni tanpa `**`.
      */
     internal fun migrate(data: AppData): AppData {
-        if (data.schema >= 2) return data
-        return data.copy(
+        if (data.schema >= CURRENT_SCHEMA) return data
+        val upTo2 = if (data.schema >= 2) data else data.copy(
             schema = 2,
             chapters = data.chapters.map { chapter ->
                 val (text, spans) = markdownToRich(chapter.body)
@@ -81,6 +97,10 @@ class LibratamentumStore(context: Context) {
                 val (text, spans) = markdownToRich(snapshot.body)
                 snapshot.copy(body = text, spans = spans)
             },
+        )
+        return if (upTo2.schema >= CURRENT_SCHEMA) upTo2 else upTo2.copy(
+            schema = CURRENT_SCHEMA,
+            tombstones = upTo2.tombstones.fresh(System.currentTimeMillis()),
         )
     }
 
@@ -249,6 +269,10 @@ class LibratamentumStore(context: Context) {
     fun backupFresh(): Boolean = backup.backupFresh()
 
     fun importJson(text: String): Result<Unit> = backup.importJson(text)
+
+    fun conflicts(): List<ConflictItem> = backup.conflicts()
+
+    fun dismissConflicts(id: String? = null) = backup.dismissConflicts(id)
 
     fun applySyncJson(text: String): Result<MergeReport> = backup.applySyncJson(text)
 

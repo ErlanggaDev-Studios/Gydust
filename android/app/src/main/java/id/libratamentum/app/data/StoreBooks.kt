@@ -87,12 +87,16 @@ internal class StoreBooks(private val store: LibratamentumStore) {
 
     fun deleteBook(id: String) {
         CoverFiles.deleteAll(store.appContext, id)
+        val stamp = store.now()
         val chapterIds = store.currentData().chapters.filter { it.bookId == id }.map { it.id }.toSet()
         store.update { data ->
             data.copy(
                 books = data.books.filterNot { it.id == id },
                 chapters = data.chapters.filterNot { it.bookId == id },
                 snapshots = data.snapshots.filterNot { it.chapterId in chapterIds },
+                // Tombstone buku cukup: semua bab di dalamnya ikut terhapus di perangkat lain.
+                tombstones = data.tombstones.fresh(stamp).filterNot { it.id == id && it.kind == "book" } +
+                    Tombstone(id = id, kind = "book", deletedAt = stamp),
                 settings = data.settings.copy(
                     lastDocId = data.settings.lastDocId?.takeIf { it !in chapterIds }
                 ),
@@ -174,6 +178,11 @@ internal class StoreBooks(private val store: LibratamentumStore) {
                     state.chapters.filter { it.bookId in ids },
                 snapshots = data.snapshots + state.snapshots.filter { snap ->
                     state.chapters.any { it.id == snap.chapterId && it.bookId in ids }
+                },
+                // Buku yang dipulihkan tidak boleh dihapus lagi oleh tombstone lama.
+                tombstones = data.tombstones.filterNot {
+                    (it.kind == "book" && it.id in ids) ||
+                        (it.kind == "chapter" && state.chapters.any { ch -> ch.id == it.id && ch.bookId in ids })
                 },
                 settings = data.settings.copy(
                     lastDocId = state.settings.lastDocId?.takeIf { doc ->

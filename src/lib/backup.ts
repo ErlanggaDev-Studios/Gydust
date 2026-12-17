@@ -13,6 +13,7 @@ import type {
   Snapshot,
   StyleSpan,
   SyncSettings,
+  Tombstone,
   Volume,
 } from "./types";
 import {
@@ -21,6 +22,7 @@ import {
   DEFAULT_SYNC,
   MAX_SNAPSHOTS,
   SCHEMA_VERSION,
+  TOMBSTONE_TTL_MILLIS,
 } from "./defaults";
 import { markdownToRich } from "./richtext";
 import { uid } from "./text";
@@ -92,6 +94,7 @@ function normalizeSync(value: unknown): SyncSettings {
     tokenExpiresAt: num(raw.tokenExpiresAt),
     lastSyncAt: num(raw.lastSyncAt),
     lastError: text(raw.lastError) ?? "",
+    portableUpdatedAt: num(raw.portableUpdatedAt),
   };
 }
 
@@ -130,6 +133,18 @@ export function normalizeSettings(value: unknown): Settings {
   };
 }
 
+function normalizeTombstones(value: unknown, now: number): Tombstone[] {
+  return items(value)
+    .map((item): Tombstone | null => {
+      const id = text(item.id)?.trim();
+      const kind = text(item.kind);
+      const deletedAt = num(item.deletedAt);
+      if (!id || (kind !== "book" && kind !== "chapter") || deletedAt <= 0) return null;
+      return { id, kind, deletedAt };
+    })
+    .filter((item): item is Tombstone => item !== null && now - item.deletedAt < TOMBSTONE_TTL_MILLIS);
+}
+
 function normalizeBook(raw: Raw, fallbackTime: number): Book | null {
   const id = text(raw.id)?.trim();
   if (!id) return null;
@@ -163,7 +178,9 @@ function normalizeSnapshot(raw: Raw, fallbackTime: number): Snapshot | null {
     chapterId,
     body: text(raw.body) ?? "",
     kind:
-      kind === "manual" || kind === "sebelum-pulih" || kind === "sebelum-ganti" ? kind : "auto",
+      kind === "manual" || kind === "sebelum-pulih" || kind === "sebelum-ganti" || kind === "konflik"
+        ? kind
+        : "auto",
     createdAt: num(raw.createdAt) || fallbackTime,
     title: text(raw.title) ?? "",
     spans: cleanSpans(raw.spans),
@@ -309,6 +326,7 @@ function fromWebBackup(root: Raw, now: number): AppData {
     chapters,
     snapshots,
     daily,
+    tombstones: [],
     settings,
   };
 }
@@ -353,6 +371,7 @@ export function parseBackup(rawText: string): AppData {
       chapters,
       snapshots,
       daily,
+      tombstones: normalizeTombstones(parsed.tombstones, now),
       settings: normalizeSettings(parsed.settings),
     };
   }
@@ -365,6 +384,7 @@ export function exportJson(data: AppData): string {
   const safe: AppData = {
     ...data,
     schema: SCHEMA_VERSION,
+    tombstones: (data.tombstones ?? []).map((item) => ({ ...item })),
     settings: {
       ...data.settings,
       lastDocId: null,
@@ -403,10 +423,11 @@ function mergeBooks(local: Book[], remote: Book[]): Book[] {
   return [...merged.values()];
 }
 
-function mergeSnapshots(local: Snapshot[], remote: Snapshot[]): Snapshot[] {
+function mergeSnapshots(local: Snapshot[], remote: Snapshot[], conflicts: Snapshot[] = []): Snapshot[] {
   const merged = new Map<string, Snapshot>();
   for (const snapshot of local) merged.set(snapshot.id, snapshot);
   for (const snapshot of remote) if (!merged.has(snapshot.id)) merged.set(snapshot.id, snapshot);
+  for (const snapshot of conflicts) if (!merged.has(snapshot.id)) merged.set(snapshot.id, snapshot);
   const byChapter = new Map<string, Snapshot[]>();
   for (const snapshot of merged.values()) {
     const list = byChapter.get(snapshot.chapterId) ?? [];
@@ -434,30 +455,105 @@ export interface MergeReport {
   text: string;
 }
 
-export function mergeData(local: AppData, remote: AppData): AppData {
-  const books = mergeBooks(local.books, remote.books);
+function mergeTombstones(local: Tombstone[], remote: Tombstone[], now: number): Tombstone[] {
+  const merged = new Map<string, Tombstone>();
+  for (const item of [...local, ...remote]) {
+    if (now - item.deletedAt >= TOMBSTONE_TTL_MILLIS) continue;
+    const key = `${item.kind}:${item.id}`;
+    const current = merged.get(key);
+    if (!current || item.deletedAt > current.deletedAt) merged.set(key, { ...item });
+  }
+  return [...merged.values()].sort((a, b) => a.deletedAt - b.deletedAt);
+}
+
+function mergePortableSettings(local: Settings, remote: Settings): Settings {
+  if (remote.sync.portableUpdatedAt <= local.sync.portableUpdatedAt) return local;
+  return {
+    ...local,
+    profile: { ...remote.profile },
+    phrases: [...remote.phrases],
+    dailyGoal: remote.dailyGoal,
+    exportFont: remote.exportFont,
+    sync: { ...local.sync, portableUpdatedAt: remote.sync.portableUpdatedAt },
+  };
+}
+
+/**
+ * Dua sisi mengubah bab yang sama sejak sync terakhir: isi atau judul berbeda dan
+ * waktu ubah berbeda. Perubahan sampah (`deletedAt`) tidak dihitung konflik.
+ */
+function chapterConflict(a: Chapter, b: Chapter): boolean {
+  if (a.updatedAt === b.updatedAt) return false;
+  if (a.deletedAt !== null || b.deletedAt !== null) return false;
+  if (a.body !== b.body || a.title !== b.title) return true;
+  if (a.spans.length !== b.spans.length) return true;
+  return a.spans.some((span, index) => {
+    const other = b.spans[index];
+    return span.start !== other.start || span.end !== other.end || span.style !== other.style;
+  });
+}
+
+/** Hasil gabung beserta daftar konflik yang belum ditutup. */
+export function mergeDataWithConflicts(
+  local: AppData,
+  remote: AppData,
+  now: number = Date.now(),
+): { data: AppData; conflicts: string[] } {
+  const tombstones = mergeTombstones(local.tombstones ?? [], remote.tombstones ?? [], now);
+  const bookStones = new Map(tombstones.filter((item) => item.kind === "book").map((item) => [item.id, item]));
+  const chapterStones = new Map(tombstones.filter((item) => item.kind === "chapter").map((item) => [item.id, item]));
+
+  const books = mergeBooks(local.books, remote.books).filter((book) => {
+    const stone = bookStones.get(book.id);
+    return !stone || stone.deletedAt < book.updatedAt;
+  });
   const bookIds = new Set(books.map((book) => book.id));
   const volumeIds = new Set(books.flatMap((book) => book.volumes.map((volume) => volume.id)));
+  const bookStoneHidden = new Set<string>();
+  for (const chapter of [...local.chapters, ...remote.chapters]) {
+    const stone = bookStones.get(chapter.bookId);
+    if (stone && stone.deletedAt >= chapter.updatedAt) bookStoneHidden.add(chapter.id);
+  }
 
   const chapterMap = new Map<string, Chapter>();
   for (const chapter of local.chapters) chapterMap.set(chapter.id, chapter);
+  const conflictSnapshots: Snapshot[] = [];
   for (const incoming of remote.chapters) {
     const current = chapterMap.get(incoming.id);
-    chapterMap.set(
-      incoming.id,
-      !current ? incoming : incoming.updatedAt > current.updatedAt ? incoming : current,
-    );
+    if (!current) {
+      chapterMap.set(incoming.id, incoming);
+      continue;
+    }
+    const winner = incoming.updatedAt > current.updatedAt ? incoming : current;
+    chapterMap.set(incoming.id, winner);
+    if (chapterConflict(current, incoming)) {
+      const loser = winner === current ? incoming : current;
+      conflictSnapshots.push({
+        id: `konflik-${incoming.id}-${loser.updatedAt}`,
+        chapterId: incoming.id,
+        body: loser.body,
+        kind: "konflik",
+        createdAt: Math.max(loser.updatedAt, winner.updatedAt),
+        title: loser.title || winner.title,
+        spans: loser.spans.map((span) => ({ ...span })),
+      });
+    }
   }
   const chapters = [...chapterMap.values()]
     .filter((chapter) => bookIds.has(chapter.bookId))
+    .filter((chapter) => !bookStoneHidden.has(chapter.id))
+    .filter((chapter) => {
+      const stone = chapterStones.get(chapter.id);
+      return !stone || stone.deletedAt < chapter.updatedAt;
+    })
     .map((chapter) =>
       chapter.volumeId !== null && !volumeIds.has(chapter.volumeId)
         ? { ...chapter, volumeId: null }
         : chapter,
     );
   const chapterIds = new Set(chapters.map((chapter) => chapter.id));
-  const snapshots = mergeSnapshots(local.snapshots, remote.snapshots).filter((snapshot) =>
-    chapterIds.has(snapshot.chapterId),
+  const snapshots = mergeSnapshots(local.snapshots, remote.snapshots, conflictSnapshots).filter(
+    (snapshot) => chapterIds.has(snapshot.chapterId),
   );
 
   const days = new Map<string, number>();
@@ -469,20 +565,27 @@ export function mergeData(local: AppData, remote: AppData): AppData {
     .map(([date, words]) => ({ date, words }))
     .sort((a, b) => a.date.localeCompare(b.date));
 
-  return {
+  const settings = mergePortableSettings(local.settings, remote.settings);
+  const data: AppData = {
     schema: SCHEMA_VERSION,
     books,
     chapters,
     snapshots,
     daily,
+    tombstones,
     settings: {
-      ...local.settings,
+      ...settings,
       lastDocId:
         local.settings.lastDocId && chapterIds.has(local.settings.lastDocId)
           ? local.settings.lastDocId
           : null,
     },
   };
+  return { data, conflicts: conflictSnapshots.map((item) => item.id) };
+}
+
+export function mergeData(local: AppData, remote: AppData): AppData {
+  return mergeDataWithConflicts(local, remote).data;
 }
 
 export function mergeReport(before: AppData, after: AppData): MergeReport {
@@ -521,6 +624,7 @@ export function cloneData(data: AppData): AppData {
     chapters: data.chapters.map((chapter) => ({ ...chapter, spans: chapter.spans.map((span) => ({ ...span })) })),
     snapshots: data.snapshots.map((snapshot) => ({ ...snapshot, spans: snapshot.spans.map((span) => ({ ...span })) })),
     daily: data.daily.map((day) => ({ ...day })),
+    tombstones: (data.tombstones ?? []).map((item) => ({ ...item })),
     settings: {
       ...data.settings,
       phrases: [...data.settings.phrases],

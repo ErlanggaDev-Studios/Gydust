@@ -192,6 +192,7 @@ fun HistoryScreen(
                                 "manual" -> "MANUAL"
                                 "sebelum-pulih" -> "SEBELUM PULIH"
                                 "sebelum-ganti" -> "SEBELUM GANTI"
+                                "konflik" -> "KONFLIK"
                                 else -> "OTOMATIS"
                             },
                             time = "${Text.shortDate(snapshot.createdAt)} · ${Text.timeOnly(snapshot.createdAt)}",
