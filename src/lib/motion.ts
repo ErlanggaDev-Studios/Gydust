@@ -1,16 +1,29 @@
 /**
  * Token gerak dan hook animasi masuk yang selaras dengan Android (Motion.kt).
  * Semua animasi berhenti bila pengguna memilih prefers-reduced-motion.
+ *
+ * Durasi masuk dikunci 450-600 ms dengan kurva ease-out lembut; keluar
+ * 180-220 ms. Item daftar memakai scroll-reveal: muncul saat masuk viewport
+ * (fade + rise + stagger) dan memudar saat keluar lewat atas layar.
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
 export const EASE_OUT = "cubic-bezier(0.05, 0.7, 0.1, 1)";
+export const EASE_EXIT = "cubic-bezier(0.3, 0, 0.8, 0.15)";
 export const EASE_STANDARD = "cubic-bezier(0.2, 0, 0, 1)";
 export const EASE_SOFT = "cubic-bezier(0.22, 1, 0.36, 1)";
 export const EASE_IN_OUT = "cubic-bezier(0.65, 0, 0.35, 1)";
 export const BAR_EASE = "cubic-bezier(0.5, 0, 0.9, 0.55)";
 export const SPRING_EASE = "cubic-bezier(0.22, 1.12, 0.36, 1)";
+
+export const ENTER_MIN_MS = 450;
+export const ENTER_MAX_MS = 600;
+export const ENTER_MS = 560;
+export const EXIT_MS = 200;
+export const STAGGER_MIN_MS = 24;
+export const STAGGER_MAX_MS = 40;
+export const STAGGER_MS = 28;
 
 export type EntranceFrom = "TOP" | "START" | "END" | "BOTTOM";
 
@@ -57,16 +70,27 @@ export function useReducedMotion(): boolean {
   return reduced;
 }
 
+function clampEnter(ms: number | undefined): number {
+  const value = ms ?? ENTER_MS;
+  return Math.min(ENTER_MAX_MS, Math.max(ENTER_MIN_MS, value));
+}
+
+function clampStagger(ms: number | undefined): number {
+  const value = ms ?? STAGGER_MS;
+  return Math.min(STAGGER_MAX_MS, Math.max(STAGGER_MIN_MS, value));
+}
+
 /**
  * Gerbang animasi masuk per layar. Bernilai true selama total durasi
  * (delay + maxIndex*stagger + duration + tail) belum lewat, lalu false agar
- * elemen kembali tanpa animasi (seperti EntranceGate di Android).
+ * elemen tidak menunggu lebih lama. Elemen tetap dianimasikan oleh reveal
+ * saat masuk viewport.
  */
 export function useEntranceGate(
   options: GateOptions,
   reduced: boolean,
 ): boolean {
-  const { key = "screen", maxIndex, duration, stagger, delay = 0, tail = 0 } = options;
+  const { key = "screen", maxIndex, duration, stagger, delay = 0, tail = 100 } = options;
   const [open, setOpen] = useState(false);
   const keyRef = useRef(key);
   useEffect(() => {
@@ -76,7 +100,7 @@ export function useEntranceGate(
       return;
     }
     setOpen(true);
-    const total = delay + maxIndex * stagger + duration + tail;
+    const total = delay + maxIndex * stagger + clampEnter(duration) + tail;
     const timer = window.setTimeout(() => setOpen(false), total + 30);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -92,17 +116,17 @@ export function entranceStyle(
   if (!play) return undefined;
   const index = spec.index ?? 0;
   const maxIndex = spec.maxIndex ?? 6;
-  const stagger = spec.stagger ?? 0;
+  const stagger = clampStagger(spec.stagger);
   const delay = (spec.delay ?? 0) + Math.min(index, maxIndex) * stagger;
-  const distance = spec.distance ?? 10;
+  const distance = spec.distance ?? 18;
   const from = spec.from ?? "TOP";
   const axis =
-    from === "TOP" ? "Y" : from === "BOTTOM" ? "Y" : "X";
+    from === "TOP" || from === "BOTTOM" ? "Y" : "X";
   const sign = from === "TOP" || from === "START" ? -1 : 1;
   const style: Record<string, string | number> = {
-    "--enter-duration": `${spec.duration ?? 240}ms`,
+    "--enter-duration": `${clampEnter(spec.duration)}ms`,
     "--enter-delay": `${delay}ms`,
-    "--enter-easing": spec.easing ?? EASE_STANDARD,
+    "--enter-easing": spec.easing ?? EASE_OUT,
     "--enter-x": axis === "X" ? `${sign * distance}px` : "0px",
     "--enter-y": axis === "Y" ? `${sign * distance}px` : "0px",
     "--enter-scale": spec.scale ?? 1,
@@ -113,10 +137,159 @@ export function entranceStyle(
 /** Gaya batang grafik 7 hari: tumbuh dari bawah dengan kurva lambat-ke-cepat. */
 export function barEntranceStyle(index: number): React.CSSProperties {
   return {
-    "--bar-delay": `${150 + Math.min(index, 6) * 12}ms`,
-    "--bar-duration": "260ms",
+    "--bar-delay": `${150 + Math.min(index, 6) * STAGGER_MS}ms`,
+    "--bar-duration": `${ENTER_MS}ms`,
     "--bar-easing": BAR_EASE,
   } as React.CSSProperties;
+}
+
+/**
+ * Scroll-reveal global untuk semua elemen `.enter` yang bisa digulir.
+ * - Masuk viewport: fade + rise + stagger (IntersectionObserver).
+ * - Keluar lewat atas: pudar bertahap mengikuti posisi (rAF + scroll pasif).
+ * - prefers-reduced-motion: tidak memasang apa pun; konten tetap statis.
+ * Elemen `.enter` yang baru saja dipasang ikut diamati setelah DOM berubah.
+ */
+export function useScrollReveal(key?: unknown): void {
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    const root = document.documentElement;
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const revealed = new Set<Element>();
+    const observed = new WeakSet<Element>();
+    let observer: IntersectionObserver | null = null;
+    let mutation: MutationObserver | null = null;
+    let frame = 0;
+
+    const clearElement = (el: Element) => {
+      el.classList.remove("is-in", "is-out", "is-leaving");
+      const html = el as HTMLElement;
+      html.style.removeProperty("--reveal-delay");
+      html.style.removeProperty("--reveal-exit");
+    };
+
+    const revealAllNow = () => {
+      root.classList.remove("reveal-ready");
+      document.querySelectorAll(".enter").forEach(clearElement);
+      revealed.clear();
+    };
+
+    const onScroll = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const viewport = window.innerHeight || 1;
+        revealed.forEach((el) => {
+          const rect = el.getBoundingClientRect();
+          const html = el as HTMLElement;
+          if (rect.top < 0 && rect.bottom > 0) {
+            const span = Math.max(48, Math.min(rect.height * 0.55, viewport * 0.3));
+            const fade = Math.max(0, Math.min(1, 1 + rect.top / span));
+            el.classList.add("is-leaving");
+            html.style.setProperty("--reveal-exit", fade.toFixed(3));
+          } else if (el.classList.contains("is-leaving")) {
+            el.classList.remove("is-leaving");
+            html.style.removeProperty("--reveal-exit");
+          }
+        });
+      });
+    };
+
+    const scan = () => {
+      if (!observer) return;
+      document.querySelectorAll(".enter").forEach((el) => {
+        if (observed.has(el)) return;
+        observed.add(el);
+        observer?.observe(el);
+      });
+    };
+
+    const start = () => {
+      if (media.matches) {
+        revealAllNow();
+        return;
+      }
+      root.classList.add("reveal-ready");
+      observer = new IntersectionObserver(
+        (entries) => {
+          let batch = 0;
+          entries.forEach((entry) => {
+            const el = entry.target;
+            const html = el as HTMLElement;
+            if (entry.isIntersecting) {
+              el.classList.remove("is-out", "is-leaving");
+              html.style.removeProperty("--reveal-exit");
+              const delay = Math.min(batch, 6) * STAGGER_MS;
+              batch += 1;
+              html.style.setProperty("--reveal-delay", `${delay}ms`);
+              el.classList.add("is-in");
+              revealed.add(el);
+            } else if (entry.boundingClientRect.top < 0) {
+              revealed.delete(el);
+              el.classList.remove("is-in", "is-leaving");
+              html.style.removeProperty("--reveal-delay");
+              html.style.removeProperty("--reveal-exit");
+              el.classList.add("is-out");
+            } else {
+              // Masih di bawah viewport: siap untuk muncul saat digulir.
+              revealed.delete(el);
+              el.classList.remove("is-in", "is-leaving");
+              html.style.removeProperty("--reveal-delay");
+              html.style.removeProperty("--reveal-exit");
+            }
+          });
+          onScroll();
+        },
+        { root: null, rootMargin: "0px 0px -4% 0px", threshold: 0.08 },
+      );
+      scan();
+      mutation = new MutationObserver((records) => {
+        let dirty = false;
+        for (const record of records) {
+          record.addedNodes.forEach((node) => {
+            if (!(node instanceof Element)) return;
+            if (node.matches(".enter") || node.querySelector(".enter")) dirty = true;
+          });
+        }
+        if (dirty) scan();
+      });
+      mutation.observe(document.body, { childList: true, subtree: true });
+      window.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("resize", onScroll);
+      onScroll();
+    };
+
+    const stop = () => {
+      observer?.disconnect();
+      observer = null;
+      mutation?.disconnect();
+      mutation = null;
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (frame) {
+        window.cancelAnimationFrame(frame);
+        frame = 0;
+      }
+    };
+
+    const onMediaChange = () => {
+      stop();
+      if (media.matches) {
+        revealAllNow();
+      } else {
+        start();
+      }
+    };
+
+    start();
+    media.addEventListener("change", onMediaChange);
+    return () => {
+      media.removeEventListener("change", onMediaChange);
+      stop();
+    };
+  }, [key]);
 }
 
 /** Nilai angka yang naik dari 0 selama [duration] ms. */

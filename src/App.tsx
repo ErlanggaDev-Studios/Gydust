@@ -3,7 +3,7 @@ import { Toasts } from "./components/Toasts";
 import { Shell } from "./components/Shell";
 import { exportJson } from "./lib/backup";
 import { writeToFolder } from "./lib/folders";
-import { useDisplayMode } from "./lib/motion";
+import { useDisplayMode, useScrollReveal } from "./lib/motion";
 import { navigate, useRoute } from "./lib/router";
 import { useStore } from "./lib/store";
 import {
@@ -55,6 +55,7 @@ export default function App() {
   const { data, getData, updateSync, applySync, updateSettings } = store;
   const settings = data.settings;
   useDisplayMode();
+  useScrollReveal(route.name);
 
   const oauthHandled = useRef(false);
   const syncStarted = useRef(false);

@@ -43,6 +43,7 @@
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-bar: cubic-bezier(0.5, 0, 0.9, 0.55);
   --ease-spring: cubic-bezier(0.22, 1.12, 0.36, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
 
   /* Ponsel: padding halaman 16 px, target sentuh 48 px */
   --page-pad-x: 16px;
