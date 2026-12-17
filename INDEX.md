@@ -95,6 +95,20 @@ kode atau pemindahan file **wajib** memperbarui peta ini (lihat `RULE.md`).
 - `ExportFontStep.kt` → langkah pilih huruf ekspor, peringatan karakter, tombol ekspor.
 - `ExportDialogs.kt` → dialog bantuan dan tip huruf ekspor.
 
+## Perubahan 1.4.3 (Android + web): animasi scroll-reveal
+
+| File | Ringkasan dan batas |
+|---|---|
+| `android/app/src/main/java/id/tinta/app/ui/components/Motion.kt` | Token gerak baru (`TINTA_ENTER_MIN_MILLIS`–`TINTA_ENTER_MAX_MILLIS` 450–600 ms, `TINTA_EXIT_MILLIS` 200 ms, `TINTA_STAGGER_MILLIS` 28 ms, `TintaEaseExit`); `entrance()` kini scroll-reveal (fade + naik saat masuk viewport, pudar bertahap saat keluar lewat atas, memakai `boundsInParent` + `graphicsLayer`, tanpa recomposition per frame, tetap menghormati `ANIMATOR_DURATION_SCALE=0`); `rememberEntranceGate`, `dialogEntrance`, `GrowFromBottom` memakai durasi lebih panjang; batas: hanya gerak, tidak mengubah konten. |
+| `android/app/src/main/java/id/tinta/app/ui/screens/SettingsMoreSection.kt` | Teks versi kartu Tentang menjadi "Tinta 1.4.3"; batas: hanya teks tampilan. |
+| `android/app/build.gradle.kts` | `versionCode` 13 dan `versionName` "1.4.3"; batas: hanya konfigurasi build. |
+| `src/lib/motion.ts` | Token durasi masuk 450–600 ms, keluar 200 ms, stagger 28 ms; `entranceStyle` mengunci durasi; hook baru `useScrollReveal` memakai `IntersectionObserver` (fade + rise + stagger) dan listener scroll pasif rAF untuk pudar bertahap saat keluar lewat atas; menghormati `prefers-reduced-motion`; batas: hanya gerak, bukan tata letak. |
+| `src/App.tsx` | Memanggil `useScrollReveal(route.name)` agar semua elemen `.enter` di layar yang bisa digulir ikut scroll-reveal; batas: hanya orkestrasi gerak. |
+| `src/styles/app.css` | Mengganti animasi `.enter` menjadi transisi scroll-reveal (`.reveal-ready`, `.is-in`, `.is-leaving`, `.is-out`), memanjangkan `fadeIn`, `dialogEnter`, `sheetEnter`, `menuIn`, `toastIn`, dan batang grafik ke 450–560 ms dengan ease-out; fallback `prefers-reduced-motion`; batas: hanya gaya gerak. |
+| `src/styles/tokens.css` | Menambah token `--ease-exit` untuk kurva keluar; batas: variabel saja. |
+| `src/screens/Settings.tsx`, `src/components/Shell.tsx` | Teks versi menjadi 1.4.3; batas: hanya teks tampilan. |
+| `package.json`, `package-lock.json`, `.github/workflows/android.yml` | Versi 1.4.3 dan nama arsip sumber `tinta-1.4.3-source.zip`; batas: metadata rilis. |
+
 ## Perubahan 1.4.2 (Android)
 
 | File | Ringkasan dan batas |
