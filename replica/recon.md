@@ -1,4 +1,4 @@
-# Recon map — Pure Writer → Tinta
+# Recon map — Pure Writer → Libratamentum
 
 Clean-room recon for a **web rebuild of Pure Writer's core writing loop**, with every
 premium gate removed. We studied public product pages, the public user manual and
@@ -6,7 +6,7 @@ independent reviews. No original source, assets, copy, fonts, icons or private e
 were used, and no account was accessed.
 
 - Original: Pure Writer — Writing & Notes (Android/iOS/desktop), Drakeet.
-- Rebuild: **Tinta**, a local-first web app. Rebranded name, palette, icons, sample prose and UI copy.
+- Rebuild: **Libratamentum**, a local-first web app. Rebranded name, palette, icons, sample prose and UI copy.
 - Scope: the writing loop plus the supporting tools users open every day. Not native OS
   integrations, cloud accounts, or a store app.
 - Requirement that overrides parity: **no paywall, trial, account, ads or locked feature.**

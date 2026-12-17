@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Tinta web — gaya utama. Tiga jenis tampilan lewat [data-display].
+   Libratamentum web — gaya utama. Tiga jenis tampilan lewat [data-display].
    ========================================================================== */
 
 *,
@@ -927,7 +927,7 @@ img {
    (fade + rise + stagger) dan memudar bertahap saat keluar lewat atas.
    Tanpa JS atau dengan prefers-reduced-motion, konten tampil statis. */
 
-@keyframes tintaEnter {
+@keyframes libratamentumEnter {
   from {
     opacity: 0;
     transform: translate3d(var(--enter-x, 0px), var(--enter-y, 18px), 0) scale(var(--enter-scale, 1));
@@ -949,7 +949,7 @@ img {
   }
 
   .reveal-ready .enter.is-in {
-    animation: tintaEnter var(--enter-duration, 560ms) var(--enter-easing, var(--ease-out)) var(--reveal-delay, 0ms) both;
+    animation: libratamentumEnter var(--enter-duration, 560ms) var(--enter-easing, var(--ease-out)) var(--reveal-delay, 0ms) both;
   }
 
   .reveal-ready .enter.is-leaving {

@@ -91,7 +91,7 @@ export function LibraryScreen() {
     setBackupBusy(true);
     try {
       const json = exportJson(data);
-      const filename = `tinta-cadangan-${new Date().toISOString().slice(0, 10)}.json`;
+      const filename = `libratamentum-cadangan-${new Date().toISOString().slice(0, 10)}.json`;
       const handle = await getFolder("backup");
       let savedToFolder = false;
       if (handle) {
@@ -136,7 +136,7 @@ export function LibraryScreen() {
   return (
     <div className="page page--wide">
       <TopBar
-        title={mode === "desktop" ? "Pustaka" : "Tinta"}
+        title={mode === "desktop" ? "Pustaka" : "Libratamentum"}
         subtitle={mode === "desktop" ? `${data.books.length} buku · ${formatNumber(activeChapters.length)} naskah` : "Pustaka"}
         actions={
           <>

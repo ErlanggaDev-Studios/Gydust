@@ -4,7 +4,7 @@
 Jalankan dari akar repo setelah paket dibangun:
   python3 android/fontpacks/make_previews.py
 
-Skrip membaca android/fontpacks/packs/*.tintafont, mengambil huruf pertama tiap
+Skrip membaca android/fontpacks/packs/*.libratamentumfont, mengambil huruf pertama tiap
 paket, lalu memotongnya ke karakter Latin dasar. Hasilnya ditulis ke
 android/app/src/main/assets/fontpacks/<kunci>-preview.ttf (sekitar 10-20 KB per
 berkas) dan ikut di-commit.
@@ -58,7 +58,7 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     total = 0
     for key in PACKS:
-        source = packs / f"{key}.tintafont"
+        source = packs / f"{key}.libratamentumfont"
         with zipfile.ZipFile(source) as zf:
             manifest = json.loads(zf.read("pack.json"))
             first = manifest["fonts"][0]["key"]

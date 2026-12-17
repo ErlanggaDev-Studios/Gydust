@@ -1,4 +1,4 @@
-/** Router hash kecil untuk semua layar Tinta. */
+/** Router hash kecil untuk semua layar Libratamentum. */
 
 export type Route =
   | { name: "library" }
@@ -13,7 +13,7 @@ export type Route =
   | { name: "fontpacks" }
   | { name: "notfound" };
 
-const ROUTE_EVENT = "tinta:route";
+const ROUTE_EVENT = "libratamentum:route";
 
 export function parseRoute(hash = window.location.hash): Route {
   const clean = hash.replace(/^#\/?/, "");

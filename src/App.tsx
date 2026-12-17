@@ -84,8 +84,8 @@ export default function App() {
         ? data.books.find((book) => book.id === route.id)?.title ?? TITLES[route.name]
         : chapter
           ? chapter.title
-          : TITLES[route.name] ?? "Tinta";
-    document.title = page === "Pustaka" ? "Tinta — menulis tanpa kehilangan" : `${page} — Tinta`;
+          : TITLES[route.name] ?? "Libratamentum";
+    document.title = page === "Pustaka" ? "Libratamentum — menulis tanpa kehilangan" : `${page} — Libratamentum`;
   }, [route, data.books, data.chapters]);
 
   // Selesaikan pengalihan OAuth Google Drive / Dropbox bila halaman dibuka dengan ?code=...
@@ -93,7 +93,7 @@ export default function App() {
     if (oauthHandled.current) return;
     oauthHandled.current = true;
     const params = new URLSearchParams(window.location.search);
-    if (!params.get("code") || !params.get("state") || !sessionStorage.getItem("tinta.oauth")) return;
+    if (!params.get("code") || !params.get("state") || !sessionStorage.getItem("libratamentum.oauth")) return;
     completeOAuth(getData().settings.sync, updateSync)
       .then((provider) => {
         if (provider) {
@@ -165,7 +165,7 @@ export default function App() {
     const timer = window.setTimeout(async () => {
       const current = getData();
       if (!current.settings.autoBackup || !current.settings.backupFolder) return;
-      const written = await writeToFolder("backup", "tinta-cadangan.json", exportJson(current));
+      const written = await writeToFolder("backup", "libratamentum-cadangan.json", exportJson(current));
       if (written) {
         lastBackupRef.current = key;
         updateSettings({ lastBackupAt: Date.now(), backupDocUri: written });
@@ -181,7 +181,7 @@ export default function App() {
       const key = backupKey(current);
       if (key === lastBackupRef.current) return;
       lastBackupRef.current = key;
-      void writeToFolder("backup", "tinta-cadangan.json", exportJson(current)).then((written) => {
+      void writeToFolder("backup", "libratamentum-cadangan.json", exportJson(current)).then((written) => {
         if (written) updateSettings({ lastBackupAt: Date.now(), backupDocUri: written });
       });
     };

@@ -1,6 +1,6 @@
 /**
- * Penyimpanan lokal Tinta untuk web (localStorage `tinta.v1`), dengan aksi
- * yang sama dengan TintaStore di Android: buku, bagian, bab, riwayat versi,
+ * Penyimpanan lokal Libratamentum untuk web (localStorage `libratamentum.v1`), dengan aksi
+ * yang sama dengan LibratamentumStore di Android: buku, bagian, bab, riwayat versi,
  * statistik harian, frasa, impor/pulihkan, dan penggabungan sinkronisasi.
  */
 

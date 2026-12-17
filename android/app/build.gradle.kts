@@ -26,11 +26,11 @@ if (signingStoreFile != null) {
 }
 
 android {
-    namespace = "id.tinta.app"
+    namespace = "id.libratamentum.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "id.tinta.app"
+        applicationId = "id.libratamentum.app"
         minSdk = 26
         targetSdk = 35
         versionCode = 14

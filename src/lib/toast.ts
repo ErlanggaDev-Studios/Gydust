@@ -13,8 +13,8 @@ export interface SnackbarPayload {
   tone?: ToastTone;
 }
 
-export const TOAST_EVENT = "tinta:toast";
-export const SNACKBAR_EVENT = "tinta:snackbar";
+export const TOAST_EVENT = "libratamentum:toast";
+export const SNACKBAR_EVENT = "libratamentum:snackbar";
 
 export function toast(message: string, tone: ToastTone = "info"): void {
   window.dispatchEvent(

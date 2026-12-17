@@ -25,7 +25,7 @@ export function BookCover({ title, cover, coverImage, size = "md", className = "
         <>
           <span className="cover-title">{title.trim() || "Tanpa judul"}</span>
           <span className="cover-mark" style={{ background: palette.accent }} aria-hidden="true" />
-          <span className="cover-brand">tinta</span>
+          <span className="cover-brand">libratamentum</span>
         </>
       )}
     </div>

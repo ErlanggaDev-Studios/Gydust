@@ -1,4 +1,4 @@
-# Test plan — Tinta
+# Test plan — Libratamentum
 
 Tested clone only. The original app was not automated, loaded behind a login, scraped or
 hammered. Status: **pass** = reproduced in the browser during this build; **not run** =

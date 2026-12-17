@@ -13,8 +13,8 @@ TXT, MD, HTML, PNG, dan print-PDF. DOCX dan EPUB tertulis **missing** di
 | area | file | isi |
 | --- | --- | --- |
 | model | `data/Models.kt` | Book, Volume, Chapter, Snapshot, DayStat, Settings, AppData |
-| simpan | `data/TintaStore.kt` | JSON atomik, `StateFlow`, 400 ms debounce, snapshot 40/bab |
-| navigasi | `ui/TintaApp.kt` | 8 rute: library, book, editor, history, search, stats, settings, trash |
+| simpan | `data/LibratamentumStore.kt` | JSON atomik, `StateFlow`, 400 ms debounce, snapshot 40/bab |
+| navigasi | `ui/LibratamentumApp.kt` | 8 rute: library, book, editor, history, search, stats, settings, trash |
 | editor | `ui/screens/EditorScreen.kt` | autosave 550 ms, Markdown visual, format bar, frasa, pratinjau, mode fokus, bagikan teks, ekspor MD |
 | Markdown | `ui/editor/MarkdownEditing.kt` | parser rentang + visual transform + toggle inline/blok |
 | pratinjau | `ui/components/Markdown.kt` | render Compose: heading, kutipan, daftar, aturan |
@@ -34,7 +34,7 @@ Urut dari yang sudah setengah jadi sampai yang belum ada sama sekali.
 | --- | --- | --- |
 | `Text.escapeHtml` | `util/Text.kt:51` | siap untuk ekspor HTML, belum dipanggil |
 | `Text.dayKey(time)` | `util/Text.kt:19` | parameter `time` diabaikan; selalu tanggal hari ini |
-| `TintaStore.removePhrase` | `data/TintaStore.kt:407` | hapus frasa tidak punya tombol di UI |
+| `LibratamentumStore.removePhrase` | `data/LibratamentumStore.kt:407` | hapus frasa tidak punya tombol di UI |
 | `RoundAction`, `Dot`, `RowLabel` | `ui/components/Ui.kt:308,333,344` | komponen aksi bulat, titik sampul, label baris; tidak dipakai |
 
 `RoundAction` dan `Dot` cocok untuk bilah ekspor dan pemilih sampul. Jangan dihapus dulu.
@@ -46,7 +46,7 @@ Urut dari yang sudah setengah jadi sampai yang belum ada sama sekali.
 | MD | ada (per bab) | perlu ekspor per buku dan per pustaka |
 | TXT | belum | buang penanda Markdown |
 | HTML | belum | butuh markdown → HTML; `escapeHtml` sudah ada |
-| PNG | belum | `Bitmap` + `Canvas` + `StaticLayout`, warna tema dari `TintaColors` |
+| PNG | belum | `Bitmap` + `Canvas` + `StaticLayout`, warna tema dari `LibratamentumColors` |
 | PDF | belum | `android.graphics.pdf.PdfDocument`, A4, nomor halaman; tanpa library |
 | DOCX | belum | zip OOXML minimal: `[Content_Types].xml`, `_rels`, `word/document.xml` |
 | EPUB 3 | belum | zip: `mimetype` (stored), `container.xml`, `content.opf`, `nav.xhtml`, xhtml |
@@ -85,7 +85,7 @@ sesuai aturan proyek (tanpa jaringan, APK kecil).
 
 ## 3. Tempat penempatan yang disarankan
 
-### 3.1 Paket baru `id.tinta.app.export/`
+### 3.1 Paket baru `id.libratamentum.app.export/`
 
 Satu paket, satu tugas per file. Layar tidak menyimpan logika format.
 
@@ -126,7 +126,7 @@ di layar + `exportBody` state) tidak bisa menampung tujuh MIME.
 
 ### 3.4 Model dan store
 
-`Settings` dapat field baru dengan nilai bawaan supaya `tinta.json` lama tetap terbaca
+`Settings` dapat field baru dengan nilai bawaan supaya `libratamentum.json` lama tetap terbaca
 (`ignoreUnknownKeys` dan `encodeDefaults` sudah aktif, jadi aman):
 
 ```
@@ -136,7 +136,7 @@ typewriter: Boolean = false
 rulings: Boolean = false
 ```
 
-`TintaStore` dapat aksi baru: `reorderChapters(bookId, ids)`, `reorderVolumes(bookId, ids)`,
+`LibratamentumStore` dapat aksi baru: `reorderChapters(bookId, ids)`, `reorderVolumes(bookId, ids)`,
 `renameVolume(bookId, volumeId, title)`, `emptyTrash()`, `moveChapterToBook(id, bookId, volumeId?)`.
 `Snapshot` dapat `title: String = ""` agar restore mengembalikan judul.
 
@@ -248,4 +248,4 @@ di mesin ini; CI menandatangani dengan keystore dari secret).
 - PDF panjang bisa memakan RAM. Tulis halaman per halaman, jangan satu bitmap besar.
 - Emulator tidak tersedia di lingkungan ini, jadi dialog SAF dan hasil berkas hanya bisa
   diverifikasi di perangkat lewat smoke test.
-- Nama "Tinta" belum lolos cek merek (`replica/brand.md`); tidak berubah karena rencana ini.
+- Nama "Libratamentum" belum lolos cek merek (`replica/brand.md`); tidak berubah karena rencana ini.

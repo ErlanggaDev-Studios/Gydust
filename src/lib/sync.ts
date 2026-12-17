@@ -19,7 +19,7 @@ export const PROVIDERS: ProviderInfo[] = [
   { key: "off", label: "Nonaktif", description: "Pilih penyedia untuk mulai menyinkronkan." },
   { key: "webdav", label: "WebDAV", description: "Satu berkas di server Nextcloud, Synology, atau WebDAV lain." },
   { key: "drive", label: "Google Drive", description: "Folder aplikasi tersembunyi di Google Drive milikmu." },
-  { key: "dropbox", label: "Dropbox", description: "Satu berkas /tinta.json di Dropbox milikmu." },
+  { key: "dropbox", label: "Dropbox", description: "Satu berkas /libratamentum.json di Dropbox milikmu." },
   { key: "github", label: "GitHub", description: "Commit diam-diam ke satu repo privat." },
   { key: "lan", label: "Jaringan lokal", description: "Ponsel dan perangkat lain di Wi-Fi yang sama, tanpa internet." },
 ];
@@ -34,8 +34,8 @@ export function providerLabel(key: SyncProviderKey): string {
   return providerInfo(key).label;
 }
 
-export const FILE_NAME = "tinta.json";
-export const GITHUB_MESSAGE = "Tinta: sinkronkan pustaka";
+export const FILE_NAME = "libratamentum.json";
+export const GITHUB_MESSAGE = "Libratamentum: sinkronkan pustaka";
 
 export class SyncError extends Error {}
 
@@ -55,7 +55,7 @@ function repoPath(value: string): string {
   const repo = value.trim().replace(/^\/+|\/+$/g, "");
   const parts = repo.split("/");
   if (parts.length !== 2 || parts.some((part) => part.trim() === "")) {
-    throw new SyncError("Isi repo dengan bentuk pemilik/nama, misalnya namamu/tinta-cadangan.");
+    throw new SyncError("Isi repo dengan bentuk pemilik/nama, misalnya namamu/libratamentum-cadangan.");
   }
   return repo;
 }
@@ -157,7 +157,7 @@ async function githubDownload(sync: SyncSettings): Promise<string | null> {
   if (!response.ok) await describeFailure(response, "Unduh dari GitHub");
   const root = (await response.json()) as unknown;
   if (Array.isArray(root)) {
-    throw new SyncError("Path di repo menunjuk folder, bukan berkas. Isi dengan tinta.json.");
+    throw new SyncError("Path di repo menunjuk folder, bukan berkas. Isi dengan libratamentum.json.");
   }
   const object = root as Record<string, unknown>;
   const content = typeof object.content === "string" ? object.content : "";
@@ -245,7 +245,7 @@ async function codeChallenge(verifier: string): Promise<string> {
   return base64Url(new Uint8Array(digest));
 }
 
-const OAUTH_STORAGE = "tinta.oauth";
+const OAUTH_STORAGE = "libratamentum.oauth";
 
 export async function startOAuth(provider: "drive" | "dropbox", sync: SyncSettings): Promise<void> {
   if (!sync.clientId.trim()) throw new SyncError("Isi Client ID / App key dulu.");
@@ -446,7 +446,7 @@ async function driveUpload(
   text: string,
 ): Promise<void> {
   const old = await driveIds(sync, updateSync);
-  const boundary = `tinta${Date.now()}`;
+  const boundary = `libratamentum${Date.now()}`;
   const metadata = JSON.stringify({ name: FILE_NAME, parents: ["appDataFolder"] });
   const body =
     `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n` +

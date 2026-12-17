@@ -1,5 +1,5 @@
 /**
- * Cadangan Tinta untuk web: baca cadangan Android (skema 2) dan cadangan web
+ * Cadangan Libratamentum untuk web: baca cadangan Android (skema 2) dan cadangan web
  * lama (`docs`), ekspor JSON tanpa rahasia, serta gabung tanpa menghapus tulisan
  * (port Merge.kt dan StoreBackup.kt).
  */
@@ -82,7 +82,7 @@ function normalizeSync(value: unknown): SyncSettings {
     webdavUser: text(raw.webdavUser) ?? "",
     webdavPassword: text(raw.webdavPassword) ?? "",
     githubRepo: text(raw.githubRepo) ?? "",
-    githubPath: text(raw.githubPath) ?? "tinta.json",
+    githubPath: text(raw.githubPath) ?? "libratamentum.json",
     githubBranch: text(raw.githubBranch) || "main",
     githubToken: text(raw.githubToken) ?? "",
     clientId: text(raw.clientId) ?? "",
@@ -326,7 +326,7 @@ export function parseBackup(rawText: string): AppData {
   if (Array.isArray(parsed.chapters)) {
     const schema = num(parsed.schema);
     if (schema < 1 || schema > SCHEMA_VERSION) {
-      throw new Error("Cadangan ini berasal dari versi Tinta yang lebih baru. Perbarui aplikasi dulu.");
+      throw new Error("Cadangan ini berasal dari versi Libratamentum yang lebih baru. Perbarui aplikasi dulu.");
     }
     const books = items(parsed.books)
       .map((item) => normalizeBook(item, now))
@@ -357,7 +357,7 @@ export function parseBackup(rawText: string): AppData {
     };
   }
   if (Array.isArray(parsed.docs)) return fromWebBackup(parsed, now);
-  throw new Error("Berkas ini bukan cadangan Tinta.");
+  throw new Error("Berkas ini bukan cadangan Libratamentum.");
 }
 
 /** JSON cadangan resmi: tanpa kata sandi/token dan tanpa penanda naskah terakhir. */

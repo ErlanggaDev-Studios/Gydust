@@ -1,4 +1,4 @@
-# Build log — Tinta
+# Build log — Libratamentum
 
 Date: 2026-11-15. Build target: static web app (single-file artifact + source).
 

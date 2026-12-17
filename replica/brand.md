@@ -1,15 +1,15 @@
-# Brand — Tinta
+# Brand — Libratamentum
 
 The original name, wordmark, palette, assets and voice are not shipped. This is a working
 rebrand for the clean-room web rebuild.
 
 ## Name
 
-**Tinta** — Indonesian for ink. Short, pronounceable, directly tied to writing, and not a
+**Libratamentum** — Indonesian for ink. Short, pronounceable, directly tied to writing, and not a
 pun on the original name.
 
-Candidates considered: **Tinta**, Larik, Aksara, Kertas, Jeda, Rangkai, Pena, Lembar.
-Cut to five: Tinta, Larik, Aksara, Kertas, Jeda. Chosen for meaning, brevity and a mark that
+Candidates considered: **Libratamentum**, Larik, Aksara, Kertas, Jeda, Rangkai, Pena, Lembar.
+Cut to five: Libratamentum, Larik, Aksara, Kertas, Jeda. Chosen for meaning, brevity and a mark that
 can be drawn as a single ink drop.
 
 ### Checks — to run honestly
@@ -22,13 +22,13 @@ These are screening checks, not legal clearance, and **none were executed in thi
 | EU trademark | euipo.europa.eu / TMview | to run |
 | Canada | ised-isde.canada.ca | to run |
 | global | WIPO Global Brand Database | to run |
-| domain | registrar / `whois tinta.app` etc. | to run |
+| domain | registrar / `whois libratamentum.app` etc. | to run |
 | App Store / Play exact name | both stores | to run |
-| handles @tinta | X, Instagram, TikTok, GitHub | to run |
-| web "Tinta + writing app" | search | to run |
+| handles @libratamentum | X, Instagram, TikTok, GitHub | to run |
+| web "Libratamentum + writing app" | search | to run |
 | trademark lawyer before spending money | — | recommended |
 
-Do not launch the name until those rows are filled in. "Tinta" is a common word and many
+Do not launch the name until those rows are filled in. "Libratamentum" is a common word and many
 writing-adjacent products may use it; the screening is mandatory.
 
 ## Palette
@@ -45,7 +45,7 @@ Different colour family from the original's blue: warm paper and deep **teal**.
 
 - Idea: a drop of ink that doubles as a nib; one shape, one small breathing stroke.
 - Mark type: app-icon symbol (liquid drop in a rounded square) plus the lowercase wordmark
-  **tinta** set in Newsreader.
+  **libratamentum** set in Newsreader.
 - Must work at 16 px favicon and 1024 px app icon, in one colour, on paper and on night ink.
 - Deliverables: SVG mark + wordmark, 1024×1024 icon without transparency, favicon set,
   1200×630 social image.

@@ -1,4 +1,4 @@
-# INDEX.md — peta kode Tinta (Android + web)
+# INDEX.md — peta kode Libratamentum (Android + web)
 
 Peta ini membantu menemukan file dan fungsi yang perlu diubah. Setiap perubahan
 kode atau pemindahan file **wajib** memperbarui peta ini (lihat `RULE.md`).
@@ -7,48 +7,48 @@ kode atau pemindahan file **wajib** memperbarui peta ini (lihat `RULE.md`).
 
 | Mau ubah apa | File | Fungsi / simbol utama |
 |---|---|---|
-| State aplikasi, muat/simpan JSON, migrasi skema | `android/app/src/main/java/id/tinta/app/data/TintaStore.kt` | `TintaStore`, `load`, `saveNow`, `update`, `migrate`, `flush` |
-| Operasi buku, sampul, bagian/volume | `android/app/src/main/java/id/tinta/app/data/StoreBooks.kt` | `StoreBooks.createBook`, `updateBook`, `setBookCover`, `addVolume`, `renameVolume`, `deleteVolume`, `restoreBookSnapshot` |
-| Operasi bab: buat, ubah, pindah, urut, duplikat, sampah | `android/app/src/main/java/id/tinta/app/data/StoreChapters.kt` | `StoreChapters.createChapter`, `updateChapterBody`, `moveChapter`, `reorderChapters`, `duplicateChapter`, `deleteChapter`, `restoreChapter`, `openChapter` |
-| Snapshot, pulihkan versi, ganti teks massal | `android/app/src/main/java/id/tinta/app/data/StoreSnapshots.kt` | `StoreSnapshots.snapshotIfChanged`, `manualSnapshot`, `restoreSnapshot`, `replaceAll`, `undoReplace` |
-| Profil penulis, setelan, frasa cepat, nama penulis | `android/app/src/main/java/id/tinta/app/data/StoreSettings.kt` | `StoreSettings.updateProfile`, `updateSettings`, `addPhrase`, `removePhrase`, `authorFor` |
-| Statistik kata harian | `android/app/src/main/java/id/tinta/app/data/StoreStats.kt` | `StoreStats.addWords` |
-| Cadangan JSON, cadangan otomatis, sinkronisasi, reset | `android/app/src/main/java/id/tinta/app/data/StoreBackup.kt` | `StoreBackup.exportJson`, `importJson`, `backupNow`, `backupFresh`, `applySyncJson`, `resetAll` |
-| Layar buku dan state-nya | `android/app/src/main/java/id/tinta/app/ui/screens/BookScreen.kt` | `BookScreen` |
-| Isi daftar buku (header, bagian, bab) | `android/app/src/main/java/id/tinta/app/ui/screens/BookContent.kt` | `BookContent` |
-| Bilah atas dan menu buku | `android/app/src/main/java/id/tinta/app/ui/screens/BookTopBar.kt` | `BookTopBar` |
-| Header bagian dan baris bab | `android/app/src/main/java/id/tinta/app/ui/screens/BookSections.kt` | `StructureEntry`, `structureEntries`, `SectionHeader`, `ChapterRow`, `SecondaryAddButton` |
-| Dialog bab/bagian buku | `android/app/src/main/java/id/tinta/app/ui/screens/BookChapterDialogs.kt` | `AddChapterDialog`, `AuthorDialog`, `AddVolumeDialog`, `RenameVolumeDialog` |
-| Dialog pindah bab/buku | `android/app/src/main/java/id/tinta/app/ui/screens/BookMoveDialogs.kt` | `MoveChapterDialog`, `MoveToBookDialog` |
-| Layar pustaka dan state-nya | `android/app/src/main/java/id/tinta/app/ui/screens/LibraryScreen.kt` | `LibraryScreen` |
-| Daftar pustaka dan footer | `android/app/src/main/java/id/tinta/app/ui/screens/LibraryList.kt` | `LibraryList` |
-| Kartu pengingat cadangan, lanjutkan, baris buku | `android/app/src/main/java/id/tinta/app/ui/screens/LibraryCards.kt` | `BackupReminderCard`, `ResumeCard`, `BookRow` |
-| Dialog buku baru/ubah dan sampul | `android/app/src/main/java/id/tinta/app/ui/screens/LibraryBookDialog.kt` | `BookEditorDialog`, `CoverPickRow`, `decodeCover`, `parseTags` |
-| Layar setelan dan state-nya | `android/app/src/main/java/id/tinta/app/ui/screens/SettingsScreen.kt` | `SettingsScreen` |
-| Bagian profil penulis | `android/app/src/main/java/id/tinta/app/ui/screens/SettingsProfileSection.kt` | `settingsProfileSection` |
-| Bagian tampilan dan frasa cepat | `android/app/src/main/java/id/tinta/app/ui/screens/SettingsAppearanceSection.kt` | `settingsAppearanceSection` |
-| Bagian huruf ekspor | `android/app/src/main/java/id/tinta/app/ui/screens/SettingsFontSection.kt` | `settingsFontSection` |
-| Bagian data, cadangan, sampah | `android/app/src/main/java/id/tinta/app/ui/screens/SettingsDataSection.kt` | `settingsDataSection` |
-| Bagian sinkronisasi, folder ekspor, zona bahaya, tentang | `android/app/src/main/java/id/tinta/app/ui/screens/SettingsMoreSection.kt` | `settingsMoreSection` |
-| Komponen kecil setelan | `android/app/src/main/java/id/tinta/app/ui/screens/SettingsComponents.kt` | `SettingCard`, `SettingSlider`, `SettingSwitch`, `SettingsSectionLabel`, `LinkRow`, `filterChipColors` |
-| Animasi masuk dan scroll-reveal Android | `android/app/src/main/java/id/tinta/app/ui/components/Motion.kt` | `Modifier.entrance`, `entranceAlpha`, `revealExitAlpha`, `isRevealVisible`, `rememberEntranceGate`, `rememberMotionEnabled` |
-| Lembar ekspor dan state-nya | `android/app/src/main/java/id/tinta/app/ui/components/ExportSheet.kt` | `ExportSheet` |
-| Langkah pilih format ekspor | `android/app/src/main/java/id/tinta/app/ui/components/ExportFormatStep.kt` | `ExportFormatStep`, `ExportRow`, `ExportFormat.icon`, `TintaColors.toExportTheme` |
-| Langkah pilih huruf ekspor | `android/app/src/main/java/id/tinta/app/ui/components/ExportFontStep.kt` | `FontStep`, `FontRow` |
-| Dialog bantuan/tip ekspor | `android/app/src/main/java/id/tinta/app/ui/components/ExportDialogs.kt` | `ExportTipDialog`, `HelpDialog` |
-| Bilah atas dan tombol ikon | `android/app/src/main/java/id/tinta/app/ui/components/TopBar.kt` | `TintaTopBar`, `IconAction` |
-| Tombol utama/sekunder/berbahaya | `android/app/src/main/java/id/tinta/app/ui/components/Buttons.kt` | `PrimaryButton`, `SecondaryButton`, `DangerButton`, `DONE_MILLIS` |
-| Kolom teks | `android/app/src/main/java/id/tinta/app/ui/components/TextFields.kt` | `TintaTextField` |
-| Penghitung angka dan teks berganti | `android/app/src/main/java/id/tinta/app/ui/components/Counters.kt` | `AnimatedCount`, `SwapText` |
-| Sampul, tag, tombol bulat, label | `android/app/src/main/java/id/tinta/app/ui/components/Covers.kt` | `BookCover`, `CoverArt`, `TagPill`, `RoundAction`, `Dot`, `RowLabel` |
-| Snackbar urungkan, getaran, panel kosong | `android/app/src/main/java/id/tinta/app/ui/components/Feedback.kt` | `UndoSnackbar`, `ShakeBox`, `EmptyPanel` |
-| Dialog konfirmasi | `android/app/src/main/java/id/tinta/app/ui/components/Dialogs.kt` | `ConfirmDialog`, `TypeToConfirmDialog` |
+| State aplikasi, muat/simpan JSON, migrasi skema | `android/app/src/main/java/id/libratamentum/app/data/LibratamentumStore.kt` | `LibratamentumStore`, `load`, `saveNow`, `update`, `migrate`, `flush` |
+| Operasi buku, sampul, bagian/volume | `android/app/src/main/java/id/libratamentum/app/data/StoreBooks.kt` | `StoreBooks.createBook`, `updateBook`, `setBookCover`, `addVolume`, `renameVolume`, `deleteVolume`, `restoreBookSnapshot` |
+| Operasi bab: buat, ubah, pindah, urut, duplikat, sampah | `android/app/src/main/java/id/libratamentum/app/data/StoreChapters.kt` | `StoreChapters.createChapter`, `updateChapterBody`, `moveChapter`, `reorderChapters`, `duplicateChapter`, `deleteChapter`, `restoreChapter`, `openChapter` |
+| Snapshot, pulihkan versi, ganti teks massal | `android/app/src/main/java/id/libratamentum/app/data/StoreSnapshots.kt` | `StoreSnapshots.snapshotIfChanged`, `manualSnapshot`, `restoreSnapshot`, `replaceAll`, `undoReplace` |
+| Profil penulis, setelan, frasa cepat, nama penulis | `android/app/src/main/java/id/libratamentum/app/data/StoreSettings.kt` | `StoreSettings.updateProfile`, `updateSettings`, `addPhrase`, `removePhrase`, `authorFor` |
+| Statistik kata harian | `android/app/src/main/java/id/libratamentum/app/data/StoreStats.kt` | `StoreStats.addWords` |
+| Cadangan JSON, cadangan otomatis, sinkronisasi, reset | `android/app/src/main/java/id/libratamentum/app/data/StoreBackup.kt` | `StoreBackup.exportJson`, `importJson`, `backupNow`, `backupFresh`, `applySyncJson`, `resetAll` |
+| Layar buku dan state-nya | `android/app/src/main/java/id/libratamentum/app/ui/screens/BookScreen.kt` | `BookScreen` |
+| Isi daftar buku (header, bagian, bab) | `android/app/src/main/java/id/libratamentum/app/ui/screens/BookContent.kt` | `BookContent` |
+| Bilah atas dan menu buku | `android/app/src/main/java/id/libratamentum/app/ui/screens/BookTopBar.kt` | `BookTopBar` |
+| Header bagian dan baris bab | `android/app/src/main/java/id/libratamentum/app/ui/screens/BookSections.kt` | `StructureEntry`, `structureEntries`, `SectionHeader`, `ChapterRow`, `SecondaryAddButton` |
+| Dialog bab/bagian buku | `android/app/src/main/java/id/libratamentum/app/ui/screens/BookChapterDialogs.kt` | `AddChapterDialog`, `AuthorDialog`, `AddVolumeDialog`, `RenameVolumeDialog` |
+| Dialog pindah bab/buku | `android/app/src/main/java/id/libratamentum/app/ui/screens/BookMoveDialogs.kt` | `MoveChapterDialog`, `MoveToBookDialog` |
+| Layar pustaka dan state-nya | `android/app/src/main/java/id/libratamentum/app/ui/screens/LibraryScreen.kt` | `LibraryScreen` |
+| Daftar pustaka dan footer | `android/app/src/main/java/id/libratamentum/app/ui/screens/LibraryList.kt` | `LibraryList` |
+| Kartu pengingat cadangan, lanjutkan, baris buku | `android/app/src/main/java/id/libratamentum/app/ui/screens/LibraryCards.kt` | `BackupReminderCard`, `ResumeCard`, `BookRow` |
+| Dialog buku baru/ubah dan sampul | `android/app/src/main/java/id/libratamentum/app/ui/screens/LibraryBookDialog.kt` | `BookEditorDialog`, `CoverPickRow`, `decodeCover`, `parseTags` |
+| Layar setelan dan state-nya | `android/app/src/main/java/id/libratamentum/app/ui/screens/SettingsScreen.kt` | `SettingsScreen` |
+| Bagian profil penulis | `android/app/src/main/java/id/libratamentum/app/ui/screens/SettingsProfileSection.kt` | `settingsProfileSection` |
+| Bagian tampilan dan frasa cepat | `android/app/src/main/java/id/libratamentum/app/ui/screens/SettingsAppearanceSection.kt` | `settingsAppearanceSection` |
+| Bagian huruf ekspor | `android/app/src/main/java/id/libratamentum/app/ui/screens/SettingsFontSection.kt` | `settingsFontSection` |
+| Bagian data, cadangan, sampah | `android/app/src/main/java/id/libratamentum/app/ui/screens/SettingsDataSection.kt` | `settingsDataSection` |
+| Bagian sinkronisasi, folder ekspor, zona bahaya, tentang | `android/app/src/main/java/id/libratamentum/app/ui/screens/SettingsMoreSection.kt` | `settingsMoreSection` |
+| Komponen kecil setelan | `android/app/src/main/java/id/libratamentum/app/ui/screens/SettingsComponents.kt` | `SettingCard`, `SettingSlider`, `SettingSwitch`, `SettingsSectionLabel`, `LinkRow`, `filterChipColors` |
+| Animasi masuk dan scroll-reveal Android | `android/app/src/main/java/id/libratamentum/app/ui/components/Motion.kt` | `Modifier.entrance`, `entranceAlpha`, `revealExitAlpha`, `isRevealVisible`, `rememberEntranceGate`, `rememberMotionEnabled` |
+| Lembar ekspor dan state-nya | `android/app/src/main/java/id/libratamentum/app/ui/components/ExportSheet.kt` | `ExportSheet` |
+| Langkah pilih format ekspor | `android/app/src/main/java/id/libratamentum/app/ui/components/ExportFormatStep.kt` | `ExportFormatStep`, `ExportRow`, `ExportFormat.icon`, `LibratamentumColors.toExportTheme` |
+| Langkah pilih huruf ekspor | `android/app/src/main/java/id/libratamentum/app/ui/components/ExportFontStep.kt` | `FontStep`, `FontRow` |
+| Dialog bantuan/tip ekspor | `android/app/src/main/java/id/libratamentum/app/ui/components/ExportDialogs.kt` | `ExportTipDialog`, `HelpDialog` |
+| Bilah atas dan tombol ikon | `android/app/src/main/java/id/libratamentum/app/ui/components/TopBar.kt` | `LibratamentumTopBar`, `IconAction` |
+| Tombol utama/sekunder/berbahaya | `android/app/src/main/java/id/libratamentum/app/ui/components/Buttons.kt` | `PrimaryButton`, `SecondaryButton`, `DangerButton`, `DONE_MILLIS` |
+| Kolom teks | `android/app/src/main/java/id/libratamentum/app/ui/components/TextFields.kt` | `LibratamentumTextField` |
+| Penghitung angka dan teks berganti | `android/app/src/main/java/id/libratamentum/app/ui/components/Counters.kt` | `AnimatedCount`, `SwapText` |
+| Sampul, tag, tombol bulat, label | `android/app/src/main/java/id/libratamentum/app/ui/components/Covers.kt` | `BookCover`, `CoverArt`, `TagPill`, `RoundAction`, `Dot`, `RowLabel` |
+| Snackbar urungkan, getaran, panel kosong | `android/app/src/main/java/id/libratamentum/app/ui/components/Feedback.kt` | `UndoSnackbar`, `ShakeBox`, `EmptyPanel` |
+| Dialog konfirmasi | `android/app/src/main/java/id/libratamentum/app/ui/components/Dialogs.kt` | `ConfirmDialog`, `TypeToConfirmDialog` |
 
 ## Lokasi lama → baru
 
 | Lama | Baru |
 |---|---|
-| `data/TintaStore.kt` (bagian state, buku, bab, snapshot, setelan, statistik, cadangan) | `data/TintaStore.kt` (inti + facade), `data/StoreBooks.kt`, `data/StoreChapters.kt`, `data/StoreSnapshots.kt`, `data/StoreSettings.kt`, `data/StoreStats.kt`, `data/StoreBackup.kt` |
+| `data/LibratamentumStore.kt` (bagian state, buku, bab, snapshot, setelan, statistik, cadangan) | `data/LibratamentumStore.kt` (inti + facade), `data/StoreBooks.kt`, `data/StoreChapters.kt`, `data/StoreSnapshots.kt`, `data/StoreSettings.kt`, `data/StoreStats.kt`, `data/StoreBackup.kt` |
 | `ui/components/Ui.kt` | `ui/components/TopBar.kt`, `Buttons.kt`, `TextFields.kt`, `Counters.kt`, `Feedback.kt`, `Dialogs.kt`, `Covers.kt` |
 | `ui/screens/BookScreen.kt` (bagian isi, bilah atas, bagian, dialog) | `ui/screens/BookScreen.kt`, `BookContent.kt`, `BookTopBar.kt`, `BookSections.kt`, `BookChapterDialogs.kt`, `BookMoveDialogs.kt` |
 | `ui/screens/LibraryScreen.kt` (bagian daftar, kartu, dialog) | `ui/screens/LibraryScreen.kt`, `LibraryList.kt`, `LibraryCards.kt`, `LibraryBookDialog.kt` |
@@ -100,41 +100,41 @@ kode atau pemindahan file **wajib** memperbarui peta ini (lihat `RULE.md`).
 
 | File | Ringkasan dan batas |
 |---|---|
-| `android/app/src/main/java/id/tinta/app/ui/components/Motion.kt` | `entrance()` tidak lagi menyembunyikan item saat posisi belum diketahui atau deteksi viewport gagal; alpha aman 1 lewat `entranceAlpha`, visibilitas dihitung dari `boundsInWindow` + tinggi jendela, pudar keluar baru nol setelah item melewati atas penuh (`revealExitAlpha`); animasi dilanjutkan bila terputus; batas: hanya gerak, tidak mengubah konten. |
-| `android/app/src/test/java/id/tinta/app/ui/components/MotionVisibilityTest.kt` | Test unit alpha/visibilitas: posisi belum diketahui, animasi mati, pudar keluar, viewport kosong, daftar pendek; batas: logika murni `Motion.kt`. |
+| `android/app/src/main/java/id/libratamentum/app/ui/components/Motion.kt` | `entrance()` tidak lagi menyembunyikan item saat posisi belum diketahui atau deteksi viewport gagal; alpha aman 1 lewat `entranceAlpha`, visibilitas dihitung dari `boundsInWindow` + tinggi jendela, pudar keluar baru nol setelah item melewati atas penuh (`revealExitAlpha`); animasi dilanjutkan bila terputus; batas: hanya gerak, tidak mengubah konten. |
+| `android/app/src/test/java/id/libratamentum/app/ui/components/MotionVisibilityTest.kt` | Test unit alpha/visibilitas: posisi belum diketahui, animasi mati, pudar keluar, viewport kosong, daftar pendek; batas: logika murni `Motion.kt`. |
 | `src/styles/app.css` | Konten `.enter` terlihat secara bawaan; animasi masuk hanya lewat `.is-in` setelah IntersectionObserver menandai item, sehingga tidak ada konten tersembunyi bila observer belum jalan/tidak didukung; batas: hanya gaya gerak. |
 | `src/lib/motion.ts` | Dokumentasi perilaku aman `useScrollReveal` tanpa `reveal-ready` yang menyembunyikan konten; batas: hanya gerak. |
 | `android/app/build.gradle.kts` | `versionCode` 14 dan `versionName` "1.4.4"; batas: hanya konfigurasi build. |
-| `android/app/src/main/java/id/tinta/app/ui/screens/SettingsScreen.kt`, `SettingsMoreSection.kt` | Konstanta `TINTA_VERSION = "1.4.4"` di `SettingsScreen.kt`; teks kartu Tentang memakai konstanta itu; batas: hanya versi tampilan. |
+| `android/app/src/main/java/id/libratamentum/app/ui/screens/SettingsScreen.kt`, `SettingsMoreSection.kt` | Konstanta `LIBRATAMENTUM_VERSION = "1.4.4"` di `SettingsScreen.kt`; teks kartu Tentang memakai konstanta itu; batas: hanya versi tampilan. |
 | `src/screens/Settings.tsx`, `src/components/Shell.tsx` | Teks versi menjadi 1.4.4; batas: hanya teks tampilan. |
-| `package.json`, `package-lock.json`, `.github/workflows/android.yml` | Versi 1.4.4 dan nama arsip sumber `tinta-1.4.4-source.zip`; batas: metadata rilis. |
+| `package.json`, `package-lock.json`, `.github/workflows/android.yml` | Versi 1.4.4 dan nama arsip sumber `libratamentum-1.4.4-source.zip`; batas: metadata rilis. |
 
 ## Perubahan 1.4.3 (Android + web): animasi scroll-reveal
 
 | File | Ringkasan dan batas |
 |---|---|
-| `android/app/src/main/java/id/tinta/app/ui/components/Motion.kt` | Token gerak baru (`TINTA_ENTER_MIN_MILLIS`–`TINTA_ENTER_MAX_MILLIS` 450–600 ms, `TINTA_EXIT_MILLIS` 200 ms, `TINTA_STAGGER_MILLIS` 28 ms, `TintaEaseExit`); `entrance()` kini scroll-reveal (fade + naik saat masuk viewport, pudar bertahap saat keluar lewat atas, memakai `boundsInParent` + `graphicsLayer`, tanpa recomposition per frame, tetap menghormati `ANIMATOR_DURATION_SCALE=0`); `rememberEntranceGate`, `dialogEntrance`, `GrowFromBottom` memakai durasi lebih panjang; batas: hanya gerak, tidak mengubah konten. |
-| `android/app/src/main/java/id/tinta/app/ui/screens/SettingsMoreSection.kt` | Teks versi kartu Tentang menjadi "Tinta 1.4.3"; batas: hanya teks tampilan. |
+| `android/app/src/main/java/id/libratamentum/app/ui/components/Motion.kt` | Token gerak baru (`LIBRATAMENTUM_ENTER_MIN_MILLIS`–`LIBRATAMENTUM_ENTER_MAX_MILLIS` 450–600 ms, `LIBRATAMENTUM_EXIT_MILLIS` 200 ms, `LIBRATAMENTUM_STAGGER_MILLIS` 28 ms, `LibratamentumEaseExit`); `entrance()` kini scroll-reveal (fade + naik saat masuk viewport, pudar bertahap saat keluar lewat atas, memakai `boundsInParent` + `graphicsLayer`, tanpa recomposition per frame, tetap menghormati `ANIMATOR_DURATION_SCALE=0`); `rememberEntranceGate`, `dialogEntrance`, `GrowFromBottom` memakai durasi lebih panjang; batas: hanya gerak, tidak mengubah konten. |
+| `android/app/src/main/java/id/libratamentum/app/ui/screens/SettingsMoreSection.kt` | Teks versi kartu Tentang menjadi "Libratamentum 1.4.3"; batas: hanya teks tampilan. |
 | `android/app/build.gradle.kts` | `versionCode` 13 dan `versionName` "1.4.3"; batas: hanya konfigurasi build. |
 | `src/lib/motion.ts` | Token durasi masuk 450–600 ms, keluar 200 ms, stagger 28 ms; `entranceStyle` mengunci durasi; hook baru `useScrollReveal` memakai `IntersectionObserver` (fade + rise + stagger) dan listener scroll pasif rAF untuk pudar bertahap saat keluar lewat atas; menghormati `prefers-reduced-motion`; batas: hanya gerak, bukan tata letak. |
 | `src/App.tsx` | Memanggil `useScrollReveal(route.name)` agar semua elemen `.enter` di layar yang bisa digulir ikut scroll-reveal; batas: hanya orkestrasi gerak. |
 | `src/styles/app.css` | Mengganti animasi `.enter` menjadi transisi scroll-reveal (`.reveal-ready`, `.is-in`, `.is-leaving`, `.is-out`), memanjangkan `fadeIn`, `dialogEnter`, `sheetEnter`, `menuIn`, `toastIn`, dan batang grafik ke 450–560 ms dengan ease-out; fallback `prefers-reduced-motion`; batas: hanya gaya gerak. |
 | `src/styles/tokens.css` | Menambah token `--ease-exit` untuk kurva keluar; batas: variabel saja. |
 | `src/screens/Settings.tsx`, `src/components/Shell.tsx` | Teks versi menjadi 1.4.3; batas: hanya teks tampilan. |
-| `package.json`, `package-lock.json`, `.github/workflows/android.yml` | Versi 1.4.3 dan nama arsip sumber `tinta-1.4.3-source.zip`; batas: metadata rilis. |
+| `package.json`, `package-lock.json`, `.github/workflows/android.yml` | Versi 1.4.3 dan nama arsip sumber `libratamentum-1.4.3-source.zip`; batas: metadata rilis. |
 
 ## Perubahan 1.4.2 (Android)
 
 | File | Ringkasan dan batas |
 |---|---|
 | `android/app/build.gradle.kts` | Naikkan `versionCode` ke 12 dan `versionName` ke "1.4.2"; batas: hanya konfigurasi build, bukan perilaku aplikasi. |
-| `android/app/src/main/java/id/tinta/app/ui/screens/SettingsMoreSection.kt` | Teks versi di kartu Tentang menjadi "Tinta 1.4.2"; batas: hanya teks tampilan, logika setelan tidak berubah. |
-| `.github/workflows/android.yml` | Nama arsip sumber menjadi `tinta-1.4.2-source.zip`; batas: hanya CI rilis, tidak memengaruhi aplikasi. |
+| `android/app/src/main/java/id/libratamentum/app/ui/screens/SettingsMoreSection.kt` | Teks versi di kartu Tentang menjadi "Libratamentum 1.4.2"; batas: hanya teks tampilan, logika setelan tidak berubah. |
+| `.github/workflows/android.yml` | Nama arsip sumber menjadi `libratamentum-1.4.2-source.zip`; batas: hanya CI rilis, tidak memengaruhi aplikasi. |
 
 ## Peta web (`src/` dan aset) — Tahap 4
 
 Web sekarang memakai model data skema 2 yang sama dengan Android 1.4.1+, disimpan di
-`localStorage` dengan kunci `tinta.v1`. Tiga jenis tampilan (`phone`, `desktop-mobile`,
+`localStorage` dengan kunci `libratamentum.v1`. Tiga jenis tampilan (`phone`, `desktop-mobile`,
 `desktop`) dipilih dari lebar viewport dan kemampuan pointer di `src/lib/motion.ts`.
 
 ### Akar dan aset
@@ -145,7 +145,7 @@ Web sekarang memakai model data skema 2 yang sama dengan Android 1.4.1+, disimpa
 | `vite.config.ts` | Konfigurasi Vite + plugin singlefile, base `./`; batas: hanya build web. |
 | `package.json` | Dependensi dan skrip (`dev`, `build`, `typecheck`, `preview`), versi 1.4.4; batas: bukan kode fitur. |
 | `public/fonts/` | 15 TTF bawaan (Literata, Lora, Merriweather, Crimson, Garamond) + lisensi untuk ekspor dan pratinjau; batas: aset huruf, bukan katalog paket. |
-| `public/fontpacks/` | `packs.json`, lima paket `.tintafont`, dan lima pratinjau `*-preview.ttf`; batas: katalog lokal, unduhan memakai URL rilis GitHub. |
+| `public/fontpacks/` | `packs.json`, lima paket `.libratamentumfont`, dan lima pratinjau `*-preview.ttf`; batas: katalog lokal, unduhan memakai URL rilis GitHub. |
 
 ### `src/lib` — logika dan data
 
