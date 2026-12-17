@@ -922,12 +922,15 @@ img {
   margin: 0 0 16px;
 }
 
-/* ---------- Animasi masuk (gerbang per layar) ---------- */
+/* ---------- Animasi masuk + scroll-reveal (gerbang per layar) ----------
+   Elemen .enter diamati useScrollReveal: muncul saat masuk viewport
+   (fade + rise + stagger) dan memudar bertahap saat keluar lewat atas.
+   Tanpa JS atau dengan prefers-reduced-motion, konten tampil statis. */
 
 @keyframes tintaEnter {
   from {
     opacity: 0;
-    transform: translate3d(var(--enter-x, 0px), var(--enter-y, 0px), 0) scale(var(--enter-scale, 1));
+    transform: translate3d(var(--enter-x, 0px), var(--enter-y, 18px), 0) scale(var(--enter-scale, 1));
   }
   to {
     opacity: 1;
@@ -935,8 +938,34 @@ img {
   }
 }
 
-.enter {
-  animation: tintaEnter var(--enter-duration, 0ms) var(--enter-easing, linear) var(--enter-delay, 0ms) both;
+@media (prefers-reduced-motion: no-preference) {
+  .reveal-ready .enter {
+    opacity: 0;
+    transform: translate3d(var(--enter-x, 0px), var(--enter-y, 18px), 0) scale(var(--enter-scale, 1));
+    transition:
+      opacity var(--enter-duration, 560ms) var(--enter-easing, var(--ease-out)) var(--reveal-delay, 0ms),
+      transform var(--enter-duration, 560ms) var(--enter-easing, var(--ease-out)) var(--reveal-delay, 0ms);
+    will-change: opacity, transform;
+  }
+
+  .reveal-ready .enter.is-in {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  .reveal-ready .enter.is-leaving {
+    transition: none;
+    opacity: var(--reveal-exit, 1);
+    transform: translate3d(0, calc((1 - var(--reveal-exit, 1)) * -12px), 0) scale(1);
+  }
+
+  .reveal-ready .enter.is-out {
+    opacity: 0;
+    transform: translate3d(0, -12px, 0) scale(1);
+    transition-duration: 200ms;
+    transition-timing-function: var(--ease-exit);
+    transition-delay: 0ms;
+  }
 }
 
 @keyframes growFromBottom {
@@ -1044,7 +1073,7 @@ img {
   background: rgb(14 11 8 / 0.5);
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
-  animation: fadeIn 160ms ease both;
+  animation: fadeIn 450ms var(--ease-out) both;
 }
 
 .modal {
@@ -1060,7 +1089,7 @@ img {
   box-shadow: var(--shadow-lg);
   overflow: hidden;
   outline: none;
-  animation: dialogEnter 200ms var(--ease-soft) both;
+  animation: dialogEnter 500ms var(--ease-out) both;
 }
 
 .modal--lg {
@@ -1133,7 +1162,7 @@ img {
   max-width: 100%;
   max-height: 88dvh;
   border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
-  animation: sheetEnter 220ms var(--ease-soft) both;
+  animation: sheetEnter 540ms var(--ease-out) both;
 }
 
 .modal-backdrop--sheet {
@@ -1151,7 +1180,7 @@ img {
   max-width: 560px;
   max-height: calc(100dvh - 48px);
   border-radius: var(--radius-xl);
-  animation: dialogEnter 200ms var(--ease-soft) both;
+  animation: dialogEnter 500ms var(--ease-out) both;
 }
 
 [data-display="desktop-mobile"] .modal--sheet {
@@ -1219,7 +1248,7 @@ img {
   border: 1px solid var(--border);
   border-radius: 14px;
   box-shadow: var(--shadow-lg);
-  animation: menuIn 140ms var(--ease-standard) both;
+  animation: menuIn 460ms var(--ease-out) both;
 }
 
 .menu:not([open]) .menu-panel {
@@ -1310,7 +1339,7 @@ img {
   font-weight: 550;
   line-height: 1.4;
   box-shadow: var(--shadow-lg);
-  animation: toastIn 200ms var(--ease-soft) both;
+  animation: toastIn 460ms var(--ease-out) both;
   max-width: 100%;
 }
 
@@ -1342,7 +1371,7 @@ img {
   box-shadow: var(--shadow-lg);
   font-size: 13.5px;
   font-weight: 550;
-  animation: toastIn 220ms var(--ease-soft) both;
+  animation: toastIn 480ms var(--ease-out) both;
 }
 
 .snackbar--danger {
@@ -2711,7 +2740,7 @@ img {
   background: var(--accent);
   opacity: 0.86;
   transform-origin: bottom;
-  animation: growFromBottom var(--bar-duration, 260ms) var(--bar-easing, var(--ease-bar))
+  animation: growFromBottom var(--bar-duration, 560ms) var(--bar-easing, var(--ease-bar))
     var(--bar-delay, 0ms) both;
 }
 
@@ -3699,6 +3728,16 @@ img {
   .toast,
   .snackbar {
     animation: none !important;
+    transition: none !important;
+  }
+
+  .reveal-ready .enter,
+  .reveal-ready .enter.is-in,
+  .reveal-ready .enter.is-out,
+  .reveal-ready .enter.is-leaving {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
   }
 
   .today-fill {
