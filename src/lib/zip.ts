@@ -1,6 +1,6 @@
 /**
  * ZIP kecil tanpa pustaka luar. Dipakai untuk DOCX, EPUB, dan membaca
- * berkas paket font (.tintafont). Isi ditulis tanpa kompresi supaya
+ * berkas paket font (.libratamentumfont). Isi ditulis tanpa kompresi supaya
  * pembuatnya sederhana dan hasilnya tetap sah.
  */
 

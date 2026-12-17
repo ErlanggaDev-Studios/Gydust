@@ -1,6 +1,6 @@
 import type { AppData, Settings, SyncSettings } from "./types";
 
-export const STORAGE_KEY = "tinta.v1";
+export const STORAGE_KEY = "libratamentum.v1";
 export const SCHEMA_VERSION = 2;
 export const MAX_SNAPSHOTS = 40;
 export const DEFAULT_PHRASES = ["“", "”", "—", "…", "Tiba-tiba,", "Sementara itu,"];
@@ -14,7 +14,7 @@ export const DEFAULT_SYNC: SyncSettings = {
   webdavUser: "",
   webdavPassword: "",
   githubRepo: "",
-  githubPath: "tinta.json",
+  githubPath: "libratamentum.json",
   githubBranch: "main",
   githubToken: "",
   clientId: "",

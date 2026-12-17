@@ -1,4 +1,4 @@
-# Native Kotlin build — Tinta
+# Native Kotlin build — Libratamentum
 
 The user asked for a native Kotlin app after the web prototype. This document records that
 second build; the web report (`parity.md`, `build-log.md`) still describes the browser
@@ -8,7 +8,7 @@ prototype and must not be read as native evidence.
 
 - Android native, Kotlin 2.0.21, Jetpack Compose (Material 3), single activity.
 - No WebView, no remote API, no INTERNET permission.
-- Local JSON store (`filesDir/tinta.json`) with atomic writes and a `StateFlow`; no Room in
+- Local JSON store (`filesDir/libratamentum.json`) with atomic writes and a `StateFlow`; no Room in
   v1 to keep the build small and backup inspectable.
 - Navigation Compose, generated covers, system serif/sans/mono (no bundled fonts).
 
@@ -35,8 +35,8 @@ prototype and must not be read as native evidence.
 - `./gradlew :app:assembleDebug` → **BUILD SUCCESSFUL**.
 - `./gradlew :app:lintDebug` → **BUILD SUCCESSFUL**, 0 lint errors (warnings only:
   dependency updates, adaptive-icon monochrome, unused color).
-- `aapt dump badging` → package `id.tinta.app`, versionName `1.0.0`, minSdk 26, target 35,
-  label Tinta.
+- `aapt dump badging` → package `id.libratamentum.app`, versionName `1.0.0`, minSdk 26, target 35,
+  label Libratamentum.
 - `apksigner verify --print-certs` → debug certificate `CN=Android Debug`.
 - APK contains `classes.dex`, `AndroidManifest.xml`, `resources.arsc`.
 - `./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug` → **BUILD
@@ -57,7 +57,7 @@ prototype and must not be read as native evidence.
 ## Clean-room / brand
 
 No original code, assets, fonts, screenshots, name, domain, or palette were used. The native
-app keeps the Tinta name, warm-paper/deep-teal palette, generated covers and original
+app keeps the Libratamentum name, warm-paper/deep-teal palette, generated covers and original
 Indonesian sample prose from the web build. Brand and trademark screening still need the
 checks listed in `brand.md` before any store release.
 
@@ -65,7 +65,7 @@ checks listed in `brand.md` before any store release.
 
 1. No runtime smoke test; Compose layouts can still overflow on small screens or with large
    font settings.
-2. `TintaStore` writes on a background coroutine, but abrupt process death can lose the last
+2. `LibratamentumStore` writes on a background coroutine, but abrupt process death can lose the last
    <400 ms; the UI labels unsaved state and `onStop` flushes.
 3. JSON size and no encryption: fine for a personal notebook, not for sensitive/legal data.
 4. No release keystore; the artifact is debug-signed.

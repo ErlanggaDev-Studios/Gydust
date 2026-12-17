@@ -5,13 +5,13 @@
 set -euo pipefail
 
 REPO="${1:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}"
-ALIAS="tinta"
+ALIAS="libratamentum"
 # Di Codespaces, taruh keystore di folder repo agar muncul di file explorer dan
 # bisa diunduh. Pola *.jks sudah masuk .gitignore sehingga tidak ikut ter-commit.
 if [ -n "${CODESPACES:-}" ]; then
-  OUT="$PWD/tinta-release.jks"
+  OUT="$PWD/libratamentum-release.jks"
 else
-  OUT="${TMPDIR:-/tmp}/tinta-release.jks"
+  OUT="${TMPDIR:-/tmp}/libratamentum-release.jks"
 fi
 
 command -v keytool >/dev/null 2>&1 || {
@@ -27,13 +27,13 @@ gh auth status >/dev/null 2>&1 || { echo "Belum login. Jalankan: gh auth login";
 PASS="$(openssl rand -hex 24)"
 keytool -genkeypair -keystore "$OUT" -storetype PKCS12 \
   -alias "$ALIAS" -keyalg RSA -keysize 4096 -validity 10000 \
-  -dname "CN=Tinta, O=Tinta, C=ID" \
+  -dname "CN=Libratamentum, O=Libratamentum, C=ID" \
   -storepass "$PASS" -keypass "$PASS" >/dev/null 2>&1
 
-printf '%s' "$(base64 -w0 "$OUT")" | gh secret set TINTA_KEYSTORE_BASE64 --repo "$REPO"
-printf '%s' "$PASS" | gh secret set TINTA_STORE_PASSWORD --repo "$REPO"
-printf '%s' "$PASS" | gh secret set TINTA_KEY_PASSWORD --repo "$REPO"
-printf '%s' "$ALIAS" | gh secret set TINTA_KEY_ALIAS --repo "$REPO"
+printf '%s' "$(base64 -w0 "$OUT")" | gh secret set LIBRATAMENTUM_KEYSTORE_BASE64 --repo "$REPO"
+printf '%s' "$PASS" | gh secret set LIBRATAMENTUM_STORE_PASSWORD --repo "$REPO"
+printf '%s' "$PASS" | gh secret set LIBRATAMENTUM_KEY_PASSWORD --repo "$REPO"
+printf '%s' "$ALIAS" | gh secret set LIBRATAMENTUM_KEY_ALIAS --repo "$REPO"
 
 cat <<MSG
 

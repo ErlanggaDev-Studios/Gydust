@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Tinta"
+rootProject.name = "Libratamentum"
 include(":app")

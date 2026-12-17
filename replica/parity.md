@@ -1,4 +1,4 @@
-# Parity — Tinta vs the original writing app
+# Parity — Libratamentum vs the original writing app
 
 Scope: the web slice mapped in `recon.md`. Screenshot/layout diff was **not** run: the
 original is a native Android app and no public screenshot was captured; copying its exact

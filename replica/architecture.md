@@ -1,4 +1,4 @@
-# Architecture — Tinta
+# Architecture — Libratamentum
 
 ## Stack
 
@@ -7,7 +7,7 @@
 | web app | Vite 8 + React 19 + TypeScript 7 | fastest path to a focused SPA with no server dependency |
 | styling | hand-written CSS with token variables in `src/styles/tokens.css` | themes and editor typography are the product; no utility-class indirection |
 | editor state | one React context store in `src/lib/store.tsx` | small app, pure actions, no need for a state library |
-| persistence | `localStorage` key `tinta.v1`, debounced 350 ms + flush on hide/close | works offline, no account, no backend, survives reload |
+| persistence | `localStorage` key `libratamentum.v1`, debounced 350 ms + flush on hide/close | works offline, no account, no backend, survives reload |
 | history | snapshots in the same store, max 40 per doc | enough recovery without a database |
 | fonts | Newsreader Variable + Instrument Sans Variable via Fontsource (OFL) | open, self-hosted, inline in the single-file build |
 | icons | Lucide (MIT) | open icon set; no original assets |

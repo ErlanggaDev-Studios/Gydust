@@ -175,8 +175,8 @@ export function SyncScreen() {
         >
           <h2 className="banner-title">Cadanganmu, tempatmu sendiri.</h2>
           <p className="banner-text">
-            Tinta mengunggah satu berkas JSON ke Google Drive, Dropbox, WebDAV, repo GitHub privat, atau perangkat
-            lain di Wi-Fi yang sama. Tidak ada server Tinta dan tidak ada akun Tinta.
+            Libratamentum mengunggah satu berkas JSON ke Google Drive, Dropbox, WebDAV, repo GitHub privat, atau perangkat
+            lain di Wi-Fi yang sama. Tidak ada server Libratamentum dan tidak ada akun Libratamentum.
           </p>
         </section>
 
@@ -222,7 +222,7 @@ export function SyncScreen() {
                 label="Alamat berkas"
                 value={settings.webdavUrl}
                 onChange={(value) => update({ webdavUrl: value.trim() })}
-                placeholder="https://cloud.example.com/remote.php/dav/files/nama/Tinta/tinta.json"
+                placeholder="https://cloud.example.com/remote.php/dav/files/nama/Libratamentum/libratamentum.json"
               />
               <Field
                 label="Nama pengguna"
@@ -259,7 +259,7 @@ export function SyncScreen() {
                 label="Repo (pemilik/nama)"
                 value={settings.githubRepo}
                 onChange={(value) => update({ githubRepo: value.trim() })}
-                placeholder="namamu/tinta-cadangan"
+                placeholder="namamu/libratamentum-cadangan"
               />
               <div className="field-row">
                 <Field
@@ -312,7 +312,7 @@ export function SyncScreen() {
               />
               <p className="hint">
                 {settings.provider === "drive"
-                  ? `Buat OAuth client tipe Web application di Google Cloud Console, aktifkan Google Drive API, lalu tambahkan ${redirectUri} di Authorized redirect URIs. Tinta hanya meminta folder aplikasi.`
+                  ? `Buat OAuth client tipe Web application di Google Cloud Console, aktifkan Google Drive API, lalu tambahkan ${redirectUri} di Authorized redirect URIs. Libratamentum hanya meminta folder aplikasi.`
                   : `Buat app di Dropbox App Console dengan izin files.content.read dan files.content.write, lalu tambahkan ${redirectUri} di Redirect URIs.`}
               </p>
               {!settings.refreshToken ? (
@@ -410,7 +410,7 @@ export function SyncScreen() {
                     ? `Sinkron terakhir: ${relative(settings.lastSyncAt)}`
                     : "Belum pernah sinkron"}
                 </span>
-                <span className="sync-free">Gratis, tanpa server Tinta</span>
+                <span className="sync-free">Gratis, tanpa server Libratamentum</span>
               </div>
               <div className="button-row button-row--2">
                 <button

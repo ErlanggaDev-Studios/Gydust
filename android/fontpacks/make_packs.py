@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bangun paket font Tinta (.tintafont) dan packs.json.
+"""Bangun paket font Libratamentum (.libratamentumfont) dan packs.json.
 
 Jalankan dari akar repo:
   python3 android/fontpacks/make_packs.py <folder-sumber> [folder-keluar]
@@ -20,7 +20,7 @@ Tanpa ini, font seperti Bitter dan Josefin Sans tersimpan di berat tipis
 atau hitam. Nama di dalam berkas juga diganti agar Android mengenalinya
 sebagai satu keluarga.
 
-Isi zip .tintafont:
+Isi zip .libratamentumfont:
   pack.json             {"pack": "<kunci>", "fonts": [{"key","label","license"}...]}
   fonts/<huruf>-<gaya>.ttf   gaya: regular, bold, italic
   licenses/<huruf>.txt
@@ -66,7 +66,7 @@ FONTS = {
 # Aplikasi mengunduh dari rilis GitHub. Berkas di repo hanya untuk diunggah.
 PACK_TAG = "fontpack-v1"
 PACK_BASE = (
-    "https://github.com/ErlanggaDev-Studios/Tinta/releases/download/"
+    "https://github.com/ErlanggaDev-Studios/Libratamentum/releases/download/"
     f"{PACK_TAG}/"
 )
 
@@ -127,7 +127,7 @@ def fix_style(path: Path, data: bytes, family: str, gaya: str) -> bytes:
     for record in list(name.names):
         if record.nameID in (1, 2, 3, 4, 16, 17, 21, 22):
             if record.nameID in (1, 16):
-                value = family if record.nameID == 1 else family + " Tinta"
+                value = family if record.nameID == 1 else family + " Libratamentum"
             elif record.nameID in (2, 17):
                 if record.nameID == 2 and gaya == "regular":
                     value = "Regular"
@@ -136,7 +136,7 @@ def fix_style(path: Path, data: bytes, family: str, gaya: str) -> bytes:
                 else:
                     value = sub
             elif record.nameID == 3:
-                value = f"{family}-{sub};Tinta"
+                value = f"{family}-{sub};Libratamentum"
             elif record.nameID == 4:
                 value = f"{family} {sub}"
             else:
@@ -193,7 +193,7 @@ def main() -> None:
     for key, label, detail, names in PACKS:
         manifest = {"pack": key, "fonts": [
             {"key": slug(n), "label": n, "license": "OFL-1.1"} for n in names]}
-        target = out / f"{key}.tintafont"
+        target = out / f"{key}.libratamentumfont"
         with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zf:
             # Waktu tetap supaya hash tidak berubah walau dibangun ulang.
             for path, data in [("pack.json", json.dumps(

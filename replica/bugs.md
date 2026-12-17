@@ -1,4 +1,4 @@
-# Bugs — Tinta
+# Bugs — Libratamentum
 
 No open S1 or S2 bugs at handoff. Everything below was reproduced, then fixed or recorded
 as a known limitation.

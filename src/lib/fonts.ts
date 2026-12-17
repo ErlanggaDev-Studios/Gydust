@@ -13,7 +13,7 @@ const PACK_BASE = "fontpacks";
 const MAX_BYTES = 16_000_000;
 const MAX_CUSTOM_FONT_BYTES = 20_000_000;
 export const MAX_CUSTOM_FONTS = 10;
-const DB_NAME = "tinta-fonts";
+const DB_NAME = "libratamentum-fonts";
 const DB_STORE = "fonts";
 
 export interface FontPack {
@@ -205,7 +205,7 @@ export async function fetchCatalog(): Promise<FontPack[]> {
           : [],
         bytes: Number(item.bytes) || 0,
         sha256: typeof item.sha256 === "string" ? item.sha256 : "",
-        url: [`${PACK_BASE}/${item.key}.tintafont`],
+        url: [`${PACK_BASE}/${item.key}.libratamentumfont`],
       },
     ];
   });
@@ -394,7 +394,7 @@ export async function loadExportFontCss(key: string): Promise<string> {
   if (cached) return cached;
   const bundled = BUNDLED_FONTS.find((font) => font.key === key);
   if (bundled) {
-    const css = `TintaExport-${bundled.key}`;
+    const css = `LibratamentumExport-${bundled.key}`;
     const styles: Array<[string, string, string]> = [
       ["regular", "normal", "normal"],
       ["bold", "bold", "normal"],
@@ -419,7 +419,7 @@ export async function loadExportFontCss(key: string): Promise<string> {
 
 /** Daftarkan pratinjau paket `fontpacks/<key>-preview.ttf` lalu kembalikan nama keluarganya. */
 export async function loadPreviewFont(packKey: string): Promise<string | null> {
-  const css = `TintaPreview-${packKey}`;
+  const css = `LibratamentumPreview-${packKey}`;
   if (previewRegistered.has(packKey)) return css;
   try {
     const face = new FontFace(css, `url("fontpacks/${packKey}-preview.ttf")`);

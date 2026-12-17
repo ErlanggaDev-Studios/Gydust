@@ -235,7 +235,7 @@ export function SettingsScreen() {
 
   const backupNow = async () => {
     const json = exportJson(data);
-    const filename = `tinta-cadangan-${new Date().toISOString().slice(0, 10)}.json`;
+    const filename = `libratamentum-cadangan-${new Date().toISOString().slice(0, 10)}.json`;
     try {
       const handle = await getFolder("backup");
       let savedToFolder = false;
@@ -264,8 +264,8 @@ export function SettingsScreen() {
     try {
       const handle = await pickFolder("backup");
       if (!handle) return;
-      updateSettings({ autoBackup: true, backupFolder: handle.name, backupDocUri: "tinta-cadangan.json" });
-      const written = await writeToFolder("backup", "tinta-cadangan.json", exportJson(data), handle);
+      updateSettings({ autoBackup: true, backupFolder: handle.name, backupDocUri: "libratamentum-cadangan.json" });
+      const written = await writeToFolder("backup", "libratamentum-cadangan.json", exportJson(data), handle);
       if (written) {
         updateSettings({ lastBackupAt: Date.now() });
         toast("Cadangan otomatis aktif.", "success");
@@ -282,7 +282,7 @@ export function SettingsScreen() {
       toast("Pilih folder cadangan dulu.");
       return;
     }
-    const written = await writeToFolder("backup", "tinta-cadangan.json", exportJson(data));
+    const written = await writeToFolder("backup", "libratamentum-cadangan.json", exportJson(data));
     if (written) {
       updateSettings({ lastBackupAt: Date.now(), backupDocUri: written });
       toast(`Cadangan tersimpan di folder ${settings.backupFolder}.`, "success");
@@ -717,14 +717,14 @@ export function SettingsScreen() {
 
           <h3 className="card-title">Cadangan otomatis</h3>
           <p className="card-text">
-            Tinta menulis satu berkas <code>tinta-cadangan.json</code> ke folder pilihan setiap ada perubahan,
+            Libratamentum menulis satu berkas <code>libratamentum-cadangan.json</code> ke folder pilihan setiap ada perubahan,
             dengan jeda 30 detik. Tidak ada unggahan jaringan.
           </p>
           <SwitchRow
             title="Aktifkan cadangan otomatis"
             detail={
               folderSupported
-                ? "Pilih folder sekali; Tinta menulis ulang berkas cadangan di folder itu."
+                ? "Pilih folder sekali; Libratamentum menulis ulang berkas cadangan di folder itu."
                 : "Peramban ini tidak mendukung folder cadangan otomatis."
             }
             checked={settings.autoBackup}
@@ -770,7 +770,7 @@ export function SettingsScreen() {
           <h3 className="card-title">Cadangan ke cloud sendiri</h3>
           <p className="card-text">
             Salin cadangan JSON ke Google Drive, Dropbox, WebDAV, repo GitHub privat, atau perangkat lain di Wi-Fi
-            yang sama. Tidak ada server Tinta.
+            yang sama. Tidak ada server Libratamentum.
           </p>
           <p className="hint">Status: {syncStatus}</p>
           <button type="button" className="btn btn-secondary" onClick={() => navigate("sinkronisasi")}>
@@ -817,7 +817,7 @@ export function SettingsScreen() {
         </SettingsSection>
 
         <SettingsSection label="TENTANG" labelIndex={15} cardIndex={16} {...sectionProps}>
-          <h3 className="card-title">Tinta 1.4.4</h3>
+          <h3 className="card-title">Libratamentum 1.4.4</h3>
           <p className="card-text">
             Editor menulis untuk naskah panjang. Tulis buku, cerpen, puisi, atau catatan harian tanpa gangguan.
           </p>
@@ -844,13 +844,13 @@ export function SettingsScreen() {
             </a>
             <a
               className="link-row"
-              href="https://github.com/ErlanggaDev-Studios/Tinta"
+              href="https://github.com/ErlanggaDev-Studios/Libratamentum"
               target="_blank"
               rel="noreferrer"
             >
               <span>
                 <span className="link-label">Kode sumber</span>
-                <span className="link-value">ErlanggaDev-Studios/Tinta</span>
+                <span className="link-value">ErlanggaDev-Studios/Libratamentum</span>
               </span>
               <ChevronRight size={17} />
             </a>

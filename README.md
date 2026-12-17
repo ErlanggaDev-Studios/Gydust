@@ -1,4 +1,4 @@
-# Tinta
+# Libratamentum
 
 Aplikasi menulis **Android native** dengan Kotlin dan Jetpack Compose. Buku, bagian, bab,
 editor tanpa gangguan dengan simpan otomatis, riwayat versi, pencarian lintas buku,
@@ -7,7 +7,7 @@ Tanpa akun, iklan, analitik, atau versi Pro. Jaringan hanya dipakai untuk paket 
 sinkronisasi yang kamu nyalakan sendiri.
 
 Dibangun ulang secara **clean-room** dari fitur publik aplikasi menulis. Nama, palet, ikon,
-sampul, dan seluruh teks dibuat untuk Tinta. Tidak ada kode, aset, logo, font, atau teks
+sampul, dan seluruh teks dibuat untuk Libratamentum. Tidak ada kode, aset, logo, font, atau teks
 milik aplikasi lain yang dipakai.
 
 ## Unduh APK dari GitHub Actions
@@ -17,12 +17,12 @@ menjalankan unit test dan lint, lalu mengunggahnya sebagai artefak Actions (disi
 
 1. Buka [Actions → Android build](https://github.com/ErlanggaDev-Studios/Pure-writer/actions/workflows/android.yml).
 2. Pilih run terbaru yang hijau.
-3. Di bagian **Artifacts**, unduh `tinta-android-release` (zip berisi APK release +
-   `SHA256SUMS.txt`) atau `tinta-source` (arsip sumber).
+3. Di bagian **Artifacts**, unduh `libratamentum-android-release` (zip berisi APK release +
+   `SHA256SUMS.txt`) atau `libratamentum-source` (arsip sumber).
 
 APK release ditandatangani dengan keystore Anda sendiri. Keystore **tidak pernah** masuk git;
-workflow membacanya dari empat repository secret: `TINTA_KEYSTORE_BASE64` (keystore yang
-sudah di-base64), `TINTA_STORE_PASSWORD`, `TINTA_KEY_ALIAS`, dan `TINTA_KEY_PASSWORD`.
+workflow membacanya dari empat repository secret: `LIBRATAMENTUM_KEYSTORE_BASE64` (keystore yang
+sudah di-base64), `LIBRATAMENTUM_STORE_PASSWORD`, `LIBRATAMENTUM_KEY_ALIAS`, dan `LIBRATAMENTUM_KEY_PASSWORD`.
 Selama secret belum diisi, workflow tetap hijau tetapi hanya menghasilkan APK unsigned yang
 tidak diunggah, dan menampilkan peringatan di ringkasan run.
 
@@ -82,13 +82,13 @@ Atau buka `android/` di Android Studio. Detail arsitektur, CI, dan batas versi a
 - Bagikan teks, simpan Markdown, cadangkan/pulihkan JSON penuh.
 - Sinkronisasi cadangan JSON ke Google Drive (folder aplikasi tersembunyi), Dropbox,
   WebDAV, repo GitHub privat, atau perangkat lain di Wi-Fi yang sama. Unggah diam-diam
-  saat aplikasi ditutup dan gabung otomatis saat dibuka. Tidak ada server Tinta.
-- Penyimpanan lokal atomik di `filesDir/tinta.json`; tanpa database, tanpa server.
+  saat aplikasi ditutup dan gabung otomatis saat dibuka. Tidak ada server Libratamentum.
+- Penyimpanan lokal atomik di `filesDir/libratamentum.json`; tanpa database, tanpa server.
 
 ## Sinkronisasi
 
 Setelan → **Sinkronisasi** menawarkan empat tujuan. Semua bersifat pilihan dan mati secara
-bawaan; Tinta tidak punya server sendiri.
+bawaan; Libratamentum tidak punya server sendiri.
 
 | Tujuan | Yang perlu disiapkan |
 | --- | --- |
@@ -98,7 +98,7 @@ bawaan; Tinta tidak punya server sendiri.
 | GitHub | Token halus dengan izin **Contents: Read and write** pada satu repo privat, pemilik/nama repo, dan cabang. |
 | Jaringan lokal | Dua perangkat di Wi-Fi yang sama. Satu menjadi tuan rumah dan menampilkan kode 6 angka; perangkat lain mencari, memasukkan kode, lalu memilih **Ambil & gabung** atau **Kirim**. |
 
-Satu berkas JSON diunggah utuh. Saat mengunduh, Tinta menggabungkan data: buku, bab, dan
+Satu berkas JSON diunggah utuh. Saat mengunduh, Libratamentum menggabungkan data: buku, bab, dan
 riwayat digabung menurut `id`, dan data dengan `updatedAt` lebih baru menang. Statistik
 harian memakai angka terbesar, dan setelan perangkat tidak diubah. Tombol **Uji** hanya
 membaca berkas tanpa menulis apa pun.

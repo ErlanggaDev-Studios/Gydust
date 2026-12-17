@@ -4,11 +4,11 @@ Baca ini sebelum mengubah repo, terutama sebelum menyentuh paket font atau rilis
 
 ## Jangan hapus rilis paket font
 
-Paket font Tinta disajikan dari rilis GitHub dengan tag **`fontpack-v1`**:
+Paket font Libratamentum disajikan dari rilis GitHub dengan tag **`fontpack-v1`**:
 
 - `packs.json` — katalog yang dibaca aplikasi.
-- `klasik.tintafont`, `puisi.tintafont`, `catatan.tintafont`,
-  `nonfiksi.tintafont`, `judul.tintafont` — paket font.
+- `klasik.libratamentumfont`, `puisi.libratamentumfont`, `catatan.libratamentumfont`,
+  `nonfiksi.libratamentumfont`, `judul.libratamentumfont` — paket font.
 
 **Dilarang:**
 
@@ -24,8 +24,8 @@ Paket font Tinta disajikan dari rilis GitHub dengan tag **`fontpack-v1`**:
 - Mengubah `CATALOG_URL` di `FontPacks.kt` tanpa alasan yang jelas.
 
 Aplikasi menunjuk `CATALOG_URL` di `FontPacks.kt`:
-`https://github.com/ErlanggaDev-Studios/Tinta/releases/download/fontpack-v1/packs.json`.
-Kalau rilis itu hilang, unduhan font berhenti untuk semua pengguna Tinta.
+`https://github.com/ErlanggaDev-Studios/Libratamentum/releases/download/fontpack-v1/packs.json`.
+Kalau rilis itu hilang, unduhan font berhenti untuk semua pengguna Libratamentum.
 
 ## Cara membuat atau memperbarui paket font
 
@@ -95,5 +95,5 @@ Jangan menaruh token atau kata sandi di log, pesan galat, atau commit.
 
 - `versionCode` dan `versionName` di `android/app/build.gradle.kts` naik bersama.
 - Nomor yang sama dipakai di `package.json`, `src/screens/Settings.tsx`,
-  `android/app/src/main/java/id/tinta/app/ui/screens/SettingsScreen.kt`,
+  `android/app/src/main/java/id/libratamentum/app/ui/screens/SettingsScreen.kt`,
   dan nama berkas artefak di `.github/workflows/android.yml`.

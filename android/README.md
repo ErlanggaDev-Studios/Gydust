@@ -1,4 +1,4 @@
-# Tinta — Android native
+# Libratamentum — Android native
 
 Aplikasi menulis **Kotlin + Jetpack Compose** yang berjalan sepenuhnya di perangkat:
 tidak ada WebView, akun, iklan, atau analytics. Izin jaringan hanya dipakai untuk paket font
@@ -27,9 +27,9 @@ release build hanya menghasilkan APK **unsigned**.
 
 Workflow [`.github/workflows/android.yml`](../.github/workflows/android.yml) berjalan pada
 push ke `main` (atau manual lewat **Run workflow**): build dan lint APK **release**,
-verifikasi tanda tangan, lalu unggah `tinta-android-release` (APK + checksum) dan
-`tinta-source` (arsip sumber). Keystore diambil dari secret `TINTA_KEYSTORE_BASE64`,
-`TINTA_STORE_PASSWORD`, `TINTA_KEY_ALIAS`, dan `TINTA_KEY_PASSWORD`. Tanpa secret itu build
+verifikasi tanda tangan, lalu unggah `libratamentum-android-release` (APK + checksum) dan
+`libratamentum-source` (arsip sumber). Keystore diambil dari secret `LIBRATAMENTUM_KEYSTORE_BASE64`,
+`LIBRATAMENTUM_STORE_PASSWORD`, `LIBRATAMENTUM_KEY_ALIAS`, dan `LIBRATAMENTUM_KEY_PASSWORD`. Tanpa secret itu build
 tetap jalan, tetapi APK tidak diunggah. Unduh dari tab
 **Actions → Android build → run terbaru → Artifacts**. Artefak disimpan 30 hari; binary
 build tidak disimpan di git.
@@ -38,8 +38,8 @@ build tidak disimpan di git.
 
 Galat Gradle `Failed to read key ... Given final block not properly padded` berarti kata
 sandi kunci tidak cocok dengan keystore. Keystore PKCS12 hanya menyimpan satu kata sandi,
-jadi `TINTA_KEY_PASSWORD` harus sama dengan `TINTA_STORE_PASSWORD`. Workflow memeriksa
-keystore lebih dulu dengan cara yang sama seperti Gradle: bila `TINTA_KEY_PASSWORD` tidak
+jadi `LIBRATAMENTUM_KEY_PASSWORD` harus sama dengan `LIBRATAMENTUM_STORE_PASSWORD`. Workflow memeriksa
+keystore lebih dulu dengan cara yang sama seperti Gradle: bila `LIBRATAMENTUM_KEY_PASSWORD` tidak
 membuka kunci, kata sandi store dipakai dan job mencetak peringatan. Bila pesan menyebut
 kata sandi store salah atau alias tidak ada, keystore dan secret berasal dari pasangan
 berbeda: buat ulang keempat secret sekaligus dari satu keystore dengan
@@ -70,7 +70,7 @@ berbeda: buat ulang keempat secret sekaligus dari satu keystore dengan
   pindah bab ke buku lain, dan kosongkan sampah sekaligus.
 - Cari: batas kecocokan per naskah, tolak pola nol-lebar, dan sorot kecocokan pertama.
 - Statistik: grafik 7 hari dan kartu hari aktif.
-- Penyimpanan lokal JSON atomik di `filesDir/tinta.json`; simpan segera saat aplikasi
+- Penyimpanan lokal JSON atomik di `filesDir/libratamentum.json`; simpan segera saat aplikasi
   dijeda, dan cadangan harian ke folder pilihan (SAF) beserta waktu cadangan terakhir.
 - Sinkronisasi (Setelan → Sinkronisasi): Google Drive folder aplikasi, Dropbox, WebDAV,
   repo GitHub privat, atau perangkat lain lewat Wi-Fi dengan kode pasangan 6 angka.
@@ -80,10 +80,10 @@ berbeda: buat ulang keempat secret sekaligus dari satu keystore dengan
 ## Struktur
 
 ```
-app/src/main/java/id/tinta/app/
+app/src/main/java/id/libratamentum/app/
   MainActivity.kt          activity + Compose root
-  data/                    model, seed, TintaStore (JSON + StateFlow)
-  ui/TintaApp.kt           Navigation Compose routes
+  data/                    model, seed, LibratamentumStore (JSON + StateFlow)
+  ui/LibratamentumApp.kt           Navigation Compose routes
   ui/screens/              Pustaka, Buku, Editor, Riwayat, Cari, Statistik, Setelan, Sampah
   ui/components/           top bar, kontrol, sampul, Markdown
   ui/theme/                empat palet + tipografi

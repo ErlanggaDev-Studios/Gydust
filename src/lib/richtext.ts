@@ -1,5 +1,5 @@
 /**
- * Penyunting teks kaya Tinta di web: teks murni + rentang gaya (StyleSpan).
+ * Penyunting teks kaya Libratamentum di web: teks murni + rentang gaya (StyleSpan).
  * Port langsung dari RichText.kt, MarkdownEditing.kt, dan MarkdownMigration.kt
  * supaya data dan perilakunya sama dengan Android 1.4.1.
  */

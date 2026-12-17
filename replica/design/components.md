@@ -1,4 +1,4 @@
-# Design system — Tinta
+# Design system — Libratamentum
 
 Source of truth: `src/styles/tokens.css` (runtime) and `replica/design/tokens.json`
 (spec/contrast pairs). Raw hex values live only in the token layer and in the generated

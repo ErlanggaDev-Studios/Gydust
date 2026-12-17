@@ -5,7 +5,7 @@
  * berkas tetap diunduh ke folder Unduhan.
  */
 
-const DB_NAME = "tinta-folders";
+const DB_NAME = "libratamentum-folders";
 const DB_STORE = "handles";
 
 interface DirectoryPickerWindow extends Window {
@@ -67,7 +67,7 @@ export async function pickFolder(slot: "backup" | "export"): Promise<FileSystemD
   const picker = (window as DirectoryPickerWindow).showDirectoryPicker;
   if (!picker) return null;
   try {
-    const handle = await picker({ mode: "readwrite", id: `tinta-${slot}` });
+    const handle = await picker({ mode: "readwrite", id: `libratamentum-${slot}` });
     await saveHandle(slot, handle);
     return handle;
   } catch {

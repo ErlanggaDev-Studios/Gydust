@@ -1,4 +1,4 @@
--- Tinta — reference schema for an OPTIONAL future sync backend.
+-- Libratamentum — reference schema for an OPTIONAL future sync backend.
 -- The shipped app is local-first and uses localStorage; this DDL is not executed.
 -- Target: SQLite / Cloudflare D1. Times are Unix epoch milliseconds.
 -- Access rule: every row is filtered by the authenticated user's id; the client never

@@ -60,7 +60,7 @@ function PackPreview({
 
   return (
     <p className="pack-preview" style={family ? { fontFamily: `${family}, Georgia, serif` } : undefined}>
-      Menulis adalah cara berpikir. Tinta menemanimu.
+      Menulis adalah cara berpikir. Libratamentum menemanimu.
     </p>
   );
 }
@@ -170,7 +170,7 @@ export function FontPacksScreen() {
           className="intro-text enter"
           style={enter(screenEntrance, 0, "TOP", 8, 200, 12, 1, EASE_STANDARD)}
         >
-          Tinta tetap offline. Internet hanya dipakai saat kamu menekan Unduh. Setelah terpasang, font langsung bisa
+          Libratamentum tetap offline. Internet hanya dipakai saat kamu menekan Unduh. Setelah terpasang, font langsung bisa
           dipakai di editor dan ekspor.
         </p>
 
