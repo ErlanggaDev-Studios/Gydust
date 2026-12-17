@@ -3,7 +3,7 @@
 export type ThemeId = "kertas" | "sepia" | "malam" | "grafit";
 export type FontId = "serif" | "sans" | "mono";
 export type RichStyle = "BOLD" | "ITALIC" | "CODE" | "HEADING" | "BULLET" | "QUOTE";
-export type SnapshotKind = "auto" | "manual" | "sebelum-pulih" | "sebelum-ganti";
+export type SnapshotKind = "auto" | "manual" | "sebelum-pulih" | "sebelum-ganti" | "konflik";
 export type SyncProviderKey = "off" | "webdav" | "drive" | "dropbox" | "github" | "lan";
 
 export interface StyleSpan {
@@ -59,6 +59,14 @@ export interface Snapshot {
   spans: StyleSpan[];
 }
 
+/** Penanda hapus permanen untuk buku atau bab, disimpan 90 hari di cloud. */
+export interface Tombstone {
+  id: string;
+  /** "book" atau "chapter". */
+  kind: "book" | "chapter";
+  deletedAt: number;
+}
+
 export interface DayStat {
   date: string;
   words: number;
@@ -89,6 +97,8 @@ export interface SyncSettings {
   tokenExpiresAt: number;
   lastSyncAt: number;
   lastError: string;
+  /** Waktu perubahan setelan portabel terakhir, untuk merge cloud. */
+  portableUpdatedAt: number;
 }
 
 export interface Settings {
@@ -123,5 +133,6 @@ export interface AppData {
   chapters: Chapter[];
   snapshots: Snapshot[];
   daily: DayStat[];
+  tombstones: Tombstone[];
   settings: Settings;
 }

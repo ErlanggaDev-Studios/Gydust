@@ -4,7 +4,10 @@ import id.libratamentum.app.data.AppData
 import id.libratamentum.app.data.Book
 import id.libratamentum.app.data.Chapter
 import id.libratamentum.app.data.DayStat
+import id.libratamentum.app.data.Settings
 import id.libratamentum.app.data.Snapshot
+import id.libratamentum.app.data.TOMBSTONE_TTL_MILLIS
+import id.libratamentum.app.data.Tombstone
 import id.libratamentum.app.data.Volume
 
 /** Ringkasan hasil penggabungan, untuk pesan di layar. */
@@ -13,6 +16,7 @@ data class MergeReport(
     val newChapters: Int = 0,
     val changedChapters: Int = 0,
     val newSnapshots: Int = 0,
+    val conflicts: Int = 0,
 ) {
     val changed: Boolean
         get() = newBooks + newChapters + changedChapters + newSnapshots > 0
@@ -47,12 +51,37 @@ object Merge {
     private const val MAX_SNAPSHOTS = 40
     private const val SCHEMA = 2
 
-    fun merge(local: AppData, remote: AppData): AppData {
-        val books = mergeBooks(local.books, remote.books)
+    fun merge(local: AppData, remote: AppData): AppData = mergeWith(local, remote, System.currentTimeMillis()).first
+
+    /**
+     * Gabungkan dua isi pustaka dan catat konflik bab.
+     *
+     * Konflik terjadi bila bab yang sama diubah di dua sisi sejak sync terakhir.
+     * Versi yang kalah disimpan sebagai snapshot `konflik` dan id-nya dikembalikan
+     * di daftar kedua. Hasil merge selalu sama dengan [merge].
+     */
+    fun mergeWith(local: AppData, remote: AppData, now: Long): Pair<AppData, List<String>> {
+        val tombstones = mergeTombstones(local.tombstones, remote.tombstones, now)
+        val bookStones = tombstones.filter { it.kind == "book" }.associateBy { it.id }
+        val chapterStones = tombstones.filter { it.kind == "chapter" }.associateBy { it.id }
+
+        val books = mergeBooks(local.books, remote.books).filter { book ->
+            val stone = bookStones[book.id]
+            stone == null || stone.deletedAt < book.updatedAt
+        }
         val bookIds = books.map { it.id }.toSet()
         val volumeIds = books.flatMap { it.volumes }.map { it.id }.toSet()
-        val chapters = mergeChapters(local.chapters, remote.chapters)
+        val bookStoneHidden = tombstoneChapterIds(bookStones, local.chapters, remote.chapters)
+
+        val conflicts = mutableListOf<String>()
+        val conflictSnapshots = mutableListOf<Snapshot>()
+        val chapters = mergeChapters(local.chapters, remote.chapters, conflictSnapshots)
             .filter { it.bookId in bookIds }
+            .filter { chapter -> chapter.id !in bookStoneHidden }
+            .filter { chapter ->
+                val stone = chapterStones[chapter.id]
+                stone == null || stone.deletedAt < chapter.updatedAt
+            }
             .map { chapter ->
                 if (chapter.volumeId != null && chapter.volumeId !in volumeIds) {
                     chapter.copy(volumeId = null)
@@ -60,24 +89,63 @@ object Merge {
                     chapter
                 }
             }
+        conflicts += conflictSnapshots.map { it.id }
         val chapterIds = chapters.map { it.id }.toSet()
-        val snapshots = mergeSnapshots(local.snapshots, remote.snapshots)
+        val snapshots = mergeSnapshots(local.snapshots, remote.snapshots, conflictSnapshots)
             .filter { it.chapterId in chapterIds }
         val daily = mergeDaily(local.daily, remote.daily)
-        return AppData(
+        val merged = AppData(
             schema = SCHEMA,
             books = books,
             chapters = chapters,
             snapshots = snapshots,
             daily = daily,
-            settings = local.settings.copy(
-                lastDocId = local.settings.lastDocId?.takeIf { it in chapterIds },
-            ),
+            tombstones = tombstones,
+            settings = mergeSettings(local.settings, remote.settings),
+        )
+        return merged to conflicts
+    }
+
+    private fun tombstoneChapterIds(
+        bookStones: Map<String, Tombstone>,
+        local: List<Chapter>,
+        remote: List<Chapter>,
+    ): Set<String> {
+        if (bookStones.isEmpty()) return emptySet()
+        return (local + remote)
+            .filter { chapter ->
+                val stone = bookStones[chapter.bookId]
+                stone != null && stone.deletedAt >= chapter.updatedAt
+            }
+            .map { it.id }
+            .toSet()
+    }
+
+    /** Tombstone hidup (90 hari). Untuk id yang sama, waktu hapus terbaru menang. */
+    private fun mergeTombstones(local: List<Tombstone>, remote: List<Tombstone>, now: Long): List<Tombstone> {
+        val fresh = (local + remote).filter { now - it.deletedAt < TOMBSTONE_TTL_MILLIS }
+        return fresh
+            .groupBy { it.kind to it.id }
+            .map { (_, list) -> list.maxBy { it.deletedAt } }
+            .sortedBy { it.deletedAt }
+    }
+
+    /** Setelan portabel ikut yang paling baru diubah. Setelan perangkat tidak disentuh. */
+    private fun mergeSettings(local: Settings, remote: Settings): Settings {
+        if (remote.sync.portableUpdatedAt <= local.sync.portableUpdatedAt) return local
+        return local.copy(
+            profile = remote.profile,
+            phrases = remote.phrases,
+            dailyGoal = remote.dailyGoal,
+            exportFont = remote.exportFont,
+            sync = local.sync.copy(portableUpdatedAt = remote.sync.portableUpdatedAt),
         )
     }
 
     /** Selisih antara isi sebelum dan sesudah penggabungan. */
-    fun report(before: AppData, after: AppData): MergeReport {
+    fun report(before: AppData, after: AppData): MergeReport = report(before, after, emptyList())
+
+    fun report(before: AppData, after: AppData, conflicts: List<String>): MergeReport {
         val oldBooks = before.books.map { it.id }.toSet()
         val oldChapters = before.chapters.associate { it.id to (it.updatedAt to it.deletedAt) }
         val oldSnapshots = before.snapshots.map { it.id }.toSet()
@@ -89,6 +157,7 @@ object Merge {
                 old.first != chapter.updatedAt || old.second != chapter.deletedAt
             },
             newSnapshots = after.snapshots.count { it.id !in oldSnapshots },
+            conflicts = conflicts.size,
         )
     }
 
@@ -113,24 +182,65 @@ object Merge {
         return winner.copy(volumes = volumes.values.toList())
     }
 
-    private fun mergeChapters(local: List<Chapter>, remote: List<Chapter>): List<Chapter> {
+    private fun mergeChapters(
+        local: List<Chapter>,
+        remote: List<Chapter>,
+        conflicts: MutableList<Snapshot>,
+    ): List<Chapter> {
         val merged = LinkedHashMap<String, Chapter>()
         local.forEach { merged[it.id] = it }
         remote.forEach { incoming ->
             val current = merged[incoming.id]
-            merged[incoming.id] = if (current == null) incoming else newest(current, incoming)
+            if (current == null) {
+                merged[incoming.id] = incoming
+                return@forEach
+            }
+            val winner = newest(current, incoming)
+            merged[incoming.id] = winner
+            if (isConflict(current, incoming)) {
+                val loser = if (winner === current) incoming else current
+                if (conflicts.none { it.chapterId == incoming.id }) {
+                    conflicts += Snapshot(
+                        id = "konflik-${incoming.id}-${loser.updatedAt}",
+                        chapterId = incoming.id,
+                        body = loser.body,
+                        kind = "konflik",
+                        createdAt = nowStamp(loser.updatedAt, winner.updatedAt),
+                        title = loser.title.ifBlank { winner.title },
+                        spans = loser.spans,
+                    )
+                }
+            }
         }
         return merged.values.toList()
     }
 
+    /**
+     * Dua sisi mengubah bab yang sama sejak sync terakhir: isi atau judul berbeda dan
+     * waktu ubah berbeda. Perubahan yang hanya pada `deletedAt` (masuk/pulih dari
+     * sampah) dan bab yang baru dihapus di sampah tidak dihitung konflik.
+     */
+    private fun isConflict(a: Chapter, b: Chapter): Boolean {
+        if (a.updatedAt == b.updatedAt) return false
+        if (a.deletedAt != null || b.deletedAt != null) return false
+        return a.body != b.body || a.title != b.title || a.spans != b.spans
+    }
+
+    private fun nowStamp(vararg stamps: Long): Long = stamps.maxOrNull() ?: 0L
+
     private fun newest(local: Chapter, remote: Chapter): Chapter =
         if (remote.updatedAt > local.updatedAt) remote else local
 
-    private fun mergeSnapshots(local: List<Snapshot>, remote: List<Snapshot>): List<Snapshot> {
+    private fun mergeSnapshots(
+        local: List<Snapshot>,
+        remote: List<Snapshot>,
+        conflicts: List<Snapshot> = emptyList(),
+    ): List<Snapshot> {
         val merged = LinkedHashMap<String, Snapshot>()
         local.forEach { merged[it.id] = it }
         // Versi riwayat tidak berubah setelah dibuat, jadi isi yang sudah ada dipakai.
         remote.forEach { merged.putIfAbsent(it.id, it) }
+        conflicts.forEach { merged.putIfAbsent(it.id, it) }
         return merged.values
             .groupBy { it.chapterId }
             .flatMap { (_, snapshots) -> capSnapshots(snapshots) }

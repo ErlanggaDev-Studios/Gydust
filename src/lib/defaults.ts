@@ -1,7 +1,9 @@
 import type { AppData, Settings, SyncSettings } from "./types";
 
 export const STORAGE_KEY = "libratamentum.v1";
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
+/** Tombstone disimpan 90 hari di cloud. */
+export const TOMBSTONE_TTL_MILLIS = 90 * 24 * 3600 * 1000;
 export const MAX_SNAPSHOTS = 40;
 export const DEFAULT_PHRASES = ["“", "”", "—", "…", "Tiba-tiba,", "Sementara itu,"];
 
@@ -24,6 +26,7 @@ export const DEFAULT_SYNC: SyncSettings = {
   tokenExpiresAt: 0,
   lastSyncAt: 0,
   lastError: "",
+  portableUpdatedAt: 0,
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -56,6 +59,7 @@ export function emptyData(settings: Settings = DEFAULT_SETTINGS): AppData {
     chapters: [],
     snapshots: [],
     daily: [],
+    tombstones: [],
     settings: {
       ...settings,
       phrases: [...settings.phrases],

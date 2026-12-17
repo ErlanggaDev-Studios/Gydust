@@ -121,12 +121,16 @@ internal class StoreChapters(private val store: LibratamentumStore) {
 
     /** Hapus permanen semua naskah di sampah beserta riwayatnya. */
     fun emptyTrash() {
+        val stamp = store.now()
         val deletedIds = store.currentData().chapters.filter { it.deletedAt != null }.map { it.id }.toSet()
         if (deletedIds.isEmpty()) return
         store.update { data ->
             data.copy(
                 chapters = data.chapters.filterNot { it.id in deletedIds },
                 snapshots = data.snapshots.filterNot { it.chapterId in deletedIds },
+                tombstones = deletedIds.fold(data.tombstones.fresh(stamp)) { list, id ->
+                    list.put(id, "chapter", stamp, stamp)
+                },
                 settings = data.settings.copy(
                     lastDocId = data.settings.lastDocId?.takeIf { it !in deletedIds }
                 ),
@@ -169,17 +173,22 @@ internal class StoreChapters(private val store: LibratamentumStore) {
 
     fun restoreChapter(id: String) {
         store.update { data ->
-            data.copy(chapters = data.chapters.map {
-                if (it.id == id) it.copy(deletedAt = null, updatedAt = store.now()) else it
-            })
+            data.copy(
+                chapters = data.chapters.map {
+                    if (it.id == id) it.copy(deletedAt = null, updatedAt = store.now()) else it
+                },
+                tombstones = data.tombstones.remove(id),
+            )
         }
     }
 
     fun purgeChapter(id: String) {
+        val stamp = store.now()
         store.update { data ->
             data.copy(
                 chapters = data.chapters.filterNot { it.id == id },
                 snapshots = data.snapshots.filterNot { it.chapterId == id },
+                tombstones = data.tombstones.put(id, "chapter", stamp, stamp),
                 settings = data.settings.copy(lastDocId = data.settings.lastDocId?.takeIf { it != id }),
             )
         }

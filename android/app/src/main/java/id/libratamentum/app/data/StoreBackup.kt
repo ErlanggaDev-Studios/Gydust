@@ -5,6 +5,7 @@ package id.libratamentum.app.data
 import id.libratamentum.app.ui.editor.markdownToRich
 import id.libratamentum.app.sync.Merge
 import id.libratamentum.app.sync.MergeReport
+import kotlinx.serialization.Serializable
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -16,6 +17,18 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 import java.io.File
 
+/** Satu bab yang versi kalahnya tersimpan sebagai snapshot `konflik`. */
+@Serializable
+data class ConflictItem(
+    val id: String,
+    val chapterId: String,
+    val title: String = "",
+    val at: Long = 0L,
+)
+
+@Serializable
+internal data class ConflictList(val items: List<ConflictItem> = emptyList())
+
 /** Jeda cadangan otomatis sesudah ada perubahan, supaya tidak menulis terlalu sering. */
 private const val BACKUP_DEBOUNCE_MILLIS = 30_000L
 
@@ -25,6 +38,9 @@ internal class StoreBackup(private val store: LibratamentumStore) {
     private val backupLock = Any()
     @Volatile private var lastBackupJson: String? = null
     @Volatile private var lastBackupFailure = ""
+
+    /** Daftar konflik yang belum ditutup, untuk ikut berkas cloud (bukan cadangan lokal). */
+    fun pendingConflicts(): List<ConflictItem> = conflicts()
 
     fun exportJson(): String = store.json.encodeToString(
         AppData.serializer(),
@@ -278,7 +294,7 @@ internal class StoreBackup(private val store: LibratamentumStore) {
         )
 
         return AppData(
-            schema = 2,
+            schema = CURRENT_SCHEMA,
             books = books,
             chapters = chapters,
             snapshots = snapshots,
@@ -336,12 +352,63 @@ internal class StoreBackup(private val store: LibratamentumStore) {
         val remote = parseBackup(text)
         synchronized(store.writeLock) {
             val local = store.currentData()
-            val merged = Merge.merge(local, remote)
-            val report = Merge.report(local, merged)
+            val now = store.now()
+            val (merged, conflicts) = Merge.mergeWith(local, remote, now)
+            val report = Merge.report(local, merged, conflicts)
             if (merged != local) store.saveNow(merged)
             store.setCurrent(merged)
+            if (conflicts.isNotEmpty()) recordConflicts(merged.chapters, conflicts)
             report
         }
+    }
+
+    /**
+     * Konflik yang belum ditutup pengguna dicatat lokal di `libratamentum-konflik.json`.
+     * Daftar ini tidak ikut disinkronkan; catatan tetap ada sampai pengguna menutupnya.
+     */
+    internal fun recordConflicts(chapters: List<Chapter>, ids: List<String>) {
+        if (ids.isEmpty()) return
+        val file = File(store.appContext.filesDir, CONFLICTS_FILE)
+        val existing = runCatching { store.json.decodeFromString(ConflictList.serializer(), file.readText()) }.getOrNull()
+        val titles = chapters.associate { it.id to it.title }
+        val next = (existing?.items.orEmpty() + ids.map { id ->
+            val chapterId = id.removePrefix("konflik-").substringBeforeLast("-")
+            ConflictItem(
+                id = id,
+                chapterId = chapterId,
+                title = titles[chapterId].orEmpty(),
+                at = store.now(),
+            )
+        }).distinctBy { it.id }.takeLast(50)
+        runCatching {
+            val text = store.json.encodeToString(ConflictList.serializer(), ConflictList(next))
+            val tmp = File(file.parentFile, "$CONFLICTS_FILE.tmp")
+            tmp.writeText(text)
+            tmp.renameTo(file)
+        }
+    }
+
+    /** Daftar konflik yang belum ditutup. */
+    fun conflicts(): List<ConflictItem> {
+        val file = File(store.appContext.filesDir, CONFLICTS_FILE)
+        return runCatching { store.json.decodeFromString(ConflictList.serializer(), file.readText()).items }
+            .getOrDefault(emptyList())
+    }
+
+    /** Tutup satu konflik, atau semua bila [id] null. */
+    fun dismissConflicts(id: String? = null) {
+        val file = File(store.appContext.filesDir, CONFLICTS_FILE)
+        val left = conflicts().filterNot { id == null || it.id == id }
+        runCatching {
+            val text = store.json.encodeToString(ConflictList.serializer(), ConflictList(left))
+            val tmp = File(file.parentFile, "$CONFLICTS_FILE.tmp")
+            tmp.writeText(text)
+            tmp.renameTo(file)
+        }
+    }
+
+    private companion object {
+        const val CONFLICTS_FILE = "libratamentum-konflik.json"
     }
 
     fun resetAll() {
