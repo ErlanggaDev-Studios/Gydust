@@ -207,7 +207,7 @@ internal fun LazyListScope.settingsMoreSection(
             item { SettingsSectionLabel("Tentang", Modifier.entrance(play = entrance, index = 15, from = EntranceFrom.START, distance = 6.dp, durationMillis = 180, staggerMillis = 10, maxIndex = 6, easing = TintaEaseStandard)) }
             item {
                 SettingCard(modifier = Modifier.entrance(play = entrance, index = 16, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 230, staggerMillis = 10, maxIndex = 6, easing = TintaEaseSoft)) {
-                    Text("Tinta 1.4.3", style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                    Text("Tinta $TINTA_VERSION", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "Editor menulis untuk naskah panjang. Tulis buku, cerpen, puisi, atau catatan " +

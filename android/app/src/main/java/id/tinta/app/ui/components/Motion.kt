@@ -24,10 +24,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -65,6 +66,34 @@ enum class EntranceFrom {
     START,
     END,
 }
+
+/**
+ * Alpha item daftar. Konten tidak pernah disembunyikan hanya karena posisi
+ * belum diketahui atau deteksi viewport gagal: nilai aman selalu 1.
+ */
+internal fun entranceAlpha(
+    canReveal: Boolean,
+    motion: Boolean,
+    progress: Float,
+    exitAlpha: Float,
+): Float {
+    if (!motion || !canReveal) return 1f
+    return (progress.coerceIn(0f, 1f) * exitAlpha.coerceIn(0f, 1f))
+}
+
+/**
+ * Pudar item yang keluar lewat atas. Baru mencapai 0 setelah seluruh tinggi
+ * item melewati batas atas, jadi item yang masih terlihat tidak hilang.
+ */
+internal fun revealExitAlpha(topPx: Float, heightPx: Float): Float {
+    if (topPx >= 0f) return 1f
+    val height = heightPx.coerceAtLeast(1f)
+    return (1f + topPx / height).coerceIn(0f, 1f)
+}
+
+/** Item dianggap terlihat hanya bila viewport valid dan ada bagian di dalamnya. */
+internal fun isRevealVisible(topPx: Float, bottomPx: Float, viewportHeightPx: Float): Boolean =
+    viewportHeightPx > 0f && bottomPx > 0f && topPx < viewportHeightPx
 
 /**
  * Menghormati pengaturan Android "Remove animations" (ANIMATOR_DURATION_SCALE = 0).
@@ -156,30 +185,36 @@ fun Modifier.entrance(
     val duration = durationMillis.coerceIn(TINTA_ENTER_MIN_MILLIS, TINTA_ENTER_MAX_MILLIS)
     val stagger = staggerMillis.coerceIn(TINTA_STAGGER_MIN_MILLIS, TINTA_STAGGER_MAX_MILLIS)
     val progress = remember { Animatable(if (motion) 0f else 1f) }
-    var inView by remember { mutableStateOf(false) }
+    // false = posisi belum diketahui; graphicsLayer menampilkan alpha 1.
+    var positionKnown by remember { mutableStateOf(false) }
+    var inViewport by remember { mutableStateOf(false) }
     var started by remember { mutableStateOf(false) }
     val exitAlpha = remember { mutableFloatStateOf(1f) }
+    val view = LocalView.current
     val gate by rememberUpdatedState(play)
-    LaunchedEffect(motion, inView) {
+    LaunchedEffect(motion, positionKnown, inViewport) {
         if (!motion) {
             progress.snapTo(1f)
             return@LaunchedEffect
         }
-        if (inView && !started) {
+        // Jangan pernah memulai atau menahan animasi tanpa bukti item terlihat.
+        if (!positionKnown || !inViewport) return@LaunchedEffect
+        if (!started) {
             started = true
             // Saat masuk lewat scroll biasa, item sudah terpisah waktunya secara alami.
             if (gate) {
                 val wait = (delayMillis + index.coerceIn(0, maxIndex) * stagger).toLong()
                 if (wait > 0) delay(wait)
             }
-            progress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(
-                    durationMillis = duration,
-                    easing = easing,
-                ),
-            )
         }
+        // Juga melanjutkan animasi yang terputus saat item keluar lalu masuk lagi.
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(
+                durationMillis = duration,
+                easing = easing,
+            ),
+        )
     }
     val px = with(LocalDensity.current) { distance.toPx() }
     val exitShift = with(LocalDensity.current) { 10.dp.toPx() }
@@ -195,31 +230,38 @@ fun Modifier.entrance(
     }
     return this
         .onGloballyPositioned { coordinates ->
-            val parentHeight = coordinates.parentLayoutCoordinates?.size?.height?.toFloat()
-                ?: coordinates.size.height.toFloat().coerceAtLeast(1f)
-            val rect = coordinates.boundsInParent()
-            val visible = rect.bottom > 0f && rect.top < parentHeight
-            if (inView != visible) inView = visible
-            val height = coordinates.size.height.toFloat().coerceAtLeast(1f)
-            val fade = if (rect.top < 0f) {
-                (1f + rect.top / (height * 0.55f)).coerceIn(0f, 1f)
+            val viewportHeight = view.height.toFloat()
+            val rect = coordinates.boundsInWindow()
+            if (viewportHeight <= 0f || rect.width <= 0f || rect.height <= 0f) {
+                // Posisi belum valid: biarkan state aman (alpha 1) yang berlaku.
+                return@onGloballyPositioned
+            }
+            if (!positionKnown) positionKnown = true
+            val visible = isRevealVisible(rect.top, rect.bottom, viewportHeight)
+            if (inViewport != visible) inViewport = visible
+            // Koordinat relatif terhadap induk daftar untuk pudar saat keluar atas.
+            val parentTop = coordinates.parentLayoutCoordinates?.boundsInWindow()?.top
+            val relativeTop = if (parentTop != null) rect.top - parentTop else rect.top
+            val boundary = parentTop ?: 0f
+            val fade = if (rect.bottom > boundary) {
+                revealExitAlpha(relativeTop, rect.height)
             } else {
                 1f
             }
             if (exitAlpha.floatValue != fade) exitAlpha.floatValue = fade
         }
         .graphicsLayer {
-            val value = progress.value.coerceIn(0f, 1f)
-            if (!motion) {
-                alpha = 1f
+            val canReveal = positionKnown && inViewport
+            alpha = entranceAlpha(canReveal, motion, progress.value, exitAlpha.floatValue)
+            if (!motion || !canReveal) {
                 translationX = 0f
                 translationY = 0f
                 scaleX = 1f
                 scaleY = 1f
                 return@graphicsLayer
             }
-            val fade = exitAlpha.floatValue
-            alpha = value * fade
+            val value = progress.value.coerceIn(0f, 1f)
+            val fade = exitAlpha.floatValue.coerceIn(0f, 1f)
             val enterShift = 1f - value
             translationX = enterShift * shiftX
             translationY = enterShift * shiftY - (1f - fade) * exitShift

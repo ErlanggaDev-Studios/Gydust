@@ -31,6 +31,7 @@ kode atau pemindahan file **wajib** memperbarui peta ini (lihat `RULE.md`).
 | Bagian data, cadangan, sampah | `android/app/src/main/java/id/tinta/app/ui/screens/SettingsDataSection.kt` | `settingsDataSection` |
 | Bagian sinkronisasi, folder ekspor, zona bahaya, tentang | `android/app/src/main/java/id/tinta/app/ui/screens/SettingsMoreSection.kt` | `settingsMoreSection` |
 | Komponen kecil setelan | `android/app/src/main/java/id/tinta/app/ui/screens/SettingsComponents.kt` | `SettingCard`, `SettingSlider`, `SettingSwitch`, `SettingsSectionLabel`, `LinkRow`, `filterChipColors` |
+| Animasi masuk dan scroll-reveal Android | `android/app/src/main/java/id/tinta/app/ui/components/Motion.kt` | `Modifier.entrance`, `entranceAlpha`, `revealExitAlpha`, `isRevealVisible`, `rememberEntranceGate`, `rememberMotionEnabled` |
 | Lembar ekspor dan state-nya | `android/app/src/main/java/id/tinta/app/ui/components/ExportSheet.kt` | `ExportSheet` |
 | Langkah pilih format ekspor | `android/app/src/main/java/id/tinta/app/ui/components/ExportFormatStep.kt` | `ExportFormatStep`, `ExportRow`, `ExportFormat.icon`, `TintaColors.toExportTheme` |
 | Langkah pilih huruf ekspor | `android/app/src/main/java/id/tinta/app/ui/components/ExportFontStep.kt` | `FontStep`, `FontRow` |
@@ -95,6 +96,19 @@ kode atau pemindahan file **wajib** memperbarui peta ini (lihat `RULE.md`).
 - `ExportFontStep.kt` → langkah pilih huruf ekspor, peringatan karakter, tombol ekspor.
 - `ExportDialogs.kt` → dialog bantuan dan tip huruf ekspor.
 
+## Perubahan 1.4.4 (Android + web): perbaikan visibilitas scroll-reveal
+
+| File | Ringkasan dan batas |
+|---|---|
+| `android/app/src/main/java/id/tinta/app/ui/components/Motion.kt` | `entrance()` tidak lagi menyembunyikan item saat posisi belum diketahui atau deteksi viewport gagal; alpha aman 1 lewat `entranceAlpha`, visibilitas dihitung dari `boundsInWindow` + tinggi jendela, pudar keluar baru nol setelah item melewati atas penuh (`revealExitAlpha`); animasi dilanjutkan bila terputus; batas: hanya gerak, tidak mengubah konten. |
+| `android/app/src/test/java/id/tinta/app/ui/components/MotionVisibilityTest.kt` | Test unit alpha/visibilitas: posisi belum diketahui, animasi mati, pudar keluar, viewport kosong, daftar pendek; batas: logika murni `Motion.kt`. |
+| `src/styles/app.css` | Konten `.enter` terlihat secara bawaan; animasi masuk hanya lewat `.is-in` setelah IntersectionObserver menandai item, sehingga tidak ada konten tersembunyi bila observer belum jalan/tidak didukung; batas: hanya gaya gerak. |
+| `src/lib/motion.ts` | Dokumentasi perilaku aman `useScrollReveal` tanpa `reveal-ready` yang menyembunyikan konten; batas: hanya gerak. |
+| `android/app/build.gradle.kts` | `versionCode` 14 dan `versionName` "1.4.4"; batas: hanya konfigurasi build. |
+| `android/app/src/main/java/id/tinta/app/ui/screens/SettingsScreen.kt`, `SettingsMoreSection.kt` | Konstanta `TINTA_VERSION = "1.4.4"` di `SettingsScreen.kt`; teks kartu Tentang memakai konstanta itu; batas: hanya versi tampilan. |
+| `src/screens/Settings.tsx`, `src/components/Shell.tsx` | Teks versi menjadi 1.4.4; batas: hanya teks tampilan. |
+| `package.json`, `package-lock.json`, `.github/workflows/android.yml` | Versi 1.4.4 dan nama arsip sumber `tinta-1.4.4-source.zip`; batas: metadata rilis. |
+
 ## Perubahan 1.4.3 (Android + web): animasi scroll-reveal
 
 | File | Ringkasan dan batas |
@@ -129,7 +143,7 @@ Web sekarang memakai model data skema 2 yang sama dengan Android 1.4.1+, disimpa
 |---|---|
 | `index.html` | Kerangka HTML tunggal, memuat `#root` dan skrip tema awal; batas: tanpa logika aplikasi. |
 | `vite.config.ts` | Konfigurasi Vite + plugin singlefile, base `./`; batas: hanya build web. |
-| `package.json` | Dependensi dan skrip (`dev`, `build`, `typecheck`, `preview`), versi 1.4.2; batas: bukan kode fitur. |
+| `package.json` | Dependensi dan skrip (`dev`, `build`, `typecheck`, `preview`), versi 1.4.4; batas: bukan kode fitur. |
 | `public/fonts/` | 15 TTF bawaan (Literata, Lora, Merriweather, Crimson, Garamond) + lisensi untuk ekspor dan pratinjau; batas: aset huruf, bukan katalog paket. |
 | `public/fontpacks/` | `packs.json`, lima paket `.tintafont`, dan lima pratinjau `*-preview.ttf`; batas: katalog lokal, unduhan memakai URL rilis GitHub. |
 
@@ -187,7 +201,7 @@ Web sekarang memakai model data skema 2 yang sama dengan Android 1.4.1+, disimpa
 | `src/screens/Search.tsx` | Pencarian global judul/isi dengan filter tag, sorotan hasil, dan ganti teks massal dengan urungkan; batas: pencarian lokal dalam data tersimpan. |
 | `src/screens/Stats.tsx` | Statistik menulis: hari ini, kartu ringkasan, grafik batang 7 hari (animasi jeda + kurva lambat-ke-cepat), peta panas 84 hari, bab terakhir; batas: hanya membaca catatan statistik. |
 | `src/screens/Trash.tsx` | Sampah bab: daftar, pulihkan, hapus permanen; batas: bab di sampah hanya dari buku yang masih ada. |
-| `src/screens/Settings.tsx` | Setelan: tema, huruf editor, ukuran, jarak, tujuan harian, frasa cepat, huruf ekspor, impor/hapus font, cadangan, folder ekspor, tentang, info versi 1.4.2; batas: UI setelan, IO berkas di lib. |
+| `src/screens/Settings.tsx` | Setelan: tema, huruf editor, ukuran, jarak, tujuan harian, frasa cepat, huruf ekspor, impor/hapus font, cadangan, folder ekspor, tentang, info versi 1.4.4; batas: UI setelan, IO berkas di lib. |
 | `src/screens/Sync.tsx` | Sinkronisasi: pilih penyedia (WebDAV, GitHub, Google Drive, Dropbox), isian kredensial, ambil kunci OAuth, tes, dorong/tarik, sakelar otomatis, info LAN Android-only; batas: tanpa penyedia LAN di web. |
 | `src/screens/FontPacks.tsx` | Paket font: katalog, pratinjau, unduh dengan progres, daftar terpasang, hapus font pengguna; batas: memakai katalog lokal dan rilis GitHub, tanpa unggah. |
 | `src/screens/NotFound.tsx` | Halaman rute tidak dikenal dengan tombol kembali ke pustaka; batas: tampilan saja. |

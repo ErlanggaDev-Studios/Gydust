@@ -147,7 +147,10 @@ export function barEntranceStyle(index: number): React.CSSProperties {
  * Scroll-reveal global untuk semua elemen `.enter` yang bisa digulir.
  * - Masuk viewport: fade + rise + stagger (IntersectionObserver).
  * - Keluar lewat atas: pudar bertahap mengikuti posisi (rAF + scroll pasif).
- * - prefers-reduced-motion: tidak memasang apa pun; konten tetap statis.
+ * - prefers-reduced-motion atau tanpa IntersectionObserver: tidak memasang
+ *   kelas apa pun; konten tetap terlihat statis.
+ * Kelas reveal-ready tidak pernah menyembunyikan .enter; animasi masuk baru
+ * dipasang lewat .is-in setelah elemen benar-benar diamati masuk viewport.
  * Elemen `.enter` yang baru saja dipasang ikut diamati setelah DOM berubah.
  */
 export function useScrollReveal(key?: unknown): void {
