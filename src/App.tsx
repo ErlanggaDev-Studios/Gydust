@@ -13,6 +13,13 @@ import {
   pullSync,
   pushSync,
 } from "./lib/sync";
+import {
+  completeGoogleLogin,
+  hasPendingGoogleLogin,
+  isGoogleConnected,
+  markLocalChange,
+  startEngine,
+} from "./lib/syncEngine";
 import { toast } from "./lib/toast";
 import { BookView } from "./screens/BookView";
 import { EditorScreen } from "./screens/Editor";
@@ -61,6 +68,8 @@ export default function App() {
   const syncStarted = useRef(false);
   const lastBackupRef = useRef("");
   const hiddenUploadRef = useRef(false);
+  const stopEngine = useRef<(() => void) | null>(null);
+  const syncSignatureRef = useRef("");
 
   // Tema, warna bilah peramban, dan judul halaman.
   useEffect(() => {
@@ -88,10 +97,24 @@ export default function App() {
     document.title = page === "Pustaka" ? "Libratamentum — menulis tanpa kehilangan" : `${page} — Libratamentum`;
   }, [route, data.books, data.chapters]);
 
-  // Selesaikan pengalihan OAuth Google Drive / Dropbox bila halaman dibuka dengan ?code=...
+  // Selesaikan pengalihan OAuth Google (PKCE tanpa secret, token di IndexedDB) atau Dropbox.
   useEffect(() => {
     if (oauthHandled.current) return;
     oauthHandled.current = true;
+    if (hasPendingGoogleLogin()) {
+      completeGoogleLogin()
+        .then((ok) => {
+          if (!ok) return;
+          const patch = { enabled: true, provider: "drive" as const, lastError: "" };
+          updateSync(patch);
+          toast("Akun Google tersambung. Sinkronisasi aktif.", "success");
+          navigate("sinkronisasi");
+        })
+        .catch((error: unknown) => {
+          toast(error instanceof Error ? error.message : "Sambungan gagal.", "danger");
+        });
+      return;
+    }
     const params = new URLSearchParams(window.location.search);
     if (!params.get("code") || !params.get("state") || !sessionStorage.getItem("libratamentum.oauth")) return;
     completeOAuth(getData().settings.sync, updateSync)
@@ -105,6 +128,21 @@ export default function App() {
         toast(error instanceof Error ? error.message : "Sambungan gagal.", "danger");
       });
   }, [getData, updateSync]);
+
+  // Mesin sinkronisasi Google Drive: tarik tiap 8 detik saat tab terlihat, antrean dorong 2 detik.
+  useEffect(() => {
+    if (!settings.sync.enabled || settings.sync.provider !== "drive") return;
+    let cancelled = false;
+    void isGoogleConnected().then((connected) => {
+      if (cancelled || !connected) return;
+      stopEngine.current = startEngine({ getData, applySync, updateSync });
+    });
+    return () => {
+      cancelled = true;
+      stopEngine.current?.();
+      stopEngine.current = null;
+    };
+  }, [settings.sync.enabled, settings.sync.provider, getData, applySync, updateSync]);
 
   // Tarik dan gabung saat aplikasi dibuka.
   useEffect(() => {
@@ -156,6 +194,18 @@ export default function App() {
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [getData, updateSync]);
+
+  // Beri tahu mesin sinkronisasi Google bila data lokal berubah (bukan dari mesin sendiri).
+  useEffect(() => {
+    if (!settings.sync.enabled || settings.sync.provider !== "drive") return;
+    const signature = exportJson({
+      ...data,
+      settings: { ...data.settings, lastBackupAt: 0, backupDocUri: "", sync: { ...data.settings.sync, lastSyncAt: 0, lastError: "" } },
+    });
+    const first = syncSignatureRef.current === "";
+    syncSignatureRef.current = signature;
+    if (!first) markLocalChange();
+  }, [data, settings.sync.enabled, settings.sync.provider]);
 
   // Cadangan otomatis ke folder pilihan dengan jeda 30 detik.
   useEffect(() => {
