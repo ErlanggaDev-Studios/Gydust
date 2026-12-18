@@ -232,3 +232,13 @@ Web sekarang memakai model data skema 2 yang sama dengan Android 1.4.1+, disimpa
 | `android/.../data/StoreBackup.kt`, `.../StoreSettings.kt` | Catat konflik lokal ke `libratamentum-konflik.json`; perubahan profil/frasa menaikkan `portableUpdatedAt`; batas: belum ada layar konflik. |
 | `src/lib/store.tsx` | `deleteBook`/`restoreBook`/`purgeChapter`/`emptyTrash`/`restoreChapter` memakai tombstone; `applySync` memakai `mergeDataWithConflicts`; `updateProfile` menaikkan `portableUpdatedAt`; batas: daftar konflik web belum tampil di UI. |
 | `android/.../ui/components/Covers.kt`, `src/styles/app.css` | Teks merek `libratamentum` di sampul dibuat satu baris (`maxLines = 1`, `softWrap = false`; web `white-space: nowrap`) dan diperkecil untuk sampul kecil; batas: hanya tampilan sampul. |
+
+### Catatan rilis 1.5.0 (Tahap 4/5 web, mesin sinkronisasi Google Drive)
+
+| File | Ringkasan dan batas |
+|---|---|
+| `src/lib/tokens.ts` | Baru. Simpan/baca/hapus token OAuth di IndexedDB `libratamentum-tokens` (terpisah dari `libratamentum.v1`, tidak ikut ekspor); batas: token saja, tanpa logika OAuth. |
+| `src/lib/syncEngine.ts` | Baru. Login Google PKCE tanpa client secret (`VITE_GOOGLE_CLIENT_ID`), token di `tokens.ts`, berkas kanonik `libratamentum.json` lewat Drive API v2 dengan `If-Match` dan ulang maks 3 kali saat 412, tarik tiap 8 detik + jeda acak saat tab terlihat, antrean dorong 2 detik, unggah saat tab disembunyikan, putuskan akun mencabut token; batas: hanya Google Drive, penyedia lain tetap di `sync.ts`. |
+| `src/App.tsx` | Menyelesaikan login Google (`?code=&state=`), menjalankan `startEngine` saat `provider === "drive"` dan `enabled`, memberi tahu mesin saat data lokal berubah; batas: orkestrasi saja. |
+| `src/screens/Sync.tsx` | Kartu utama Google Drive: "Masuk dengan Google", status "Tersambung"/"Menyinkronkan...", "Masuk ulang", "Putuskan akun", tombol sinkron manual; penyedia lain diberi judul "Pilihan lain (lanjutan)"; batas: daftar konflik dan dolongan penuh penyedia lain belum ada. |
+| `.env.example` | Contoh variabel build `VITE_GOOGLE_CLIENT_ID`; batas: contoh saja, tanpa rahasia. |

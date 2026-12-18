@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CloudOff } from "lucide-react";
 import { TopBar } from "../components/TopBar";
 import {
@@ -23,6 +23,15 @@ import {
   syncNow,
   testSync,
 } from "../lib/sync";
+import {
+  beginGoogleLogin,
+  disconnectGoogle,
+  engineState,
+  googleClientId,
+  isGoogleConnected,
+  subscribeEngine,
+  syncNow as syncEngineNow,
+} from "../lib/syncEngine";
 import { relative } from "../lib/text";
 import { toast } from "../lib/toast";
 import type { SyncProviderKey } from "../lib/types";
@@ -102,6 +111,46 @@ export function SyncScreen() {
   const [running, setRunning] = useState(false);
   const [message, setMessage] = useState("");
   const runningRef = useRef(false);
+  const engine = useSyncExternalStore(subscribeEngine, engineState, engineState);
+  const [googleConnected, setGoogleConnected] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const googleReady = Boolean(googleClientId());
+
+  useEffect(() => {
+    let alive = true;
+    void isGoogleConnected().then((value) => {
+      if (alive) setGoogleConnected(value);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [engine.lastSyncAt, engine.connected]);
+
+  const loginGoogle = async () => {
+    if (googleBusy) return;
+    setGoogleBusy(true);
+    try {
+      await beginGoogleLogin();
+    } catch (error) {
+      setGoogleBusy(false);
+      toast(error instanceof Error ? error.message : "Masuk gagal.", "danger");
+    }
+  };
+
+  const logoutGoogle = async () => {
+    if (googleBusy) return;
+    setGoogleBusy(true);
+    try {
+      await disconnectGoogle();
+      setGoogleConnected(false);
+      update({ enabled: false, provider: "off", lastError: "" });
+      toast("Akun Google diputuskan dan token dicabut.");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Gagal memutuskan akun.", "danger");
+    } finally {
+      setGoogleBusy(false);
+    }
+  };
 
   const update = (patch: Partial<typeof settings>) => updateSync(patch);
   const slee = (index: number, spec: Parameters<typeof entranceStyle>[1]) =>
@@ -180,11 +229,79 @@ export function SyncScreen() {
           </p>
         </section>
 
+        <section
+          className="card card--pad stack-sm enter"
+          style={slee(1, { from: "END", distance: 12, duration: 280, easing: EASE_OUT })}
+        >
+          <h2 className="section-label">GOOGLE DRIVE</h2>
+          {googleConnected ? (
+            <>
+              <div className="status-row">
+                <span className="status-ok">Tersambung</span>
+                <span className="hint">
+                  {engine.busy
+                    ? "Menyinkronkan..."
+                    : engine.lastSyncAt > 0
+                      ? `Terakhir sinkron ${relative(engine.lastSyncAt)}`
+                      : settings.lastSyncAt > 0
+                        ? `Terakhir sinkron ${relative(settings.lastSyncAt)}`
+                        : "Belum pernah sinkron"}
+                </span>
+              </div>
+              {engine.lastError ? <p className="hint status-text--danger">{engine.lastError}</p> : null}
+              <button
+                type="button"
+                className="btn btn-primary btn-block"
+                disabled={engine.busy}
+                onClick={() => void syncEngineNow()}
+              >
+                {engine.busy ? "Menyinkronkan..." : "Sinkronkan sekarang"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-block"
+                disabled={googleBusy || engine.busy}
+                onClick={() => void loginGoogle()}
+              >
+                Masuk ulang
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger-text btn-block"
+                disabled={googleBusy}
+                onClick={() => void logoutGoogle()}
+              >
+                Putuskan akun
+              </button>
+              <p className="hint">
+                Data disimpan di folder aplikasi Google Drive milikmu. Tarik otomatis tiap 8 detik selama tab ini
+                terbuka.
+              </p>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="btn btn-primary btn-block"
+                disabled={googleBusy || !googleReady}
+                onClick={() => void loginGoogle()}
+              >
+                {googleBusy ? "Membuka Google..." : "Masuk dengan Google"}
+              </button>
+              <p className="hint">
+                {googleReady
+                  ? "Setelah masuk, sinkronisasi aktif otomatis. Libratamentum hanya meminta folder aplikasi Drive."
+                  : "Client ID Google web belum diisi di konfigurasi build (VITE_GOOGLE_CLIENT_ID)."}
+              </p>
+            </>
+          )}
+        </section>
+
         <h2
           className="section-label enter"
           style={slee(1, { from: "END", distance: 6, duration: 180, easing: EASE_STANDARD })}
         >
-          PENYEDIA
+          PILIHAN LAIN (LANJUTAN)
         </h2>
         <section
           className="card card--pad enter"
