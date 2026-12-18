@@ -221,3 +221,14 @@ Web sekarang memakai model data skema 2 yang sama dengan Android 1.4.1+, disimpa
 |---|---|
 | `src/lib/markdown.ts`, `src/lib/typeset.ts`, `src/lib/blocks.ts` (prototipe) | `src/lib/blocks.ts` (parser blok), `src/lib/canvas.ts`, `src/lib/pdf.ts`, `src/lib/docx.ts`, `src/lib/epub.ts` |
 | `src/components/FontPacksSection.tsx`, `MoveDocDialog.tsx`, `PageHeader.tsx` | `src/screens/FontPacks.tsx`, `src/components/BookDialog.tsx`, `src/components/TopBar.tsx` |
+
+### Catatan rilis 1.5.0 (Tahap 1, skema 3)
+
+| File | Ringkasan dan batas |
+|---|---|
+| `android/.../data/Models.kt`, `src/lib/types.ts` | Tambah `Tombstone`, `AppData.tombstones`, `SyncSettings.portableUpdatedAt`, dan jenis snapshot `konflik`; batas: model data saja. |
+| `android/.../data/LibratamentumStore.kt`, `.../StoreBooks.kt`, `.../StoreChapters.kt` | `CURRENT_SCHEMA = 3`, migrasi 1/2→3; hapus buku/bab dan kosongkan sampah membuat tombstone; pulihkan menghapus tombstone; batas: operasi lokal. |
+| `android/.../sync/Merge.kt`, `src/lib/backup.ts` | `mergeWith`/`mergeDataWithConflicts` menggabungkan tombstone (90 hari), membuat snapshot `konflik` untuk bab yang bentrok, dan setelan portabel memakai `portableUpdatedAt`; batas: penggabungan data, tanpa UI. |
+| `android/.../data/StoreBackup.kt`, `.../StoreSettings.kt` | Catat konflik lokal ke `libratamentum-konflik.json`; perubahan profil/frasa menaikkan `portableUpdatedAt`; batas: belum ada layar konflik. |
+| `src/lib/store.tsx` | `deleteBook`/`restoreBook`/`purgeChapter`/`emptyTrash`/`restoreChapter` memakai tombstone; `applySync` memakai `mergeDataWithConflicts`; `updateProfile` menaikkan `portableUpdatedAt`; batas: daftar konflik web belum tampil di UI. |
+| `android/.../ui/components/Covers.kt`, `src/styles/app.css` | Teks merek `libratamentum` di sampul dibuat satu baris (`maxLines = 1`, `softWrap = false`; web `white-space: nowrap`) dan diperkecil untuk sampul kecil; batas: hanya tampilan sampul. |

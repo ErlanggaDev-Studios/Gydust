@@ -1472,6 +1472,13 @@ img {
   text-transform: uppercase;
   opacity: 0.75;
   padding: 0 7px 6px;
+  white-space: nowrap;
+}
+
+.cover--sm .cover-brand {
+  font-size: 6px;
+  letter-spacing: 0.05em;
+  padding: 0 4px 4px;
 }
 
 /* ---------- Pustaka ---------- */
