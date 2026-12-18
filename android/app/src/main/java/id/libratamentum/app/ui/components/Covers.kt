@@ -73,11 +73,13 @@ fun BookCover(book: Book, modifier: Modifier = Modifier) {
             Text(
                 text = "libratamentum",
                 color = Color.White.copy(alpha = 0.62f),
-                fontSize = 7.sp,
-                letterSpacing = 1.sp,
+                fontSize = 6.sp,
+                letterSpacing = 0.4.sp,
+                maxLines = 1,
+                softWrap = false,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(5.dp),
+                    .padding(4.dp),
             )
         }
     }
