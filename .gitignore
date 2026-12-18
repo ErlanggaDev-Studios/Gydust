@@ -6,4 +6,8 @@ artifacts/
 
 # Android signing (jangan pernah di-commit)
 *.jks
+*.keystore
+*.p12
+*.pfx
+*.b64
 keystore.properties
