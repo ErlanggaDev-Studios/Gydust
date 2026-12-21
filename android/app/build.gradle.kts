@@ -25,6 +25,14 @@ if (signingStoreFile != null) {
     }
 }
 
+// Client ID publik OAuth client tipe Desktop app. Kosong secara bawaan; isi lewat
+// gradle.properties `libratamentum.googleClientId=...` atau variabel lingkungan
+// LIBRATAMENTUM_GOOGLE_CLIENT_ID. Jangan pernah menaruh client secret di sini.
+val googleClientId = (project.findProperty("libratamentum.googleClientId") as? String)
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() }
+    ?: System.getenv("LIBRATAMENTUM_GOOGLE_CLIENT_ID")?.trim().orEmpty()
+
 android {
     namespace = "id.libratamentum.app"
     compileSdk = 35
@@ -33,8 +41,9 @@ android {
         applicationId = "id.libratamentum.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "1.4.4"
+        versionCode = 15
+        versionName = "1.5.0"
+        buildConfigField("String", "GOOGLE_CLIENT_ID", "\"${googleClientId.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         vectorDrawables.useSupportLibrary = true
     }
 

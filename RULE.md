@@ -78,6 +78,23 @@ jaringan yang berjalan tanpa tindakan pengguna.
 
 Jangan menaruh token atau kata sandi di log, pesan galat, atau commit.
 
+## Sinkronisasi Google Drive (1.5.0)
+
+- Scope OAuth hanya `https://www.googleapis.com/auth/drive.appdata`.
+- Login memakai PKCE tanpa client secret. Client ID publik diisi lewat konfigurasi;
+jangan pernah menaruh client secret di repo, BuildConfig, atau berkas lain.
+- Android: Client ID di `buildConfigField` `GOOGLE_CLIENT_ID`, diisi lewat properti Gradle
+  `libratamentum.googleClientId` atau variabel lingkungan `LIBRATAMENTUM_GOOGLE_CLIENT_ID`.
+  Token OAuth disimpan terenkripsi di Android Keystore (AES-GCM), bukan di `libratamentum.json`.
+  OAuth client tipe Desktop app dengan loopback `http://127.0.0.1:53682/`.
+- Web: Client ID di variabel build `VITE_GOOGLE_CLIENT_ID`. Token disimpan di IndexedDB
+  `libratamentum-tokens`, bukan di `libratamentum.v1`.
+- Token, client ID, dan rahasia tidak ikut ekspor JSON atau berkas cloud.
+- Putuskan akun mencabut token di Google lalu menghapus salinan lokal.
+- Berkas kanonik `libratamentum.json` di `appDataFolder` memakai Drive API v2 dengan
+  `If-Match`; 412 diulang tarik -> gabung -> tulis maksimal 3 kali. Bila `If-Match`
+  tidak didukung, pakai berkas per perangkat `libratamentum-<deviceId>.json`.
+
 ## Git
 
 - Commit dan push hanya ke `main`.

@@ -32,6 +32,27 @@ internal data class ConflictList(val items: List<ConflictItem> = emptyList())
 /** Jeda cadangan otomatis sesudah ada perubahan, supaya tidak menulis terlalu sering. */
 private const val BACKUP_DEBOUNCE_MILLIS = 30_000L
 
+/**
+ * Bersihkan data untuk ekspor atau cloud: tanpa kata sandi, token, Client ID,
+ * dan tanpa penanda naskah terakhir. Bisa diuji tanpa Android.
+ */
+internal fun sanitizeForExport(data: AppData): AppData = data.copy(
+    schema = CURRENT_SCHEMA,
+    settings = data.settings.copy(
+        lastDocId = null,
+        backupDocUri = "",
+        sync = data.settings.sync.copy(
+            webdavPassword = "",
+            githubToken = "",
+            clientId = "",
+            clientSecret = "",
+            accessToken = "",
+            refreshToken = "",
+            tokenExpiresAt = 0L,
+        ),
+    ),
+)
+
 internal class StoreBackup(private val store: LibratamentumStore) {
     private var backupJob: Job? = null
     // Cadangan otomatis tidak boleh dua-duanya menulis berkas pada waktu bersamaan.
@@ -46,22 +67,7 @@ internal class StoreBackup(private val store: LibratamentumStore) {
         AppData.serializer(),
         // Versi skema ikut di dalam berkas, supaya pemulihan lintas versi APK
         // bisa memilih migrasi yang benar.
-        store.currentData().copy(
-            schema = CURRENT_SCHEMA,
-            settings = store.currentData().settings.copy(
-                lastDocId = null,
-                // Kata sandi dan token tidak ikut ke berkas cadangan atau cloud.
-                // Berkas ini bisa dibagikan atau tersimpan di repo publik.
-                sync = store.currentData().settings.sync.copy(
-                    webdavPassword = "",
-                    githubToken = "",
-                    clientSecret = "",
-                    accessToken = "",
-                    refreshToken = "",
-                    tokenExpiresAt = 0L,
-                ),
-            ),
-        )
+        sanitizeForExport(store.currentData()),
     )
 
     /**

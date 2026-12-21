@@ -1,0 +1,209 @@
+package id.libratamentum.app.sync
+
+import id.libratamentum.app.data.SyncSettings
+
+/** Keadaan mesin sinkronisasi untuk ditampilkan di layar Sinkronisasi. */
+internal data class EngineState(
+    val busy: Boolean = false,
+    val connected: Boolean = false,
+    val pending: Boolean = false,
+    val lastSyncAt: Long = 0L,
+    val lastError: String = "",
+    val message: String = "",
+)
+
+/** Jembatan ke penyimpanan aplikasi, dipisah supaya mesin bisa diuji tanpa Android. */
+internal interface EngineHost {
+    fun exportJson(): String
+    fun applySyncJson(text: String): MergeReport
+    fun updateSync(patch: (SyncSettings) -> SyncSettings)
+    fun now(): Long
+}
+
+/**
+ * Mesin sinkronisasi Google Drive (sama dengan mesin web):
+ * - tarik dan gabung berkas yang etag-nya berubah;
+ * - dorong lokal dengan `If-Match` (412 -> tarik, gabung, tulis ulang, maks 3 kali);
+ * - bila `If-Match` tidak didukung, pakai berkas per perangkat;
+ * - antrean offline tetap tersimpan sampai berhasil.
+ */
+internal class SyncEngine(
+    private val host: EngineHost,
+    private val drive: DriveFile,
+    private val deviceId: String,
+    private val store: KeyValueStore = MemoryStore(),
+    private val onState: (EngineState) -> Unit = {},
+) {
+    var state: EngineState = EngineState()
+        private set
+
+    private var lastEngineWriteAt = 0L
+
+    private fun update(transform: (EngineState) -> EngineState) {
+        state = transform(state)
+        onState(state)
+    }
+
+    fun markConnected(connected: Boolean) {
+        update { it.copy(connected = connected) }
+    }
+
+    /** Pulihkan antrean offline yang tersimpan sebelum aplikasi ditutup. */
+    fun restorePending() {
+        if (store.get(KEY_PENDING) == "1") update { it.copy(pending = true) }
+    }
+
+    /** Tandai perubahan lokal; SyncManager mengunggahnya setelah jeda 2 detik. */
+    fun markLocalChange() {
+        if (host.now() - lastEngineWriteAt < ENGINE_WRITE_WINDOW_MS) return
+        store.put(KEY_PENDING, "1")
+        update { it.copy(pending = true) }
+    }
+
+    private fun markEngineWrite() {
+        lastEngineWriteAt = host.now()
+    }
+
+    /** Tarik, gabung, lalu dorong. Aman dipanggil berulang. */
+    fun syncNow() {
+        if (state.busy) return
+        update { it.copy(busy = true, message = "Menyinkronkan…", lastError = "") }
+        try {
+            pullFiles()
+            pushWithCas()
+            val stamp = host.now()
+            store.remove(KEY_PENDING)
+            markEngineWrite()
+            host.updateSync { it.copy(lastSyncAt = stamp, lastError = "") }
+            update {
+                it.copy(
+                    busy = false,
+                    pending = false,
+                    lastSyncAt = stamp,
+                    lastError = "",
+                    message = "Tersinkron.",
+                )
+            }
+        } catch (error: Exception) {
+            val message = messageOf(error)
+            host.updateSync { it.copy(lastError = message) }
+            update { it.copy(busy = false, lastError = message, message = message) }
+        }
+    }
+
+    /** Polling: unduh hanya berkas yang etag-nya berubah. */
+    fun pollOnce(): MergeReport? {
+        if (state.busy) return null
+        var changed: MergeReport? = null
+        try {
+            changed = pullFiles()
+            if (state.pending) {
+                syncNow()
+                return changed
+            }
+            if (changed != null) {
+                val stamp = host.now()
+                host.updateSync { it.copy(lastSyncAt = stamp, lastError = "") }
+                update {
+                    it.copy(
+                        connected = true,
+                        lastSyncAt = stamp,
+                        lastError = "",
+                        message = "Perubahan baru digabung.",
+                    )
+                }
+            } else {
+                update { it.copy(connected = true) }
+            }
+        } catch (_: Exception) {
+            // Galat jaringan saat polling latar diabaikan; dicoba lagi di putaran berikutnya.
+        }
+        return changed
+    }
+
+    private fun pullFiles(): MergeReport? {
+        val files = drive.readAll()
+        var changed: MergeReport? = null
+        for (file in files) {
+            if (store.get(etagKey(file.id)) == file.etag) continue
+            markEngineWrite()
+            val report = host.applySyncJson(file.text)
+            store.put(etagKey(file.id), file.etag)
+            if (report.changed) changed = report
+        }
+        return changed
+    }
+
+    private fun pushWithCas() {
+        for (attempt in 1..MAX_CAS_ATTEMPTS) {
+            val files = drive.readAll()
+            for (file in files) {
+                if (store.get(etagKey(file.id)) == file.etag) continue
+                markEngineWrite()
+                host.applySyncJson(file.text)
+                store.put(etagKey(file.id), file.etag)
+            }
+            val text = host.exportJson()
+            val fallback = store.get(KEY_FALLBACK) == "1"
+            val result = if (fallback) {
+                val own = files.firstOrNull { it.title == drive.deviceTitle(deviceId) }
+                drive.writeDevice(deviceId, text, own)
+            } else {
+                val canonical = files.firstOrNull { it.title == Providers.FILE_NAME }
+                drive.writeCanonical(text, canonical)
+            }
+            when (result) {
+                WriteResult.OK -> {
+                    refreshEtags()
+                    return
+                }
+                WriteResult.CONFLICT -> {
+                    // Sisi lain menulis lebih dulu: ulangi tarik -> gabung -> tulis.
+                }
+                WriteResult.FALLBACK -> {
+                    store.put(KEY_FALLBACK, "1")
+                }
+            }
+        }
+        throw SyncException("Berkas di Google Drive sering berubah. Coba lagi sebentar.")
+    }
+
+    private fun refreshEtags() {
+        runCatching {
+            val files = drive.readAll()
+            files.forEach { file ->
+                store.put(etagKey(file.id), file.etag)
+            }
+            markEngineWrite()
+        }
+    }
+
+    private fun etagKey(id: String): String = "etag:$id"
+
+    private fun messageOf(error: Throwable): String = when (error) {
+        is SyncException -> error.message ?: "Sinkronisasi gagal."
+        is java.io.IOException -> "Tidak ada sambungan. Periksa internet lalu coba lagi."
+        else -> error.message ?: "Sinkronisasi gagal."
+    }
+
+    internal companion object {
+        const val MAX_CAS_ATTEMPTS = 3
+        const val ENGINE_WRITE_WINDOW_MS = 2_000L
+        const val KEY_FALLBACK = "fallback"
+        const val KEY_PENDING = "pending"
+    }
+}
+
+internal class MemoryStore : KeyValueStore {
+    private val map = mutableMapOf<String, String>()
+
+    override fun get(key: String): String? = map[key]
+
+    override fun put(key: String, value: String) {
+        map[key] = value
+    }
+
+    override fun remove(key: String) {
+        map.remove(key)
+    }
+}

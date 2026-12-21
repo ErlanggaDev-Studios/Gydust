@@ -24,6 +24,30 @@ internal const val MAX_SNAPSHOTS = 40
 /** Tombstone disimpan 90 hari di cloud. */
 internal const val TOMBSTONE_TTL_MILLIS = 90L * 24 * 3600 * 1000
 
+/**
+ * Migrasi skema 1/2 ke skema 3 tanpa Android, supaya bisa diuji di JVM.
+ * Skema 1 memindahkan penanda Markdown ke [StyleSpan]; skema 3 menambah
+ * tombstone dan membuang tombstone yang sudah lewat 90 hari.
+ */
+internal fun migrateData(data: AppData, now: Long): AppData {
+    if (data.schema >= CURRENT_SCHEMA) return data
+    val upTo2 = if (data.schema >= 2) data else data.copy(
+        schema = 2,
+        chapters = data.chapters.map { chapter ->
+            val (text, spans) = markdownToRich(chapter.body)
+            chapter.copy(body = text, spans = spans, markdown = true)
+        },
+        snapshots = data.snapshots.map { snapshot ->
+            val (text, spans) = markdownToRich(snapshot.body)
+            snapshot.copy(body = text, spans = spans)
+        },
+    )
+    return if (upTo2.schema >= CURRENT_SCHEMA) upTo2 else upTo2.copy(
+        schema = CURRENT_SCHEMA,
+        tombstones = upTo2.tombstones.fresh(now),
+    )
+}
+
 /** Penanda hapus permanen yang masih berlaku (belum kedaluwarsa). */
 internal fun List<Tombstone>.fresh(now: Long): List<Tombstone> =
     this.filter { now - it.deletedAt < TOMBSTONE_TTL_MILLIS }
@@ -49,6 +73,9 @@ class LibratamentumStore(context: Context) {
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var saveJob: Job? = null
     internal val writeLock = Any()
+
+    /** Dipanggil setiap data lokal berubah, dipakai mesin sinkronisasi Google Drive. */
+    internal var onLocalChange: (() -> Unit)? = null
 
     private val books = StoreBooks(this)
     private val chapters = StoreChapters(this)
@@ -85,24 +112,7 @@ class LibratamentumStore(context: Context) {
      * Cadangan versi 1 menyimpan penanda Markdown di [Chapter.body].
      * Versi ini memindahkannya ke [StyleSpan] supaya teks murni tanpa `**`.
      */
-    internal fun migrate(data: AppData): AppData {
-        if (data.schema >= CURRENT_SCHEMA) return data
-        val upTo2 = if (data.schema >= 2) data else data.copy(
-            schema = 2,
-            chapters = data.chapters.map { chapter ->
-                val (text, spans) = markdownToRich(chapter.body)
-                chapter.copy(body = text, spans = spans, markdown = true)
-            },
-            snapshots = data.snapshots.map { snapshot ->
-                val (text, spans) = markdownToRich(snapshot.body)
-                snapshot.copy(body = text, spans = spans)
-            },
-        )
-        return if (upTo2.schema >= CURRENT_SCHEMA) upTo2 else upTo2.copy(
-            schema = CURRENT_SCHEMA,
-            tombstones = upTo2.tombstones.fresh(System.currentTimeMillis()),
-        )
-    }
+    internal fun migrate(data: AppData): AppData = migrateData(data, System.currentTimeMillis())
 
     internal fun saveNow(data: AppData) {
         synchronized(writeLock) {
@@ -136,6 +146,7 @@ class LibratamentumStore(context: Context) {
         _state.value = next
         scheduleSave()
         backup.scheduleBackup()
+        onLocalChange?.invoke()
     }
 
     internal fun now(): Long = System.currentTimeMillis()
