@@ -81,14 +81,20 @@ Jangan menaruh token atau kata sandi di log, pesan galat, atau commit.
 ## Sinkronisasi Google Drive (1.5.0)
 
 - Scope OAuth hanya `https://www.googleapis.com/auth/drive.appdata`.
-- Login memakai PKCE tanpa client secret. Client ID publik diisi lewat konfigurasi;
-jangan pernah menaruh client secret di repo, BuildConfig, atau berkas lain.
-- Android: Client ID di `buildConfigField` `GOOGLE_CLIENT_ID`, diisi lewat properti Gradle
-  `libratamentum.googleClientId` atau variabel lingkungan `LIBRATAMENTUM_GOOGLE_CLIENT_ID`.
+- Login memakai PKCE dengan loopback `http://127.0.0.1:53682/` (Android) atau redirect web.
+  Jangan pernah menaruh client secret di repo; nilai secret hanya masuk saat build lewat
+  secret CI/env, bukan berkas yang di-commit.
+- Android: pakai OAuth client Google tipe Desktop app (bukan Client ID web). Client ID di
+  `android/gradle.properties` `libratamentum.googleClientId` atau env
+  `LIBRATAMENTUM_GOOGLE_CLIENT_ID`; masuk ke `BuildConfig.GOOGLE_CLIENT_ID`.
+  Google mewajibkan `client_secret` untuk tukar/perbarui token Desktop app; nilainya dari
+  env `LIBRATAMENTUM_GOOGLE_CLIENT_SECRET` atau properti Gradle
+  `libratamentum.googleClientSecret` (di CI: secret `LIBRATAMENTUM_GOOGLE_CLIENT_SECRET`),
+  masuk ke `BuildConfig.GOOGLE_CLIENT_SECRET`. Secret ini ikut di APK (milik app terpasang),
+  tetapi tidak dipakai di web dan tidak boleh di-commit.
   Token OAuth disimpan terenkripsi di Android Keystore (AES-GCM), bukan di `libratamentum.json`.
-  OAuth client tipe Desktop app dengan loopback `http://127.0.0.1:53682/`.
-- Web: Client ID di variabel build `VITE_GOOGLE_CLIENT_ID`. Token disimpan di IndexedDB
-  `libratamentum-tokens`, bukan di `libratamentum.v1`.
+- Web: Client ID di variabel build `VITE_GOOGLE_CLIENT_ID` (hanya Client ID, tanpa secret).
+  Token disimpan di IndexedDB `libratamentum-tokens`, bukan di `libratamentum.v1`.
 - Token, client ID, dan rahasia tidak ikut ekspor JSON atau berkas cloud.
 - Putuskan akun mencabut token di Google lalu menghapus salinan lokal.
 - Berkas kanonik `libratamentum.json` di `appDataFolder` memakai Drive API v2 dengan
