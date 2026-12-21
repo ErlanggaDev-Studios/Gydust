@@ -341,3 +341,17 @@ Penyebab: token Google web hanya disimpan di memori tab (hilang saat tab dimuat 
 | `src/lib/syncEngine.test.ts` | Test regresi: token tersimpan di IndexedDB dan pulih setelah reload tanpa popup, token kedaluwarsa disambung ulang senyap `prompt: ""`, gagal senyap tidak memaksa tersambung, putus akun tidak memanggil revoke Google, buku "Test 1" yang tertunda saat mesin belum aktif tetap terunggah, data lokal berbeda tetap didorong walau penanda antrean hilang; total 38 test dengan `backup.test.ts`; batas: unit test. |
 | `android/app/src/test/java/id/libratamentum/app/sync/SyncEngineTest.kt` | Test regresi: sinkron melebihi batas waktu gagal dengan pesan dan `busy` false, `busy` tetap dilepas pada galat tak terduga; batas: unit test JVM. |
 | `RULE.md`, `INDEX.md` | Aturan sesi web, putus akun lokal, dan batas waktu sinkron ditambahkan; batas: dokumentasi. |
+
+### Revisi rilis 1.5.0: tombol Back web, fokus dialog, dan huruf turun editor Android
+
+Penyebab: tombol Back di editor web memakai `navigate` sehingga mendorong entri riwayat baru (Back bolak-balik antara buku dan editor); efek `Modal` bergantung pada `onClose` inline sehingga fokus direbut panel tiap ketikan; gaya teks editor Android memakai `LineHeightStyle.Trim.Both` bawaan Compose yang memangkas ruang bawah baris terakhir.
+
+| File | Ringkasan dan batas |
+|---|---|
+| `src/lib/router.ts` | `navigate` memakai `history.pushState` dengan penanda kedalaman; `back(fallback)` memakai `history.back()` bila ada riwayat aplikasi, atau `replaceState` ke `fallback` bila halaman dibuka langsung, jadi tidak ada entri riwayat ganda; batas: router hash web. |
+| `src/screens/Editor.tsx` | Tombol Back editor memakai `back(\`buku/${book.id}\`)`, bukan `navigate`, sehingga kembali satu langkah ke halaman sebelumnya; batas: navigasi layar editor. |
+| `src/components/Modal.tsx` | `onClose` disimpan di ref dan efek hanya bergantung pada `open`; fokus panel tidak direbut bila fokus sudah ada di dalam dialog; batas: komponen dialog bersama. |
+| `android/.../ui/editor/RichText.kt` | Helper `editorTextStyle` memakai `LineHeightStyle(alignment = Proportional, trim = Trim.None)` dan `PlatformTextStyle(includeFontPadding = false)` agar ekor huruf di baris terakhir tidak terpotong; batas: gaya teks editor. |
+| `android/.../ui/screens/EditorScreen.kt` | Judul dan isi editor memakai `editorTextStyle`; batas: pengaturan gaya teks field editor. |
+| `src/lib/router.test.ts` | Test regresi: Back dari editor ke buku lalu pustaka tanpa menambah riwayat, halaman yang dibuka langsung memakai `replaceState`, navigasi ke hash sama tidak menambah entri; batas: unit test. |
+| `android/app/src/test/java/id/libratamentum/app/ui/editor/EditorTextStyleTest.kt` | Test regresi: gaya editor memakai `Trim.None` dan `includeFontPadding = false`, ukuran judul dan garis sesuai; batas: unit test JVM. |

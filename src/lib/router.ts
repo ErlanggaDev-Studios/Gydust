@@ -46,18 +46,44 @@ export function parseRoute(hash = window.location.hash): Route {
   }
 }
 
-export function navigate(path: string): void {
-  const next = path.startsWith("#") ? path : `#/${path.replace(/^\/+/, "")}`;
-  if (window.location.hash === next) {
-    window.dispatchEvent(new Event(ROUTE_EVENT));
-  } else {
-    window.location.hash = next;
-  }
+const DEPTH_KEY = "libratamentumDepth";
+
+function routeUrl(path: string): string {
+  return path.startsWith("#") ? path : `#/${path.replace(/^\/+/, "")}`;
 }
 
-export function back(): void {
-  if (window.history.length > 1) window.history.back();
-  else navigate("pustaka");
+/** Kedalaman riwayat di dalam aplikasi; 0 berarti halaman pertama yang dibuka. */
+function historyDepth(): number {
+  const state = window.history.state as Record<string, unknown> | null;
+  const value = state?.[DEPTH_KEY];
+  return typeof value === "number" && value > 0 ? value : 0;
+}
+
+export function navigate(path: string): void {
+  const next = routeUrl(path);
+  if (window.location.hash === next) {
+    window.dispatchEvent(new Event(ROUTE_EVENT));
+    return;
+  }
+  // Satu langkah maju dicatat dengan kedalaman, supaya tombol kembali tahu
+  // apakah ada halaman aplikasi sebelumnya yang bisa dituju.
+  window.history.pushState({ [DEPTH_KEY]: historyDepth() + 1 }, "", next);
+  window.dispatchEvent(new Event(ROUTE_EVENT));
+}
+
+/**
+ * Kembali satu langkah ke halaman sebelumnya. Bila halaman ini dibuka langsung
+ * (tanpa riwayat aplikasi), ganti entri sekarang dengan [fallback] supaya tidak
+ * menumpuk riwayat baru yang membuat tombol kembali bolak-balik.
+ */
+export function back(fallback = "pustaka"): void {
+  if (historyDepth() > 0 && window.history.length > 1) {
+    window.history.back();
+    return;
+  }
+  const next = routeUrl(fallback);
+  window.history.replaceState({ [DEPTH_KEY]: 0 }, "", next);
+  window.dispatchEvent(new Event(ROUTE_EVENT));
 }
 
 export function useRoute(): Route {

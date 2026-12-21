@@ -1,8 +1,11 @@
 package id.libratamentum.app.ui.editor
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontSynthesis
@@ -11,6 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
 import id.libratamentum.app.data.RichStyle
 import id.libratamentum.app.data.StyleSpan
@@ -26,6 +30,33 @@ import kotlin.math.min
  * untuk ketikan berikutnya, jadi huruf yang sudah tebal tetap tebal saat
  * tombol B dilepas.
  */
+
+/**
+ * Gaya huruf editor.
+ *
+ * `LineHeightStyle.Trim.None` wajib: bawaan Compose (`Trim.Both`) memangkas
+ * ruang tambahan di bawah baris terakhir, sehingga ekor huruf seperti y dan j
+ * terpotong saat baris itu ada di dasar kolom. `includeFontPadding = false`
+ * membuat pengaturan trim berlaku dan tinggi baris dihitung konsisten.
+ */
+internal fun editorTextStyle(
+    fontFamily: FontFamily,
+    fontSizeSp: Float,
+    lineHeightSp: Float,
+    color: Color,
+    fontWeight: FontWeight? = null,
+): TextStyle = TextStyle(
+    fontFamily = fontFamily,
+    fontWeight = fontWeight,
+    fontSize = fontSizeSp.sp,
+    lineHeight = lineHeightSp.sp,
+    color = color,
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+    lineHeightStyle = LineHeightStyle(
+        alignment = LineHeightStyle.Alignment.Proportional,
+        trim = LineHeightStyle.Trim.None,
+    ),
+)
 
 val inlineRichStyles: Set<RichStyle> = setOf(RichStyle.BOLD, RichStyle.ITALIC, RichStyle.CODE)
 val lineRichStyles: Set<RichStyle> = setOf(RichStyle.HEADING, RichStyle.BULLET, RichStyle.QUOTE)
