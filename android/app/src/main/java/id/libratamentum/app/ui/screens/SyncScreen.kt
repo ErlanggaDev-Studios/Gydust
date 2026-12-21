@@ -128,11 +128,18 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
         if (googleBusy) return
         googleBusy = true
         scope.launch {
-            val result = runCatching { SyncManager.connectGoogle(context, store) }
-            googleBusy = false
-            googleConnected = SyncManager.hasGoogleAccount(context)
-            result.onSuccess { toast("Akun Google tersambung. Sinkronisasi aktif.") }
-                .onFailure { toast(it.message ?: "Masuk gagal.") }
+            try {
+                SyncManager.connectGoogle(context, store)
+                googleBusy = false
+                googleConnected = SyncManager.hasGoogleAccount(context)
+                toast("Akun Google tersambung. Sinkronisasi aktif.")
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                googleBusy = false
+                googleConnected = SyncManager.hasGoogleAccount(context)
+                toast(error.message ?: "Masuk gagal.")
+            }
         }
     }
 
@@ -228,6 +235,14 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
                             enabled = !googleBusy && !status.running,
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        if (googleBusy) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                status.message.ifBlank { "Menunggu izin Google..." },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.muted,
+                            )
+                        }
                         Spacer(Modifier.height(8.dp))
                         TextButton(
                             onClick = {
@@ -252,11 +267,19 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
                         )
                     } else {
                         PrimaryButton(
-                            if (googleBusy) "Membuka Google..." else "Masuk dengan Google",
+                            if (googleBusy) status.message.ifBlank { "Menunggu izin Google..." } else "Masuk dengan Google",
                             onClick = { loginGoogle() },
                             enabled = googleClientId.isNotBlank() && !googleBusy,
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        if (googleBusy) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "Setujui izin di peramban. Jendela ini menunggu balasan Google.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.muted,
+                            )
+                        }
                         Hint(
                             if (googleClientId.isNotBlank()) {
                                 "Setelah masuk, sinkronisasi aktif otomatis. Libratamentum hanya meminta folder aplikasi Drive."

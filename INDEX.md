@@ -286,3 +286,15 @@ Penyebab: OAuth client Web Google mewajibkan `client_secret` di endpoint token w
 | `src/App.tsx` | Menghapus cabang pengalihan OAuth Google; pengalihan Dropbox lama tetap; mesin mulai bila `isGoogleConnected()` benar; batas: inisialisasi. |
 | `src/lib/syncEngine.test.ts` | Test GIS: token tanpa client secret dan tanpa redirect, satu permintaan untuk panggilan ganda, pesan galat `Google menolak: invalid_grant (redirect_uri mismatch)` + `console.error`, format pesan, redirect URI persis tanpa hash/query, putuskan akun revoke, 401 → sesi habis; total 23 test dengan `backup.test.ts`; batas: unit test. |
 | `RULE.md`, `INDEX.md` | Aturan web (token model GIS, token di memori) dan peta diperbarui; batas: dokumentasi. |
+
+### Revisi rilis 1.5.0: login Google Android loopback di thread latar
+
+Penyebab: `SyncScreen.loginGoogle` memanggil `SyncManager.connectGoogle` dari scope layar (Main). `OAuth.waitForCode` menjalankan socket loopback di main thread → Android melempar `NetworkOnMainThreadException` tepat setelah peramban dibuka; server ditutup, pesan gagal muncul cepat, lalu balasan Google ke `127.0.0.1:53682` ditolak.
+
+| File | Ringkasan dan batas |
+|---|---|
+| `android/.../sync/OAuth.kt` | `waitForCode` listen `127.0.0.1:53682` sebelum `openBrowser` dengan callback `onListening`, backlog 8, timeout dihitung dari sisa waktu, tutup server di `finally`; halaman sukses dengan `window.close()`; galat Google menampilkan `error` dan `error_description`; `oauthErrorBody` untuk badan galat token; pesan `Waktu menunggu izin Google habis`; batas: alur loopback OAuth. |
+| `android/.../sync/SyncManager.kt` | `connectGoogle` menjalankan `performGoogleLogin` di scope aplikasi (IO) sehingga tidak ikut batal saat Activity pause/browser dibuka; status `Menyiapkan sambungan...` → `Menunggu izin Google...` → sukses/galat; panggilan ganda memakai job yang sama; batas: orkestrasi login Google/Dropbox. |
+| `android/.../ui/screens/SyncScreen.kt` | Tidak lagi memakai `runCatching` yang menelan `CancellationException`; menampilkan status menunggu "Menunggu izin Google..." selama login; toast gagal hanya setelah galat nyata; batas: UI layar Sinkronisasi. |
+| `android/app/src/test/java/id/libratamentum/app/sync/OAuthTest.kt` | Test loopback nyata: listen sebelum browser, halaman sukses dan kode, halaman galat + `error_description`, permintaan tanpa kode diabaikan, timeout, port terpakai, state salah, parsing `error`/`error_description` tanpa token; batas: unit test JVM. |
+| `RULE.md`, `INDEX.md` | Aturan dan peta diperbarui untuk login loopback di thread latar; batas: dokumentasi. |
