@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -23,6 +25,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.MoreVert
@@ -142,6 +145,7 @@ fun EditorScreen(
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var showPhraseDialog by remember { mutableStateOf(false) }
+    var showFontDialog by remember { mutableStateOf(false) }
     var showExport by remember { mutableStateOf(false) }
 
     val latestText by rememberUpdatedState(value.text)
@@ -226,7 +230,7 @@ fun EditorScreen(
     }
 
     // Huruf paket terpasang menggantikan serif/sans/mono bila dipilih di Setelan.
-    val editorFamily = remember(data.settings.editorFontKey) {
+    val editorFamily = remember(data.settings.editorFontKey, data.settings.font) {
         val key = data.settings.editorFontKey
         val file = if (key.startsWith("user:")) {
             ExportFonts.find(context, key)?.file
@@ -299,6 +303,14 @@ fun EditorScreen(
                                 onClick = {
                                     menu = false
                                     focusMode = !focusMode
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Ganti font", color = colors.ink) },
+                                leadingIcon = { Icon(Icons.Default.FormatSize, null, tint = colors.muted) },
+                                onClick = {
+                                    menu = false
+                                    showFontDialog = true
                                 },
                             )
                             DropdownMenuItem(
@@ -544,6 +556,63 @@ fun EditorScreen(
         )
     }
 
+    if (showFontDialog) {
+        val customFonts = ExportFonts.custom(context)
+        val baseOptions = listOf(
+            "serif" to "Serif",
+            "sans" to "Sans",
+            "mono" to "Mono",
+        )
+        AlertDialog(
+            onDismissRequest = { showFontDialog = false },
+            containerColor = colors.surface,
+            titleContentColor = colors.ink,
+            title = { Text("Ganti font", style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Column(
+                    Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    Text(
+                        "Huruf ini hanya mengubah tampilan saat menulis. Huruf ekspor tidak berubah.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.muted,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    baseOptions.forEach { (value, label) ->
+                        val selected = data.settings.editorFontKey.isEmpty() && data.settings.font == value
+                        EditorFontChoiceRow(label, selected) {
+                            store.updateSettings { it.copy(font = value, editorFontKey = "") }
+                            showFontDialog = false
+                        }
+                    }
+                    if (customFonts.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Font milikmu",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.muted,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        customFonts.forEach { font ->
+                            val selected = data.settings.editorFontKey == font.key
+                            EditorFontChoiceRow(font.label, selected) {
+                                store.updateSettings { it.copy(editorFontKey = font.key) }
+                                showFontDialog = false
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showFontDialog = false }) {
+                    Text("Tutup", color = colors.accent)
+                }
+            },
+        )
+    }
+
     if (showPhraseDialog) {
         var phrase by remember { mutableStateOf("") }
         AlertDialog(
@@ -584,6 +653,30 @@ fun EditorScreen(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun EditorFontChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = LocalLibratamentumColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) colors.accentSoft else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (selected) colors.accent else colors.ink,
+            modifier = Modifier.weight(1f),
+        )
+        if (selected) {
+            Text("Aktif", style = MaterialTheme.typography.labelSmall, color = colors.accent)
+        }
     }
 }
 

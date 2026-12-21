@@ -285,17 +285,25 @@ export function SyncScreen() {
             </>
           ) : (
             <>
+              {engine.message ? <p className="hint status-text--danger">{engine.message}</p> : null}
+              {!engine.message && settings.lastError ? (
+                <p className="hint status-text--danger">{settings.lastError}</p>
+              ) : null}
               <button
                 type="button"
                 className="btn btn-primary btn-block"
                 disabled={googleBusy || !googleReady}
                 onClick={() => void loginGoogle()}
               >
-                {googleBusy ? "Membuka Google..." : "Masuk dengan Google"}
+                {googleBusy
+                  ? "Membuka Google..."
+                  : engine.message
+                    ? "Masuk ulang"
+                    : "Masuk dengan Google"}
               </button>
               <p className="hint">
                 {googleReady
-                  ? "Setelah masuk, sesi tersimpan di peramban ini dan dipulihkan saat tab dimuat ulang. Libratamentum hanya meminta folder aplikasi Drive."
+                  ? "Setelah masuk, sesi tersimpan di peramban ini dan dipulihkan saat tab dimuat ulang. Bila sesi habis, sambung ulang hanya terjadi saat kamu menekan tombol di atas."
                   : "Client ID Google web belum diisi di konfigurasi build (VITE_GOOGLE_CLIENT_ID)."}
               </p>
             </>

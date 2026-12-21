@@ -5,8 +5,9 @@
  *   `VITE_GOOGLE_CLIENT_ID`. Client Web Google menolak penukaran kode tanpa
  *   client_secret, dan secret tidak boleh ada di web.
  * - Token disimpan di IndexedDB (`tokens.ts`) dan dipulihkan saat tab dibuka
- *   lagi. Bila token kedaluwarsa, mesin mencoba sambung ulang senyap memakai
- *   sesi Google yang masih aktif (`prompt: ""`).
+ *   lagi. Bila token kedaluwarsa, mesin hanya menampilkan status pasif
+ *   "Sesi Google habis, tekan Masuk ulang." tanpa memanggil GIS otomatis.
+ *   Sambung ulang hanya terjadi lewat aksi pengguna (tombol Masuk/Masuk ulang).
  * - Token tidak pernah masuk `libratamentum.v1` maupun ekspor JSON.
  * - Berkas kanonik `libratamentum.json` di `appDataFolder` lewat Drive API v2
  *   supaya `If-Match` ditegakkan (412 → tarik, gabung, tulis ulang, maks 3 kali).
@@ -31,10 +32,9 @@ const DRIVE_UPLOAD = "https://www.googleapis.com/upload/drive/v2/files";
 
 const ETAG_KEY = "libratamentum.drive.etag";
 const PENDING_KEY = "libratamentum.drive.pending";
-/** Jeda sebelum mencoba sambung ulang senyap lagi setelah gagal. */
-const SILENT_COOLDOWN_MS = 30_000;
-const SILENT_TIMEOUT_MS = 15_000;
 const LOGIN_TIMEOUT_MS = 300_000;
+/** Status pasif saat token tersimpan sudah kedaluwarsa. */
+export const GOOGLE_SESSION_EXPIRED_MESSAGE = "Sesi Google habis, tekan Masuk ulang.";
 
 export class SyncError extends Error {}
 
@@ -143,8 +143,6 @@ function failGoogle(response: GoogleTokenResponse, fallback: string): SyncError 
 let googleToken: GoogleToken | null = null;
 let tokenLoaded = false;
 let loginInFlight: Promise<void> | null = null;
-let silentInFlight: Promise<GoogleToken | null> | null = null;
-let lastSilentFailureAt = 0;
 
 async function loadStoredToken(): Promise<GoogleToken | null> {
   if (googleToken) return googleToken;
@@ -175,7 +173,7 @@ async function storeToken(token: GoogleToken): Promise<void> {
   }
 }
 
-/** Minta token lewat GIS. `prompt: ""` dipakai untuk sambung ulang senyap. */
+/** Minta token lewat GIS. Hanya dipanggil dari aksi pengguna (tombol Masuk/Masuk ulang). */
 function requestToken(prompt: string, timeoutMs: number): Promise<GoogleToken> {
   return (async () => {
     const clientId = googleClientId();
@@ -238,52 +236,27 @@ export function beginGoogleLogin(): Promise<void> {
 
 /* ---------- Token ---------- */
 
-/** Coba sambung ulang senyap memakai sesi Google yang masih aktif. */
-async function silentGoogleToken(): Promise<GoogleToken | null> {
-  if (silentInFlight) return silentInFlight;
-  const stored = await loadStoredToken();
-  // Jangan memicu permintaan Google untuk pengguna yang belum pernah masuk.
-  if (!stored) return null;
-  if (Date.now() - lastSilentFailureAt < SILENT_COOLDOWN_MS) return null;
-  if (!googleClientId()) return null;
-  silentInFlight = (async () => {
-    try {
-      const token = await requestToken("", SILENT_TIMEOUT_MS);
-      await storeToken(token);
-      lastSilentFailureAt = 0;
-      setState({ connected: true });
-      return token;
-    } catch {
-      lastSilentFailureAt = Date.now();
-      return null;
-    } finally {
-      silentInFlight = null;
-    }
-  })();
-  return silentInFlight;
+/**
+ * Tandai sesi habis secara pasif: tidak memanggil GIS, tidak membuka UI.
+ * Pengguna menyambung ulang hanya dengan menekan tombol Masuk/Masuk ulang.
+ */
+async function expireGoogleToken(token: GoogleToken): Promise<SyncError> {
+  setState({ connected: false, message: GOOGLE_SESSION_EXPIRED_MESSAGE });
+  await storeToken({ accessToken: token.accessToken, expiresAt: Date.now() - 1 });
+  return new SyncError(GOOGLE_SESSION_EXPIRED_MESSAGE);
 }
 
 export async function isGoogleConnected(): Promise<boolean> {
   const token = await loadStoredToken();
-  if (token && token.expiresAt > Date.now() + 30_000) return true;
-  if (!token) return false;
-  const silent = await silentGoogleToken();
-  return Boolean(silent);
+  return Boolean(token && token.expiresAt > Date.now() + 30_000);
 }
 
-async function googleAccessToken(force: boolean): Promise<string> {
+async function googleAccessToken(): Promise<string> {
   const token = await loadStoredToken();
-  if (!force && token && token.expiresAt > Date.now() + 30_000) return token.accessToken;
-  if (token) {
-    const silent = await silentGoogleToken();
-    if (silent) return silent.accessToken;
-  }
+  if (token && token.expiresAt > Date.now() + 30_000) return token.accessToken;
   setState({ connected: false });
   if (!token) throw new SyncError("Akun Google belum tersambung. Tekan Masuk dengan Google.");
-  // Tandai token tersimpan kedaluwarsa supaya status tersambung ikut turun
-  // sampai sambung ulang senyap berhasil atau pengguna menekan Masuk ulang.
-  await storeToken({ accessToken: token.accessToken, expiresAt: Date.now() - 1 });
-  throw new SyncError("Sesi Google habis. Tekan Masuk ulang.");
+  throw await expireGoogleToken(token);
 }
 
 /** Hanya untuk pengujian: pasang token Google tanpa popup GIS dan simpan ke IndexedDB. */
@@ -315,17 +288,16 @@ export async function disconnectGoogle(): Promise<void> {
 }
 
 async function googleFetch(input: string, init: RequestInit): Promise<Response> {
-  let token = await googleAccessToken(false);
-  let response = await fetch(input, {
+  const token = await googleAccessToken();
+  const response = await fetch(input, {
     ...init,
     headers: { ...(init.headers ?? {}), Authorization: `Bearer ${token}` },
   });
   if (response.status === 401) {
-    token = await googleAccessToken(true);
-    response = await fetch(input, {
-      ...init,
-      headers: { ...(init.headers ?? {}), Authorization: `Bearer ${token}` },
-    });
+    const stored = await loadStoredToken();
+    if (stored) throw await expireGoogleToken(stored);
+    setState({ connected: false });
+    throw new SyncError(GOOGLE_SESSION_EXPIRED_MESSAGE);
   }
   return response;
 }
@@ -370,11 +342,7 @@ export async function readRemote(): Promise<RemoteState | null> {
 
 async function deleteFile(id: string): Promise<void> {
   try {
-    const response = await googleFetch(`${DRIVE_API}/${id}`, { method: "DELETE" });
-    if (response.status === 401) {
-      const token = await googleAccessToken(true);
-      await fetch(`${DRIVE_API}/${id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
-    }
+    await googleFetch(`${DRIVE_API}/${id}`, { method: "DELETE" });
   } catch {
     // Salinan lama dibersihkan pada unggahan berikutnya.
   }
@@ -590,20 +558,19 @@ async function pushWithCas(current: EngineDeps): Promise<void> {
 }
 
 async function refreshConnected(): Promise<void> {
-  let connected = false;
-  try {
-    connected = await isGoogleConnected();
-  } catch {
-    connected = false;
-  }
-  setState({ connected });
-  if (connected) return;
   const token = await loadStoredToken();
-  throw new SyncError(
-    token
-      ? "Sesi Google habis. Tekan Masuk ulang."
-      : "Akun Google belum tersambung. Tekan Masuk dengan Google.",
-  );
+  const connected = Boolean(token && token.expiresAt > Date.now() + 30_000);
+  if (connected) {
+    setState({ connected: true, message: "" });
+    return;
+  }
+  if (token) {
+    // Pasif saja: jangan panggil GIS otomatis saat halaman dimuat atau kembali tampil.
+    setState({ connected: false, message: GOOGLE_SESSION_EXPIRED_MESSAGE });
+    throw new SyncError(GOOGLE_SESSION_EXPIRED_MESSAGE);
+  }
+  setState({ connected: false, message: "" });
+  throw new SyncError("Akun Google belum tersambung. Tekan Masuk dengan Google.");
 }
 
 /**
@@ -718,8 +685,6 @@ export function resetEngineForTest(): void {
   googleToken = null;
   tokenLoaded = false;
   loginInFlight = null;
-  silentInFlight = null;
-  lastSilentFailureAt = 0;
   gisLoading = null;
   state = { busy: false, connected: false, pending: false, lastSyncAt: 0, lastError: "", message: "" };
   listeners.clear();

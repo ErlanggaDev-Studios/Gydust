@@ -1,16 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Check,
   Download,
   Focus,
   History,
   MoreVertical,
   Share2,
   Trash2,
+  Type,
   X,
 } from "lucide-react";
 import type { ExportDocument } from "../lib/canvas";
+import {
+  editorFontChoices,
+  editorFontPatch,
+  selectedEditorFontId,
+  type EditorFontChoice,
+} from "../lib/editorFont";
 import { documentForChapter } from "../lib/export";
-import { loadExportFontCss } from "../lib/fonts";
+import { customFonts, loadExportFontCss } from "../lib/fonts";
 import { EASE_OUT, EASE_SOFT, EASE_STANDARD, entranceStyle, useReducedMotion } from "../lib/motion";
 import { back, navigate } from "../lib/router";
 import { useStore } from "../lib/store";
@@ -37,6 +45,7 @@ export function EditorScreen({ chapterId }: { chapterId: string }) {
     restoreChapter,
     addPhrase,
     removePhrase,
+    updateSettings,
   } = store;
   const reduced = useReducedMotion();
   const chapter = data.chapters.find((item) => item.id === chapterId);
@@ -48,6 +57,8 @@ export function EditorScreen({ chapterId }: { chapterId: string }) {
   const [phrasesOpen, setPhrasesOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
   const [exportDoc, setExportDoc] = useState<ExportDocument | null>(null);
+  const [fontOpen, setFontOpen] = useState(false);
+  const [fontChoices, setFontChoices] = useState<EditorFontChoice[]>(() => editorFontChoices([]));
   const [titleValue, setTitleValue] = useState(chapter?.title ?? "");
   const [newPhrase, setNewPhrase] = useState("");
   const [editorFont, setEditorFont] = useState("var(--font-serif)");
@@ -77,6 +88,20 @@ export function EditorScreen({ chapterId }: { chapterId: string }) {
       root.dataset.focus = "off";
     };
   }, [focusMode]);
+
+  useEffect(() => {
+    let alive = true;
+    customFonts()
+      .then((list) => {
+        if (alive) setFontChoices(editorFontChoices(list));
+      })
+      .catch(() => {
+        if (alive) setFontChoices(editorFontChoices([]));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [fontOpen]);
 
   useEffect(() => {
     let alive = true;
@@ -134,6 +159,12 @@ export function EditorScreen({ chapterId }: { chapterId: string }) {
       </div>
     );
   }
+
+  const selectedFontId = selectedEditorFontId(settings);
+  const chooseEditorFont = (choice: EditorFontChoice) => {
+    updateSettings(editorFontPatch(choice));
+    setFontOpen(false);
+  };
 
   const commitTitle = () => {
     const next = titleValue.trim() || "Bab tanpa judul";
@@ -234,6 +265,15 @@ export function EditorScreen({ chapterId }: { chapterId: string }) {
                         }}
                       >
                         {focusMode ? "Keluar mode fokus" : "Mode fokus"}
+                      </MenuItem>
+                      <MenuItem
+                        icon={<Type size={15} />}
+                        onClick={() => {
+                          close();
+                          setFontOpen(true);
+                        }}
+                      >
+                        Ganti font
                       </MenuItem>
                       <MenuItem
                         icon={<Share2 size={15} />}
@@ -417,6 +457,39 @@ export function EditorScreen({ chapterId }: { chapterId: string }) {
         onClose={() => setTrashOpen(false)}
         onConfirm={onTrash}
       />
+
+      <Modal
+        open={fontOpen}
+        onClose={() => setFontOpen(false)}
+        title="Ganti font"
+        description="Huruf untuk menulis di editor. Huruf ekspor tidak berubah."
+        footer={
+          <button type="button" className="btn btn-primary" onClick={() => setFontOpen(false)}>
+            Selesai
+          </button>
+        }
+      >
+        <div className="editor-font-choices">
+          {fontChoices.map((choice) => {
+            const selected = choice.id === selectedFontId;
+            return (
+              <button
+                key={choice.id}
+                type="button"
+                className={`option-row${selected ? " option-row--selected" : ""}`}
+                onClick={() => chooseEditorFont(choice)}
+                aria-pressed={selected}
+              >
+                <span>{choice.label}</span>
+                {selected ? <Check size={16} /> : null}
+              </button>
+            );
+          })}
+        </div>
+        <p className="hint">
+          Impor font sendiri kapan saja lewat Setelan → Huruf ekspor. Pilihan ini hanya berlaku untuk editor.
+        </p>
+      </Modal>
 
       <ExportSheet open={exportDoc !== null} doc={exportDoc} onClose={() => setExportDoc(null)} />
     </div>

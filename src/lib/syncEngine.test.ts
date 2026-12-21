@@ -286,23 +286,36 @@ describe("login Google (Identity Services token model)", () => {
     expect(gis.requestAccessToken).not.toHaveBeenCalled();
   });
 
-  it("token kedaluwarsa disambung ulang senyap memakai sesi Google yang ada", async () => {
+  it("token kedaluwarsa tidak memanggil GIS saat mesin dimuat atau tab kembali tampil", async () => {
+    const { documentStub } = installBrowser();
+    vault.set("google", { accessToken: "kedaluwarsa", refreshToken: "", expiresAt: Date.now() - 1_000 });
+    resetEngineForTest();
+    const gis = installGis((_config, respond) => respond({ access_token: "segar", expires_in: 3600 }));
+    startEngine(engineDeps(appData([chapter("lokal", 20)])).deps);
+    await vi.waitFor(() => expect(engineState().message).toBe("Sesi Google habis, tekan Masuk ulang."));
+    documentStub.visibilityState = "hidden";
+    documentStub.dispatch("visibilitychange");
+    documentStub.visibilityState = "visible";
+    documentStub.dispatch("visibilitychange");
+    await vi.waitFor(() => expect(gis.initTokenClient).not.toHaveBeenCalled());
+    expect(gis.requestAccessToken).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await isGoogleConnected()).toBe(false);
+    expect(engineState().connected).toBe(false);
+  });
+
+  it("sambung ulang hanya terjadi lewat aksi pengguna", async () => {
     installBrowser();
     vault.set("google", { accessToken: "kedaluwarsa", refreshToken: "", expiresAt: Date.now() - 1_000 });
     resetEngineForTest();
     const gis = installGis((_config, respond) => respond({ access_token: "segar", expires_in: 3600 }));
-    expect(await isGoogleConnected()).toBe(true);
-    expect(gis.requestAccessToken).toHaveBeenCalledWith({ prompt: "" });
-    expect(vault.get("google")?.accessToken).toBe("segar");
-    expect(engineState().connected).toBe(true);
-  });
-
-  it("sambung ulang senyap gagal tidak memaksa status tersambung", async () => {
-    installBrowser();
-    vault.set("google", { accessToken: "kedaluwarsa", refreshToken: "", expiresAt: Date.now() - 1_000 });
-    resetEngineForTest();
-    installGis((_config, respond) => respond({ error: "interaction_required" }));
     expect(await isGoogleConnected()).toBe(false);
+    expect(gis.requestAccessToken).not.toHaveBeenCalled();
+    await beginGoogleLogin();
+    expect(gis.requestAccessToken).toHaveBeenCalledTimes(1);
+    expect(gis.requestAccessToken).toHaveBeenCalledWith({ prompt: "consent" });
+    expect(vault.get("google")?.accessToken).toBe("segar");
+    expect(await isGoogleConnected()).toBe(true);
   });
 
   it("hanya meminta satu token walau login dipanggil ganda (StrictMode/render ulang)", async () => {
@@ -444,7 +457,7 @@ describe("sinkronisasi Drive", () => {
     startEngine(engineDeps(appData([chapter("lokal", 20)])).deps);
     await syncNow();
     expect(listCalls).toBe(1);
-    expect(engineState().lastError).toBe("Sesi Google habis. Tekan Masuk ulang.");
+    expect(engineState().lastError).toBe("Sesi Google habis, tekan Masuk ulang.");
     expect(engineState().connected).toBe(false);
     expect(await isGoogleConnected()).toBe(false);
   });
