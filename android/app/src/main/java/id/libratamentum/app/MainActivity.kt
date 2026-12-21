@@ -22,15 +22,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         store = LibratamentumStore(applicationContext)
         store.onLocalChange = { SyncManager.notifyLocalChange(applicationContext, store) }
+        val initialTheme = store.state.value.settings.theme
         setContent {
             // Hanya tema yang memicu recomposition kerangka aktivitas; perubahan
             // naskah saat menulis tidak perlu menggambar ulang seluruh aplikasi.
             val themeFlow = remember {
                 store.state.map { it.settings.theme }.distinctUntilChanged()
             }
-            val theme by themeFlow.collectAsStateWithLifecycle(
-                initialValue = store.state.value.settings.theme,
-            )
+            val theme by themeFlow.collectAsStateWithLifecycle(initialValue = initialTheme)
             LibratamentumTheme(theme) {
                 LibratamentumApp(store)
             }
