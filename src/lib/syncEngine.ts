@@ -85,7 +85,8 @@ export async function beginGoogleLogin(): Promise<void> {
 export function hasPendingGoogleLogin(): boolean {
   if (typeof window === "undefined") return false;
   const params = new URLSearchParams(window.location.search);
-  return Boolean(params.get("code") && params.get("state") && sessionStorage.getItem(OAUTH_PENDING));
+  const answer = params.get("code") || params.get("error");
+  return Boolean(answer && sessionStorage.getItem(OAUTH_PENDING));
 }
 
 interface TokenResponse {
@@ -107,10 +108,13 @@ export async function completeGoogleLogin(): Promise<boolean> {
   const params = new URLSearchParams(window.location.search);
   const code = params.get("code");
   const state = params.get("state");
+  const denied = params.get("error");
   const raw = sessionStorage.getItem(OAUTH_PENDING);
   const cleanUrl = () => {
     params.delete("code");
     params.delete("state");
+    params.delete("error");
+    params.delete("error_description");
     params.delete("scope");
     params.delete("authuser");
     params.delete("prompt");
@@ -118,11 +122,13 @@ export async function completeGoogleLogin(): Promise<boolean> {
     window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash}`);
   };
   if (!raw) {
-    if (code && state) cleanUrl();
+    if (code || denied) cleanUrl();
+    if (denied) throw new SyncError(loginErrorMessage(denied));
     return false;
   }
   sessionStorage.removeItem(OAUTH_PENDING);
   cleanUrl();
+  if (denied) throw new SyncError(loginErrorMessage(denied));
   const saved = JSON.parse(raw) as { verifier: string; state: string; redirectUri: string };
   if (!code || !state || saved.state !== state) throw new SyncError("Balasan peramban tidak cocok. Coba masuk lagi.");
   const clientId = googleClientId();
@@ -144,6 +150,10 @@ export async function completeGoogleLogin(): Promise<boolean> {
   if (!tokens.refreshToken) throw new SyncError("Google tidak mengirim refresh token. Cabut akses aplikasi lalu coba lagi.");
   await saveTokens("google", tokens);
   return true;
+}
+
+function loginErrorMessage(error: string): string {
+  return error === "access_denied" ? "Izin akun dibatalkan." : `Google menolak: ${error}.`;
 }
 
 /* ---------- Token ---------- */
@@ -454,7 +464,7 @@ export function flushPending(): void {
 }
 
 /** Tarik saja (polling): unduh hanya bila etag berubah. */
-async function pollOnce(): Promise<void> {
+export async function pollOnce(): Promise<void> {
   if (!active || !deps) return;
   if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
   if (typeof navigator !== "undefined" && navigator.onLine === false) return;
@@ -516,6 +526,20 @@ export function startEngine(next: EngineDeps): () => void {
     if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisible);
     if (typeof window !== "undefined") window.removeEventListener("online", onOnline);
   };
+}
+
+/** Kembalikan mesin ke keadaan awal. Hanya untuk pengujian. */
+export function resetEngineForTest(): void {
+  if (pushTimer) clearTimeout(pushTimer);
+  if (pollTimer) clearTimeout(pollTimer);
+  pushTimer = null;
+  pollTimer = null;
+  running = null;
+  active = false;
+  deps = null;
+  lastEngineWriteAt = 0;
+  state = { busy: false, connected: false, pending: false, lastSyncAt: 0, lastError: "", message: "" };
+  listeners.clear();
 }
 
 /** Gabungkan data lokal dan teks remote tanpa menyentuh jaringan (untuk uji). */

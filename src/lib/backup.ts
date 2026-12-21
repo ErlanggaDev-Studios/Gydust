@@ -393,6 +393,7 @@ export function exportJson(data: AppData): string {
         ...data.settings.sync,
         webdavPassword: "",
         githubToken: "",
+        clientId: "",
         clientSecret: "",
         accessToken: "",
         refreshToken: "",
