@@ -256,7 +256,9 @@ export function LibraryScreen() {
           <div className="book-grid">
             {data.books.map((book, index) => {
               const stats = wordsByBook.get(book.id) ?? { chapters: 0, words: 0 };
-              const author = book.author.trim() || data.settings.profile.penName.trim();
+              const title = (book.title ?? "").trim() || "Tanpa judul";
+              const author = (book.author ?? "").trim() || (data.settings.profile?.penName ?? "").trim();
+              const tags = book.tags ?? [];
               const hasCover = Boolean(book.coverImage);
               const hasCoverSource = Boolean(book.coverSource || book.coverImage);
               return (
@@ -274,18 +276,18 @@ export function LibraryScreen() {
                   })}
                 >
                   <button type="button" className="book-row-main" onClick={() => navigate(`buku/${book.id}`)}>
-                    <BookCover title={book.title} cover={book.cover} coverImage={book.coverImage} size="md" />
+                    <BookCover title={title} cover={book.cover} coverImage={book.coverImage} size="md" />
                     <span className="book-info">
-                      <span className="book-title">{book.title}</span>
+                      <span className="book-title">{title}</span>
                       {author ? <span className="book-author">{author}</span> : null}
-                      {book.tags.length > 0 ? (
+                      {tags.length > 0 ? (
                         <span className="book-tags">
-                          {book.tags.slice(0, 3).map((tag) => (
+                          {tags.slice(0, 3).map((tag) => (
                             <span key={tag} className="tag">
                               {tag}
                             </span>
                           ))}
-                          {book.tags.length > 3 ? <span className="tag tag--more">+{book.tags.length - 3}</span> : null}
+                          {tags.length > 3 ? <span className="tag tag--more">+{tags.length - 3}</span> : null}
                         </span>
                       ) : null}
                       <span className="book-meta">

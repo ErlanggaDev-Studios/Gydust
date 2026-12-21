@@ -8,8 +8,20 @@ object Text {
     private val localeId = Locale("id", "ID")
 
     fun wordCount(text: String): Int {
-        if (text.isBlank()) return 0
-        return text.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
+        // Satu kali baca tanpa Regex atau daftar sementara: dipanggil setiap ketikan.
+        var count = 0
+        var inWord = false
+        for (char in text) {
+            val space = char == ' ' || char == '\t' || char == '\n' ||
+                char == '\r' || char == '\u000B' || char == '\u000C'
+            if (space) {
+                inWord = false
+            } else if (!inWord) {
+                inWord = true
+                count += 1
+            }
+        }
+        return count
     }
 
     fun readingMinutes(words: Int): Int = maxOf(1, (words + 199) / 200)

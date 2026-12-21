@@ -86,29 +86,49 @@ fun linesOf(text: String): List<TextLine> {
  */
 fun TextLine.contains(offset: Int): Boolean = offset in start..end
 
+/** 
+ * Jumlah baris baru yang letaknya sebelum [offset]. Dihitung dengan pencarian
+ * biner, bukan memindai seluruh daftar tiap rentang.
+ */
+private fun newlinesBefore(newlines: List<Int>, offset: Int): Int {
+    var low = 0
+    var high = newlines.size
+    while (low < high) {
+        val mid = (low + high) ushr 1
+        if (newlines[mid] < offset) low = mid + 1 else high = mid
+    }
+    return low
+}
+
 /** Potong rentang ke panjang teks, buang rentang kosong, gabung rentang sejenis. */
 fun normalizeSpans(spans: List<StyleSpan>, length: Int, newlines: List<Int> = emptyList()): List<StyleSpan> {
-    val clamped = spans.mapNotNull { span ->
+    if (spans.isEmpty()) return emptyList()
+    val clamped = ArrayList<StyleSpan>(spans.size)
+    for (span in spans) {
         val start = span.start.coerceIn(0, length)
         val end = span.end.coerceIn(0, length)
-        when {
-            end < start -> null
-            end == start && span.style !in lineRichStyles -> null
-            else -> StyleSpan(start, end, span.style)
-        }
+        if (end < start) continue
+        if (end == start && span.style !in lineRichStyles) continue
+        clamped += StyleSpan(start, end, span.style)
     }
+    if (clamped.isEmpty()) return emptyList()
     // Rentang gaya baris (judul, butir, kutipan) tidak pernah digabung: tiap baris
     // punya rentangnya sendiri. Rentang gaya inline hanya digabung bila bersambung
     // di baris yang sama, sehingga gaya tidak menyeberang ke baris berikutnya.
-    fun lineAt(offset: Int): Int = newlines.count { it < offset }
-    val merged = mutableListOf<StyleSpan>()
+    val newlineSet: Set<Int> = if (newlines.isEmpty()) emptySet() else newlines.toHashSet()
+    fun lineAt(offset: Int): Int = newlinesBefore(newlines, offset)
+    val groups = Array(RichStyle.entries.size) { mutableListOf<StyleSpan>() }
+    for (span in clamped) groups[span.style.ordinal] += span
+    val merged = ArrayList<StyleSpan>(clamped.size)
     for (style in RichStyle.entries) {
-        val group = clamped.filter { it.style == style }.sortedBy { it.start }
+        val group = groups[style.ordinal]
+        if (group.isEmpty()) continue
+        group.sortBy { it.start }
         for (span in group) {
             val last = merged.lastOrNull()
             val join = last != null && last.style == style && style !in lineRichStyles &&
                 span.start <= last.end &&
-                (span.start == last.end && !newlines.contains(last.end) || lineAt(last.end) == lineAt(span.start))
+                (span.start == last.end && last.end !in newlineSet || lineAt(last.end) == lineAt(span.start))
             if (join) {
                 merged[merged.lastIndex] = last!!.copy(end = max(last.end, span.end))
             } else {
@@ -116,7 +136,8 @@ fun normalizeSpans(spans: List<StyleSpan>, length: Int, newlines: List<Int> = em
             }
         }
     }
-    return merged.sortedWith(compareBy({ it.start }, { it.style.ordinal }))
+    merged.sortWith(compareBy({ it.start }, { it.style.ordinal }))
+    return merged
 }
 
 /** Posisi baris baru untuk [normalizeSpans], agar batas baris ikut terjaga. */
@@ -133,11 +154,16 @@ fun lineStyleOf(spans: List<StyleSpan>, line: TextLine): RichStyle? =
         it.style in lineRichStyles && it.start == line.start && it.end >= line.end
     }?.style
 
-/** Gaya baris pada posisi kursor. */
+/** Gaya baris pada posisi kursor. Hanya membaca baris kursor, bukan seluruh naskah. */
 fun activeLineStyle(spans: List<StyleSpan>, text: String, selection: TextRange): RichStyle? {
     val caret = min(selection.start, selection.end).coerceIn(0, text.length)
-    val line = linesOf(text).firstOrNull { it.contains(caret) } ?: return null
-    return lineStyleOf(spans, line)
+    var start = caret
+    while (start > 0 && text[start - 1] != '\n') start -= 1
+    var end = caret
+    while (end < text.length && text[end] != '\n') end += 1
+    return spans.firstOrNull {
+        it.style in lineRichStyles && it.start == start && it.end >= end
+    }?.style
 }
 
 /**
@@ -171,6 +197,8 @@ fun spansAfterEdit(
     styles: Set<RichStyle>,
 ): List<StyleSpan> {
     if (old == new) return normalizeSpans(spans, new)
+    // Cepat: tanpa rentang dan tanpa gaya inline tidak ada yang perlu dihitung.
+    if (spans.isEmpty() && styles.none { it in inlineRichStyles }) return emptyList()
 
     // Potong satu titik sisip: huruf setelah titik sisip bukan bagian dari suntikan.
     val limit = min(old.length, new.length)
@@ -187,6 +215,10 @@ fun spansAfterEdit(
     val delta = new.length - old.length
     val oldLines = linesOf(old)
     val newLines = linesOf(new)
+    val newlineOffsets = ArrayList<Int>(newLines.size)
+    for (line in newLines) {
+        if (line.end < new.length) newlineOffsets += line.end
+    }
     val inserted = changeNewEnd > prefix
     // Baris tempat titik sisip berada di teks baru; untuk sisipan, baris ini yang memanjang.
     // setelah Enter (ketikan berakhir `\n`) kursor sudah di baris baru, jadi baris
@@ -204,11 +236,7 @@ fun spansAfterEdit(
         offset >= oldEnd -> offset + delta
         else -> prefix
     }
-    // Tebakan kasar: titik sisip memilih baris yang memuat prefix (baris kosong
-    // yang baru dibuat ikut terpilih sebagai baris yang memuat prefix = start-nya).
-    fun movedLine(start: Int): TextLine? = newLines.firstOrNull { start in it.start..it.end }
-
-    val result = mutableListOf<StyleSpan>()
+    val result = ArrayList<StyleSpan>(spans.size + styles.size)
     for (span in spans) {
         if (span.style in lineRichStyles) {
             // Gaya baris hanya menempel pada barisnya sendiri di teks baru. Baris
@@ -260,7 +288,7 @@ fun spansAfterEdit(
             }
         }
     }
-    return normalizeSpans(result, new)
+    return normalizeSpans(result, new.length, newlineOffsets)
 }
 
 private fun lineStartIsPrefix(line: TextLine, prefix: Int): Boolean = line.start == prefix && line.start < line.end
@@ -468,9 +496,18 @@ fun richTransformed(
     val displayToOriginal = ArrayList<Int>(length + lines.size * 2)
     val ranges = mutableListOf<StyledRange>()
 
-    val styles = lines.map { line -> lineStyleOf(spans, line) }
-    for ((index, line) in lines.withIndex()) {
-        val style = styles[index]
+    // Gaya baris dikelompokkan sekali berdasarkan awal baris, supaya tiap baris
+    // tidak memindai seluruh daftar rentang.
+    val lineSpansByStart = HashMap<Int, MutableList<StyleSpan>>()
+    for (span in spans) {
+        if (span.style in lineRichStyles) {
+            lineSpansByStart.getOrPut(span.start) { mutableListOf() }.add(span)
+        }
+    }
+    for (line in lines) {
+        val style = lineSpansByStart[line.start]
+            ?.firstOrNull { it.end >= line.end }
+            ?.style
         val prefix = when (style) {
             RichStyle.BULLET -> "• "
             RichStyle.QUOTE -> "│ "

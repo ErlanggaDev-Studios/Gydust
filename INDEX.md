@@ -355,3 +355,21 @@ Penyebab: tombol Back di editor web memakai `navigate` sehingga mendorong entri 
 | `android/.../ui/screens/EditorScreen.kt` | Judul dan isi editor memakai `editorTextStyle`; batas: pengaturan gaya teks field editor. |
 | `src/lib/router.test.ts` | Test regresi: Back dari editor ke buku lalu pustaka tanpa menambah riwayat, halaman yang dibuka langsung memakai `replaceState`, navigasi ke hash sama tidak menambah entri; batas: unit test. |
 | `android/app/src/test/java/id/libratamentum/app/ui/editor/EditorTextStyleTest.kt` | Test regresi: gaya editor memakai `Trim.None` dan `includeFontPadding = false`, ukuran judul dan garis sesuai; batas: unit test JVM. |
+
+### Revisi rilis 1.5.0: teks lembar ekspor Android, rute Pustaka/Beranda web, dan editor Android lancar
+
+Penyebab: langkah pilih huruf pada `ExportSheet` membungkus `FontStep` dengan `Box`, sehingga semua teks dan baris di dalamnya ditumpuk di satu titik; tombol Pustaka dan layar pustaka web memakai dua alamat berbeda (`#/pustaka` dikenali sebagai rute tidak dikenal, sedangkan rak buku ada di `#/`); setiap ketikan di editor Android menghitung ulang kata dengan Regex, memindai seluruh naskah untuk gaya baris aktif, dan memindai seluruh rentang untuk normalisasi, ditambah aktivitas utama ikut recomposition tiap data berubah.
+
+| File | Ringkasan dan batas |
+|---|---|
+| `android/.../ui/components/ExportSheet.kt` | Langkah `FontStep` dibungkus `Column` (bukan `Box`) sehingga semua teks dan baris tersusun vertikal tanpa tumpang tindih, termasuk saat ukuran huruf sistem diperbesar; batas: tata letak lembar ekspor. |
+| `src/lib/router.ts` | `#/` adalah rak buku kanonik; `pustaka` dan `beranda` dikenali sebagai rute rak buku, `navigate` mengarahkan keduanya ke `#/`, dan `libraryAliasTarget` dipakai untuk mengganti hash alias lama; batas: router hash web. |
+| `src/App.tsx` | Mengganti hash alias lama (`#/pustaka`, `#/beranda`) ke `#/` dengan `replaceState` tanpa menambah riwayat; batas: orkestrasi rute. |
+| `src/components/Shell.tsx` | Tombol merek dan tautan Pustaka memakai alamat kanonik `#/`; batas: navigasi kerangka. |
+| `src/screens/Library.tsx` | Judul, penulis, dan tag buku memakai nilai cadangan aman supaya teks `undefined` tidak pernah tampil di rak buku; batas: tampilan pustaka. |
+| `android/.../util/Text.kt` | `wordCount` menghitung kata dalam satu kali baca tanpa Regex atau daftar sementara; hasil sama dengan aturan spasi ASCII sebelumnya; batas: util kata. |
+| `android/.../ui/editor/RichText.kt` | `normalizeSpans` mengelompokkan rentang sekali dan mencari posisi baris dengan pencarian biner; `activeLineStyle` hanya membaca baris kursor; `spansAfterEdit` memakai jalur cepat untuk teks tanpa gaya dan memakai ulang posisi baris baru; `richTransformed` mengelompokkan gaya baris sekali per awal baris; batas: logika penyunting, hasil gaya tidak berubah. |
+| `android/.../MainActivity.kt` | Aktivitas hanya mengamati perubahan tema (bukan seluruh data), sehingga penyimpanan naskah tidak menggambar ulang kerangka aplikasi; batas: siklus hidup dan tema. |
+| `src/lib/router.test.ts` | Test regresi: `#/`, `#/pustaka`, dan `#/beranda` adalah rak buku yang sama, `navigate("pustaka")`/`navigate("beranda")` ke `#/` tanpa entri ganda, `libraryAliasTarget` hanya mengubah alias lama; batas: unit test. |
+| `android/app/src/test/java/id/libratamentum/app/util/TextTest.kt` | Test regresi: `wordCount` untuk teks kosong, spasi ganda, baris baru, tab, spasi non-ASCII, dan naskah 2000 kata; batas: unit test JVM. |
+| `android/app/src/test/java/id/libratamentum/app/ui/editor/RichTextTest.kt` | Test regresi: gaya baris kursor di baris terakhir naskah 3000 baris, ketikan di akhir naskah panjang menjaga gaya lain, jalur cepat tanpa gaya, dan beberapa gaya baris pada pratinjau; batas: unit test JVM. |
