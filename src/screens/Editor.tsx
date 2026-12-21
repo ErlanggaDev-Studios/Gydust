@@ -196,7 +196,7 @@ export function EditorScreen({ chapterId }: { chapterId: string }) {
           <TopBar
             title={book.title}
             subtitle={chapter.title}
-            onBack={() => navigate(`buku/${book.id}`)}
+            onBack={() => back(`buku/${book.id}`)}
             actions={
               <>
                 <IconAction label="Riwayat versi" onClick={() => navigate(`riwayat/${chapter.id}`)}>

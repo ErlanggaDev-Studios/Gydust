@@ -58,7 +58,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -84,6 +83,7 @@ import id.libratamentum.app.ui.components.SwapText
 import id.libratamentum.app.ui.components.LibratamentumTopBar
 import id.libratamentum.app.ui.editor.RichVisualTransformation
 import id.libratamentum.app.ui.editor.activeLineStyle
+import id.libratamentum.app.ui.editor.editorTextStyle
 import id.libratamentum.app.ui.editor.inlineStylesAt
 import id.libratamentum.app.ui.editor.normalizeSpans
 import id.libratamentum.app.ui.editor.spansAfterEdit
@@ -382,12 +382,12 @@ fun EditorScreen(
                     value = title,
                     onValueChange = { title = it.replace("\n", "") },
                     singleLine = true,
-                    textStyle = TextStyle(
+                    textStyle = editorTextStyle(
                         fontFamily = FontFamily.Serif,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 25.sp,
-                        lineHeight = 32.sp,
+                        fontSizeSp = 25f,
+                        lineHeightSp = 32f,
                         color = colors.ink,
+                        fontWeight = FontWeight.SemiBold,
                     ),
                     cursorBrush = SolidColor(colors.accent),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -466,10 +466,10 @@ fun EditorScreen(
                         value = next
                     },
                     visualTransformation = richVisual,
-                    textStyle = TextStyle(
+                    textStyle = editorTextStyle(
                         fontFamily = editorFamily,
-                        fontSize = data.settings.fontSize.sp,
-                        lineHeight = (data.settings.fontSize * data.settings.lineHeight).sp,
+                        fontSizeSp = data.settings.fontSize,
+                        lineHeightSp = data.settings.fontSize * data.settings.lineHeight,
                         color = colors.ink,
                     ),
                     cursorBrush = SolidColor(colors.accent),
