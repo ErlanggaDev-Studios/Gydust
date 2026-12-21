@@ -3,21 +3,26 @@ package id.libratamentum.app.sync
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import id.libratamentum.app.data.SyncSettings
+import id.libratamentum.app.BuildConfig
 import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.SyncSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.util.UUID
+import kotlin.random.Random
 
 enum class SyncProvider(val key: String, val label: String) {
     OFF("off", "Nonaktif"),
@@ -45,12 +50,18 @@ enum class SyncDirection { BOTH, PULL, PUSH }
 /**
  * Pengatur sinkronisasi. Semua pekerjaan jaringan berjalan di thread IO dan
  * tidak pernah menahan layar. Satu sinkronisasi pada satu waktu.
+ *
+ * Google Drive memakai [SyncEngine]: token di Android Keystore, berkas kanonik
+ * dengan CAS, polling 8 detik saat aplikasi terlihat, antrean dorong 2 detik.
  */
 object SyncManager {
     data class Status(
         val running: Boolean = false,
         val message: String = "",
         val lastSyncAt: Long = 0L,
+        val connected: Boolean = false,
+        val pending: Boolean = false,
+        val lastError: String = "",
     )
 
     private val _status = MutableStateFlow(Status())
@@ -59,33 +70,198 @@ object SyncManager {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
 
+    @Volatile private var engine: SyncEngine? = null
+    @Volatile private var foreground = false
+    private var pollJob: Job? = null
+    private var pushJob: Job? = null
+    private var prefsStore: PrefsStore? = null
+    private var deviceId: String = ""
+
+    private const val POLL_MS = 8_000L
+    private const val JITTER_MS = 2_000L
+    private const val PUSH_DEBOUNCE_MS = 2_000L
+
     /** Sinkronisasi manual. Hasil akhir ada di [status] dan di [SyncSettings.lastError]. */
     fun sync(context: Context, store: LibratamentumStore, direction: SyncDirection = SyncDirection.BOTH): Job =
-        scope.launch { run(store, direction) }
+        scope.launch {
+            val settings = store.state.value.settings.sync
+            if (SyncProvider.of(settings.provider) == SyncProvider.DRIVE) {
+                if (!settings.enabled) {
+                    _status.value = _status.value.copy(message = "Sinkronisasi belum aktif.")
+                    return@launch
+                }
+                val current = engineFor(context, store)
+                current.syncNow()
+            } else {
+                runLegacy(store, direction)
+            }
+        }
 
-    /** Dipanggil saat aplikasi dibuka: tarik dan gabungkan diam-diam. */
-    fun autoOnOpen(context: Context, store: LibratamentumStore) {
+    /** Dipanggil saat aplikasi terlihat: mulai polling 8 detik dan tarik perubahan. */
+    fun onForeground(context: Context, store: LibratamentumStore) {
+        foreground = true
+        val settings = store.state.value.settings.sync
+        if (!settings.enabled || SyncProvider.of(settings.provider) != SyncProvider.DRIVE) {
+            autoOnOpen(context, store)
+            return
+        }
+        val current = engineFor(context, store)
+        if (TokenStore(context).read() == null) {
+            current.markConnected(false)
+            _status.value = _status.value.copy(connected = false)
+            return
+        }
+        current.markConnected(true)
+        current.restorePending()
+        startPolling(context, store)
+        scope.launch { current.pollOnce() }
+    }
+
+    /** Dipanggil saat aplikasi ke latar: hentikan polling dan unggah antrean. */
+    fun onBackground(context: Context, store: LibratamentumStore) {
+        foreground = false
+        pollJob?.cancel()
+        pollJob = null
+        val settings = store.state.value.settings.sync
+        if (!settings.enabled || SyncProvider.of(settings.provider) != SyncProvider.DRIVE) {
+            autoOnClose(context, store)
+            return
+        }
+        val current = engineFor(context, store)
+        if (current.state.pending || prefsStore?.get(KEY_PENDING) == "1") {
+            scope.launch { current.syncNow() }
+        }
+    }
+
+    /** Beri tahu mesin ada perubahan lokal; unggah setelah jeda 2 detik. */
+    fun notifyLocalChange(context: Context, store: LibratamentumStore) {
+        val settings = store.state.value.settings.sync
+        if (!settings.enabled || SyncProvider.of(settings.provider) != SyncProvider.DRIVE) return
+        val current = engineFor(context, store)
+        current.markLocalChange()
+        if (!current.state.pending) return
+        pushJob?.cancel()
+        pushJob = scope.launch {
+            delay(PUSH_DEBOUNCE_MS)
+            if (current.state.pending) current.syncNow()
+        }
+    }
+
+    private fun startPolling(context: Context, store: LibratamentumStore) {
+        pollJob?.cancel()
+        val current = engineFor(context, store)
+        pollJob = scope.launch {
+            while (isActive && foreground) {
+                delay(POLL_MS + Random.nextLong(0L, JITTER_MS))
+                if (!foreground) break
+                val settings = store.state.value.settings.sync
+                if (!settings.enabled || SyncProvider.of(settings.provider) != SyncProvider.DRIVE) break
+                current.pollOnce()
+            }
+        }
+    }
+
+    private fun engineFor(context: Context, store: LibratamentumStore): SyncEngine {
+        val appContext = context.applicationContext
+        val prefs = prefsStore ?: PrefsStore(appContext, "libratamentum-drive").also { prefsStore = it }
+        if (deviceId.isBlank()) {
+            deviceId = prefs.get(KEY_DEVICE)?.takeIf { it.isNotBlank() }
+                ?: UUID.randomUUID().toString().replace("-", "").take(12).also { prefs.put(KEY_DEVICE, it) }
+        }
+        engine?.let { existing ->
+            migrateLegacyTokens(appContext, store)
+            return existing
+        }
+        migrateLegacyTokens(appContext, store)
+        val vault = TokenStore(appContext)
+        val clientId = BuildConfig.GOOGLE_CLIENT_ID.trim()
+        val tokenSource = VaultTokenSource(vault) { refreshToken ->
+            OAuth.refresh(
+                provider = OAuthProvider.GOOGLE,
+                clientId = clientId,
+                clientSecret = "",
+                refreshToken = refreshToken,
+            )
+        }
+        val drive = DriveFile(NetTransport, tokenSource)
+        val host = object : EngineHost {
+            override fun exportJson(): String = store.exportJson()
+
+            override fun applySyncJson(text: String): MergeReport =
+                store.applySyncJson(text).getOrThrow()
+
+            override fun updateSync(patch: (SyncSettings) -> SyncSettings) {
+                store.updateSettings { it.copy(sync = patch(it.sync)) }
+            }
+
+            override fun now(): Long = System.currentTimeMillis()
+        }
+        val created = SyncEngine(
+            host = host,
+            drive = drive,
+            deviceId = deviceId,
+            store = prefs,
+            onState = { state ->
+                _status.value = Status(
+                    running = state.busy,
+                    message = state.message,
+                    lastSyncAt = state.lastSyncAt,
+                    connected = state.connected,
+                    pending = state.pending,
+                    lastError = state.lastError,
+                )
+            },
+        )
+        engine = created
+        return created
+    }
+
+    /** Token lama di `libratamentum.json` dipindah ke penyimpanan terenkripsi lalu dihapus dari JSON. */
+    private fun migrateLegacyTokens(context: Context, store: LibratamentumStore) {
+        val settings = store.state.value.settings.sync
+        val hasLegacy = settings.accessToken.isNotBlank() || settings.refreshToken.isNotBlank()
+        if (!hasLegacy) return
+        val vault = TokenStore(context)
+        if (vault.read() == null && (settings.refreshToken.isNotBlank() || settings.accessToken.isNotBlank())) {
+            vault.write(
+                OAuthTokens(
+                    accessToken = settings.accessToken,
+                    refreshToken = settings.refreshToken,
+                    expiresAt = settings.tokenExpiresAt,
+                ),
+            )
+        }
+        store.updateSettings {
+            it.copy(sync = it.sync.copy(accessToken = "", refreshToken = "", tokenExpiresAt = 0L))
+        }
+    }
+
+    /** Dipanggil saat aplikasi dibuka untuk penyedia lama: tarik dan gabungkan diam-diam. */
+    private fun autoOnOpen(context: Context, store: LibratamentumStore) {
         val settings = store.state.value.settings.sync
         if (!settings.enabled || !settings.mergeOnOpen) return
         if (System.currentTimeMillis() - settings.lastSyncAt < 30_000) return
-        scope.launch { run(store, SyncDirection.BOTH, quiet = true) }
+        scope.launch { runLegacy(store, SyncDirection.BOTH, quiet = true) }
     }
 
-    /** Dipanggil saat aplikasi ditutup: unggah cadangan terbaru diam-diam. */
-    fun autoOnClose(context: Context, store: LibratamentumStore) {
+    /** Dipanggil saat aplikasi ditutup untuk penyedia lama: unggah cadangan terbaru diam-diam. */
+    private fun autoOnClose(context: Context, store: LibratamentumStore) {
         val settings = store.state.value.settings.sync
         if (!settings.enabled || !settings.uploadOnClose) return
-        // Layar mati dan pindah aplikasi sama-sama memicu onStop; jangan unggah berulang.
         if (System.currentTimeMillis() - settings.lastSyncAt < 60_000) return
-        scope.launch { run(store, SyncDirection.PUSH, quiet = true) }
+        scope.launch { runLegacy(store, SyncDirection.PUSH, quiet = true) }
     }
 
-    /** Sambungkan akun Google Drive atau Dropbox lewat peramban. */
+    /** Sambungkan akun Google Drive (PKCE loopback, Client ID dari BuildConfig) atau Dropbox lama. */
     suspend fun connect(context: Context, store: LibratamentumStore): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val settings = store.state.value.settings.sync
                 val provider = SyncProvider.of(settings.provider)
+                if (provider == SyncProvider.DRIVE) {
+                    connectGoogle(context, store)
+                    return@runCatching
+                }
                 val oauth = provider.oauthProvider
                     ?: throw SyncException("Penyedia ini tidak memakai akun OAuth.")
                 if (settings.clientId.isBlank()) {
@@ -93,8 +269,12 @@ object SyncManager {
                 }
                 val verifier = OAuth.codeVerifier()
                 val state = OAuth.randomState()
-                val url = OAuth.authorizeUrl(provider = oauth, clientId = settings.clientId.trim(), challenge = OAuth.codeChallenge(verifier), state = state)
-                // runInterruptible menutup port loopback bila layar ditinggalkan.
+                val url = OAuth.authorizeUrl(
+                    provider = oauth,
+                    clientId = settings.clientId.trim(),
+                    challenge = OAuth.codeChallenge(verifier),
+                    state = state,
+                )
                 val code = runInterruptible {
                     OAuth.waitForCode(
                         authUrl = url,
@@ -117,48 +297,137 @@ object SyncManager {
                             refreshToken = tokens.refreshToken,
                             tokenExpiresAt = tokens.expiresAt,
                             lastError = "",
-                        )
+                        ),
                     )
                 }
             }
         }
 
-    /** Lepas token akun tanpa menghapus pengaturan lain. */
-    fun disconnect(store: LibratamentumStore) {
+    /** Ada token Google tersimpan di Android Keystore. */
+    fun hasGoogleAccount(context: Context): Boolean = TokenStore(context).read() != null
+
+    /** Login Google tanpa client secret; token disimpan di Android Keystore. */
+    suspend fun connectGoogle(context: Context, store: LibratamentumStore) {
+        val clientId = BuildConfig.GOOGLE_CLIENT_ID.trim()
+        if (clientId.isBlank()) {
+            throw SyncException("Client ID Google belum diisi di konfigurasi build (GOOGLE_CLIENT_ID).")
+        }
+        val verifier = OAuth.codeVerifier()
+        val state = OAuth.randomState()
+        val url = OAuth.authorizeUrl(
+            provider = OAuthProvider.GOOGLE,
+            clientId = clientId,
+            challenge = OAuth.codeChallenge(verifier),
+            state = state,
+        )
+        val code = runInterruptible {
+            OAuth.waitForCode(
+                authUrl = url,
+                expectedState = state,
+                openBrowser = { address -> openBrowser(context, address) },
+            )
+        }
+        val tokens = OAuth.exchange(
+            provider = OAuthProvider.GOOGLE,
+            clientId = clientId,
+            clientSecret = "",
+            code = code,
+            verifier = verifier,
+        )
+        if (tokens.refreshToken.isBlank()) {
+            throw SyncException("Google tidak mengirim refresh token. Cabut akses aplikasi lalu coba lagi.")
+        }
+        TokenStore(context).write(tokens)
         store.updateSettings {
             it.copy(
                 sync = it.sync.copy(
+                    enabled = true,
+                    provider = SyncProvider.DRIVE.key,
                     accessToken = "",
                     refreshToken = "",
                     tokenExpiresAt = 0L,
                     lastError = "",
-                )
+                ),
+            )
+        }
+        val current = engineFor(context, store)
+        current.markConnected(true)
+        if (foreground) startPolling(context, store)
+    }
+
+    /** Putuskan akun Google: cabut token di Google lalu hapus salinan lokal. */
+    fun disconnect(context: Context, store: LibratamentumStore): Job = scope.launch {
+        val appContext = context.applicationContext
+        val vault = TokenStore(appContext)
+        val settings = store.state.value.settings.sync
+        if (SyncProvider.of(settings.provider) == SyncProvider.DRIVE || vault.read() != null) {
+            val tokens = vault.read()
+            val token = tokens?.refreshToken?.takeIf { it.isNotBlank() } ?: tokens?.accessToken
+            vault.clear()
+            prefsStore?.clear()
+            deviceId = ""
+            pollJob?.cancel()
+            pollJob = null
+            pushJob?.cancel()
+            pushJob = null
+            if (token != null) revokeGoogleToken(NetTransport, token)
+            engine?.markConnected(false)
+            engine = null
+            _status.value = Status(message = "Akun Google diputuskan.")
+        }
+        store.updateSettings {
+            it.copy(
+                sync = it.sync.copy(
+                    enabled = false,
+                    provider = SyncProvider.OFF.key,
+                    accessToken = "",
+                    refreshToken = "",
+                    tokenExpiresAt = 0L,
+                    lastError = "",
+                ),
             )
         }
     }
 
     /** Uji kredensial tanpa menyentuh data: unduh berkas bila ada. */
-    fun test(store: LibratamentumStore): Job = scope.launch {
+    fun test(context: Context, store: LibratamentumStore): Job = scope.launch {
         runCatching {
             val settings = store.state.value.settings.sync
-            val remote = Providers.of(settings, OAuthToken(store))
-            val text = remote.download()
-            if (text == null) {
-                "Sambungan berhasil. Belum ada cadangan di sana."
+            if (SyncProvider.of(settings.provider) == SyncProvider.DRIVE) {
+                val vault = TokenStore(context)
+                if (vault.read() == null) throw SyncException("Akun Google belum tersambung. Tekan Masuk dengan Google.")
+                val clientId = BuildConfig.GOOGLE_CLIENT_ID.trim()
+                val tokenSource = VaultTokenSource(vault) { refreshToken ->
+                    OAuth.refresh(OAuthProvider.GOOGLE, clientId, "", refreshToken)
+                }
+                val files = DriveFile(NetTransport, tokenSource).readAll()
+                if (files.isEmpty()) {
+                    "Sambungan berhasil. Belum ada cadangan di Google Drive."
+                } else {
+                    "Sambungan berhasil. ${files.size} berkas cadangan ditemukan."
+                }
             } else {
-                "Sambungan berhasil. Cadangan ditemukan (${text.length} karakter)."
+                val remote = Providers.of(settings, LegacyOAuthToken(store))
+                val text = remote.download()
+                if (text == null) {
+                    "Sambungan berhasil. Belum ada cadangan di sana."
+                } else {
+                    "Sambungan berhasil. Cadangan ditemukan (${text.length} karakter)."
+                }
             }
         }.fold(
-            onSuccess = { message -> _status.value = _status.value.copy(running = false, message = message) },
+            onSuccess = { message ->
+                _status.value = _status.value.copy(message = message, lastError = "")
+            },
             onFailure = { error ->
                 val message = messageOf(error)
                 store.updateSettings { it.copy(sync = it.sync.copy(lastError = message)) }
-                _status.value = _status.value.copy(running = false, message = message)
+                _status.value = _status.value.copy(message = message, lastError = message)
             },
         )
     }
 
-    private suspend fun run(store: LibratamentumStore, direction: SyncDirection, quiet: Boolean = false) {
+    private suspend fun runLegacy(store: LibratamentumStore, direction: SyncDirection, quiet: Boolean = false) {
         mutex.withLock {
             val settings = store.state.value.settings.sync
             val provider = SyncProvider.of(settings.provider)
@@ -170,15 +439,17 @@ object SyncManager {
                 if (!quiet) _status.value = Status(message = "Jaringan lokal disinkronkan dari layar Sinkronisasi.")
                 return
             }
-            _status.value = Status(running = true, message = "Menyinkronkan…", lastSyncAt = settings.lastSyncAt)
+            _status.value = _status.value.copy(running = true, message = "Menyinkronkan…", lastError = "")
             try {
                 store.flush()
-                val remote = Providers.of(settings, OAuthToken(store))
+                val remote = Providers.of(settings, LegacyOAuthToken(store))
                 var pulled = 0
                 if (direction != SyncDirection.PUSH) {
                     val text = remote.download()
-                    if (text != null) pulled = store.applySyncJson(text).getOrThrow().let {
-                        it.newBooks + it.newChapters + it.changedChapters
+                    if (text != null) {
+                        pulled = store.applySyncJson(text).getOrThrow().let {
+                            it.newBooks + it.newChapters + it.changedChapters
+                        }
                     }
                 }
                 if (direction != SyncDirection.PULL) {
@@ -194,11 +465,11 @@ object SyncManager {
                 } else {
                     "Cadangan tersimpan di ${provider.label}."
                 }
-                _status.value = Status(running = false, message = message, lastSyncAt = stamp)
+                _status.value = _status.value.copy(running = false, message = message, lastSyncAt = stamp)
             } catch (error: Exception) {
                 val message = messageOf(error)
                 store.updateSettings { it.copy(sync = it.sync.copy(lastError = message)) }
-                _status.value = _status.value.copy(running = false, message = message)
+                _status.value = _status.value.copy(running = false, message = message, lastError = message)
             }
         }
     }
@@ -215,8 +486,8 @@ object SyncManager {
         context.startActivity(intent)
     }
 
-    /** Token OAuth dengan pembaruan otomatis dan simpan ke setelan. */
-    private class OAuthToken(private val store: LibratamentumStore) : TokenSource {
+    /** Token OAuth penyedia lama dengan pembaruan otomatis dan simpan ke setelan. */
+    private class LegacyOAuthToken(private val store: LibratamentumStore) : TokenSource {
         override fun accessToken(force: Boolean): String {
             val settings = store.state.value.settings.sync
             val fresh = !force &&
@@ -237,7 +508,7 @@ object SyncManager {
                         accessToken = tokens.accessToken,
                         refreshToken = tokens.refreshToken.ifBlank { it.sync.refreshToken },
                         tokenExpiresAt = tokens.expiresAt,
-                    )
+                    ),
                 )
             }
             return tokens.accessToken
@@ -245,4 +516,7 @@ object SyncManager {
 
         override fun invalidate() = Unit
     }
+
+    private const val KEY_DEVICE = "deviceId"
+    private const val KEY_PENDING = "pending"
 }

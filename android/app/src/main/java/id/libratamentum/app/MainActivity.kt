@@ -18,6 +18,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         store = LibratamentumStore(applicationContext)
+        store.onLocalChange = { SyncManager.notifyLocalChange(applicationContext, store) }
         setContent {
             val data by store.state.collectAsStateWithLifecycle()
             LibratamentumTheme(data.settings.theme) {
@@ -29,8 +30,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         store.requestAutoBackup()
-        // Tarik dan gabung cadangan cloud bila pengguna menyalakan sinkronisasi.
-        SyncManager.autoOnOpen(applicationContext, store)
+        // Mulai polling Google Drive 8 detik atau tarik cadangan cloud penyedia lama.
+        SyncManager.onForeground(applicationContext, store)
     }
 
     override fun onPause() {
@@ -45,8 +46,8 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         store.flush()
         store.backupOnBackground()
-        // Unggah diam-diam saat aplikasi ditinggalkan, sesuai janji BYOC.
-        SyncManager.autoOnClose(applicationContext, store)
+        // Hentikan polling dan unggah antrean saat aplikasi ditinggalkan.
+        SyncManager.onBackground(applicationContext, store)
         super.onStop()
     }
 }

@@ -30,7 +30,7 @@ internal object Providers {
             branch = settings.githubBranch,
             token = settings.githubToken,
         )
-        "drive" -> DriveFile(tokens)
+        "drive" -> LegacyDriveFile(tokens)
         "dropbox" -> DropboxFile(tokens)
         else -> throw SyncException("Pilih penyedia sinkronisasi dulu.")
     }
@@ -182,7 +182,7 @@ internal class GitHubFile(
  * salinan lama dihapus. Bila penghapusan gagal, unduhan memilih berkas terbaru
  * dan unggahan berikutnya membersihkan salinan itu.
  */
-internal class DriveFile(private val tokens: TokenSource) : RemoteFile {
+internal class LegacyDriveFile(private val tokens: TokenSource) : RemoteFile {
     private val api = "https://www.googleapis.com/drive/v3/files"
     private val upload = "https://www.googleapis.com/upload/drive/v3/files"
 

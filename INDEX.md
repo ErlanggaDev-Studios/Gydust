@@ -143,7 +143,7 @@ Web sekarang memakai model data skema 2 yang sama dengan Android 1.4.1+, disimpa
 |---|---|
 | `index.html` | Kerangka HTML tunggal, memuat `#root` dan skrip tema awal; batas: tanpa logika aplikasi. |
 | `vite.config.ts` | Konfigurasi Vite + plugin singlefile, base `./`; batas: hanya build web. |
-| `package.json` | Dependensi dan skrip (`dev`, `build`, `typecheck`, `preview`), versi 1.4.4; batas: bukan kode fitur. |
+| `package.json` | Dependensi dan skrip (`dev`, `build`, `typecheck`, `preview`, `test`), versi 1.5.0; batas: bukan kode fitur. |
 | `public/fonts/` | 15 TTF bawaan (Literata, Lora, Merriweather, Crimson, Garamond) + lisensi untuk ekspor dan pratinjau; batas: aset huruf, bukan katalog paket. |
 | `public/fontpacks/` | `packs.json`, lima paket `.libratamentumfont`, dan lima pratinjau `*-preview.ttf`; batas: katalog lokal, unduhan memakai URL rilis GitHub. |
 
@@ -157,12 +157,12 @@ Web sekarang memakai model data skema 2 yang sama dengan Android 1.4.1+, disimpa
 | `src/lib/richtext.ts` | Olah gaya rentang teks (`StyleSpan`): normalisasi, `lineStyleOf`, `lineRuns`, toggle tebal/miring/kode/judul/butir/kutipan; batas: tanpa render dan tanpa animasi. |
 | `src/lib/blocks.ts` | Parser blok markdown sederhana (`parseBlocks`, `inlineRuns`) untuk ekspor; batas: hanya format blok dasar, bukan mesin markdown lengkap. |
 | `src/lib/seed.ts` | Data contoh awal saat penyimpanan kosong; batas: hanya isi contoh, tidak dipanggil setelah data ada. |
-| `src/lib/store.tsx` | Provider React state aplikasi, muat/simpan `localStorage`, migrasi, CRUD buku/bab/bagian/snapshot/sampah/setelan/statistik, undo; batas: penyimpanan lokal saja, tanpa jaringan. |
+| `src/lib/store.tsx` | Provider React state aplikasi, muat/simpan `localStorage`, migrasi, CRUD buku/bab/bagian/snapshot/sampah/setelan/statistik, undo, daftar konflik lokal (`libratamentum.konflik`); batas: penyimpanan lokal saja, tanpa jaringan. |
 | `src/lib/router.ts` | Router hash satu halaman (`navigate`, `back`, rute pustaka/buku/editor/riwayat/cari/statistik/sampah/setelan/sinkron/paket font); batas: tanpa riwayat server. |
 | `src/lib/motion.ts` | Token kurva dan durasi animasi Android, `useDisplayMode` (viewport + pointer), `useEntranceGate`, `entranceStyle`, `barEntranceStyle`, `useReducedMotion`; batas: hanya gerak dan deteksi tampilan, bukan tata letak. |
 | `src/lib/fonts.ts` | Katalog paket font, impor/hapus font pengguna (IndexedDB, maks 10), daftar font ekspor, pemuatan TTF via `FontFace`; batas: tidak menggambar halaman atau PDF. |
 | `src/lib/folders.ts` | Akses folder lokal File System Access API (`pickFolder`, `getFolder`, `writeToFolder`, `readFromFolder`, izin tulis); batas: hanya browser yang mendukung, tanpa fallback. |
-| `src/lib/backup.ts` | Normalisasi setelan/data, `parseBackup`, `exportJson`, `mergeData`, `mergeReport`, `cloneData`; batas: logika gabung data saja, tanpa panggilan jaringan. |
+| `src/lib/backup.ts` | Normalisasi setelan/data, `parseBackup`, `exportJson` (tanpa token, client ID, dan rahasia), `mergeDataWithConflicts`, `mergeData`, `mergeReport`, `cloneData`; batas: logika gabung data saja, tanpa panggilan jaringan. |
 | `src/lib/sync.ts` | Sinkronisasi cloud lewat `fetch`: WebDAV, GitHub, Google Drive, Dropbox (OAuth PKCE redirect), tes koneksi, unduh/unggah cadangan; batas: LAN Android-only dan tunduk CORS/penyedia. |
 | `src/lib/covers.ts` | Palet sampul, `jpegFromDataUrl`, `loadImage`, `drawCover` untuk sampul buku dan ekspor; batas: hanya menggambar sampul 3:4, bukan isi halaman. |
 | `src/lib/canvas.ts` | Ukuran halaman PDF/gambar, metrik, `wrapRuns`, `buildFlow`, `drawFlowBlock`, `paginateFlow`; batas: mesin gambar kanvas, tanpa menulis berkas. |
@@ -201,8 +201,8 @@ Web sekarang memakai model data skema 2 yang sama dengan Android 1.4.1+, disimpa
 | `src/screens/Search.tsx` | Pencarian global judul/isi dengan filter tag, sorotan hasil, dan ganti teks massal dengan urungkan; batas: pencarian lokal dalam data tersimpan. |
 | `src/screens/Stats.tsx` | Statistik menulis: hari ini, kartu ringkasan, grafik batang 7 hari (animasi jeda + kurva lambat-ke-cepat), peta panas 84 hari, bab terakhir; batas: hanya membaca catatan statistik. |
 | `src/screens/Trash.tsx` | Sampah bab: daftar, pulihkan, hapus permanen; batas: bab di sampah hanya dari buku yang masih ada. |
-| `src/screens/Settings.tsx` | Setelan: tema, huruf editor, ukuran, jarak, tujuan harian, frasa cepat, huruf ekspor, impor/hapus font, cadangan, folder ekspor, tentang, info versi 1.4.4; batas: UI setelan, IO berkas di lib. |
-| `src/screens/Sync.tsx` | Sinkronisasi: pilih penyedia (WebDAV, GitHub, Google Drive, Dropbox), isian kredensial, ambil kunci OAuth, tes, dorong/tarik, sakelar otomatis, info LAN Android-only; batas: tanpa penyedia LAN di web. |
+| `src/screens/Settings.tsx` | Setelan: tema, huruf editor, ukuran, jarak, tujuan harian, frasa cepat, huruf ekspor, impor/hapus font, cadangan, folder ekspor, tentang, info versi 1.5.0; batas: UI setelan, IO berkas di lib. |
+| `src/screens/Sync.tsx` | Sinkronisasi: kartu utama Google Drive satu tombol (masuk, status, masuk ulang, putuskan), daftar konflik lokal, penyedia lama (WebDAV, GitHub, Dropbox, jaringan lokal) dilipat di "Pilihan lain (lanjutan)"; batas: tanpa penyedia LAN di web. |
 | `src/screens/FontPacks.tsx` | Paket font: katalog, pratinjau, unduh dengan progres, daftar terpasang, hapus font pengguna; batas: memakai katalog lokal dan rilis GitHub, tanpa unggah. |
 | `src/screens/NotFound.tsx` | Halaman rute tidak dikenal dengan tombol kembali ke pustaka; batas: tampilan saja. |
 
@@ -242,3 +242,25 @@ Web sekarang memakai model data skema 2 yang sama dengan Android 1.4.1+, disimpa
 | `src/App.tsx` | Menyelesaikan login Google (`?code=&state=`), menjalankan `startEngine` saat `provider === "drive"` dan `enabled`, memberi tahu mesin saat data lokal berubah; batas: orkestrasi saja. |
 | `src/screens/Sync.tsx` | Kartu utama Google Drive: "Masuk dengan Google", status "Tersambung"/"Menyinkronkan...", "Masuk ulang", "Putuskan akun", tombol sinkron manual; penyedia lain diberi judul "Pilihan lain (lanjutan)"; batas: daftar konflik dan dolongan penuh penyedia lain belum ada. |
 | `.env.example` | Contoh variabel build `VITE_GOOGLE_CLIENT_ID`; batas: contoh saja, tanpa rahasia. |
+
+## Perubahan 1.5.0 (Tahap 2/3/6/7 Android, web, rilis)
+
+| File | Ringkasan dan batas |
+|---|---|
+| `android/.../sync/TokenStore.kt` | Baru. `TokenVault`, `KeyValueStore`/`PrefsStore`, `TokenStore` (AES-GCM Android Keystore, SharedPreferences `libratamentum-tokens`), `VaultTokenSource` (refresh otomatis saat kedaluwarsa/401), `revokeGoogleToken`; batas: token saja, tanpa UI. |
+| `android/.../sync/DriveFile.kt` | Baru. `HttpTransport`/`NetTransport`, `DriveFile` Drive API v2 di `appDataFolder`: `readAll`, `writeCanonical` dengan `If-Match` (412 -> `WriteResult.CONFLICT`, 400/405/501 -> `FALLBACK`), `writeDevice` berkas per perangkat `libratamentum-<deviceId>.json`, hapus salinan ganda, refresh 401; batas: transport jaringan, tanpa antrean. |
+| `android/.../sync/SyncEngine.kt` | Baru. `EngineState`, `EngineHost`, `SyncEngine`: `syncNow` (tarik -> gabung -> tulis CAS maks 3 kali), `pollOnce`, `markLocalChange` (antrean offline tersimpan di `KeyValueStore`), `restorePending`, fallback per perangkat; batas: logika murni tanpa Android, jam dan transport lewat parameter. |
+| `android/.../sync/SyncManager.kt` | Google Drive memakai `SyncEngine` dan `TokenStore`; `connectGoogle` PKCE loopback tanpa client secret dengan Client ID `BuildConfig.GOOGLE_CLIENT_ID`; `disconnect` mencabut token lalu menghapus lokal; `onForeground`/`onBackground` (polling 8 detik + jeda acak, henti saat latar, unggah antrean), `notifyLocalChange` jeda 2 detik, migrasi token lama dari `libratamentum.json` ke TokenStore; penyedia lama tetap di jalur lama; batas: orkestrasi Android. |
+| `android/.../sync/Providers.kt` | `DriveFile` lama diganti nama `LegacyDriveFile`; hanya untuk penyedia lama dan uji; batas: tidak dipakai jalur Google baru. |
+| `android/.../data/LibratamentumStore.kt`, `StoreBackup.kt` | `onLocalChange` hook; `migrateData(data, now)` murni untuk migrasi skema 1/2 -> 3; `sanitizeForExport` membersihkan token, client ID, rahasia, `lastDocId`, `backupDocUri`; batas: data saja. |
+| `android/.../MainActivity.kt` | Memasang `store.onLocalChange` dan memanggil `SyncManager.onForeground`/`onBackground`; batas: siklus hidup saja. |
+| `android/.../ui/screens/SyncScreen.kt` | Kartu utama Google Drive satu tombol (Masuk dengan Google, status Tersambung/Menyinkronkan, Sinkronkan sekarang, Masuk ulang, Putuskan akun), daftar konflik lokal dengan Tutup/Tutup semua, penyedia lama dilipat di "Pilihan lain (lanjutan)", Client ID dari `BuildConfig.GOOGLE_CLIENT_ID`; batas: UI, logika di SyncManager. |
+| `android/app/build.gradle.kts` | `versionCode` 15, `versionName` "1.5.0", `buildConfigField` `GOOGLE_CLIENT_ID` dari properti Gradle `libratamentum.googleClientId` atau env `LIBRATAMENTUM_GOOGLE_CLIENT_ID` (kosong bawaan); batas: konfigurasi build. |
+| `android/app/src/test/java/id/libratamentum/app/sync/SyncEngineTest.kt` | Baru. Test transport dan jam palsu: 412 diulang lalu berhasil, 412 tiga kali gagal, offline lalu online, 401 refresh token, fallback berkas per perangkat, revoke; batas: unit test JVM. |
+| `android/app/src/test/java/id/libratamentum/app/data/SyncDataTest.kt` | Baru. Test migrasi skema 2 -> 3, migrasi markdown skema 1, skema 3 tetap, ekspor tanpa token/Client ID/penanda terakhir; batas: unit test JVM. |
+| `src/lib/syncEngine.ts`, `src/lib/store.tsx`, `src/screens/Sync.tsx`, `src/App.tsx`, `src/styles/app.css` | Daftar konflik lokal web (`libratamentum.konflik`), penyedia lama dalam `<details>`, error login `access_denied` ditangani, Google Drive tidak lewat jalur lama saat buka/tutup, gaya ringkasan lanjutan dan baris konflik; batas: web Google Drive saja. |
+| `src/lib/backup.ts` | `exportJson` ikut mengosongkan `clientId` selain token dan rahasia; batas: ekspor. |
+| `src/lib/backup.test.ts`, `src/lib/syncEngine.test.ts` | Baru. 22 test Vitest: merge per bab, konflik, tombstone, setelan portabel, ekspor tanpa token, PKCE tanpa secret, state OAuth salah, izin dibatalkan, putuskan akun revoke, CAS 412 diulang, offline lalu online, 401 refresh, polling berhenti saat tab tersembunyi; batas: test unit. |
+| `package.json`, `package-lock.json` | Versi 1.5.0, devDependency `vitest`, skrip `test`; batas: metadata dan test runner. |
+| `src/screens/Settings.tsx`, `src/components/Shell.tsx`, `android/.../SettingsScreen.kt` | Teks versi menjadi 1.5.0; batas: teks tampilan. |
+| `RULE.md` | Aturan sinkronisasi Google Drive 1.5.0 (scope `drive.appdata`, PKCE tanpa secret, token Keystore/IndexedDB, konfigurasi Client ID); batas: dokumentasi. |
