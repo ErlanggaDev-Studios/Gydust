@@ -122,4 +122,4 @@ membaca berkas tanpa menulis apa pun.
 Rebuild web sebelumnya tetap disimpan sebagai prototipe di `src/` dan dapat dijalankan
 dengan `npm run dev`. Prototipe itu bukan lagi artefak utama. Dokumen recon, desain, QA,
 brand, dan paritas web ada di [`replica/`](replica/); catatan build native ada di
-[`replica/native.md`](replica/native.md).
+[`replica/native.md`](replica/native.md)
