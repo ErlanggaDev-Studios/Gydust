@@ -108,6 +108,8 @@ internal fun revokeGoogleToken(transport: HttpTransport, token: String): Boolean
         transport.call(
             "POST",
             "https://oauth2.googleapis.com/revoke?token=${Net.encode(token)}",
+            emptyMap(),
+            null,
         ).ok
     }.getOrDefault(false)
 }

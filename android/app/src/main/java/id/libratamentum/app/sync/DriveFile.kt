@@ -11,8 +11,8 @@ internal fun interface HttpTransport {
     fun call(
         method: String,
         url: String,
-        headers: Map<String, String> = emptyMap(),
-        body: ByteArray? = null,
+        headers: Map<String, String>,
+        body: ByteArray?,
     ): Net.Response
 }
 
