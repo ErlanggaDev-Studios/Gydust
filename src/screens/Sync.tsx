@@ -133,7 +133,7 @@ export function SyncScreen() {
       await beginGoogleLogin();
       update({ enabled: true, provider: "drive", lastError: "" });
       setGoogleConnected(true);
-      toast("Akun Google tersambung. Sinkronisasi aktif selama tab ini terbuka.", "success");
+      toast("Akun Google tersambung.", "success");
     } catch (error) {
       toast(error instanceof Error ? error.message : "Masuk gagal.", "danger");
     } finally {
@@ -148,7 +148,7 @@ export function SyncScreen() {
       await disconnectGoogle();
       setGoogleConnected(false);
       update({ enabled: false, provider: "off", lastError: "" });
-      toast("Akun Google diputuskan dan token dicabut.");
+      toast("Akun Google diputuskan di perangkat ini.");
     } catch (error) {
       toast(error instanceof Error ? error.message : "Gagal memutuskan akun.", "danger");
     } finally {
@@ -279,7 +279,8 @@ export function SyncScreen() {
               </button>
               <p className="hint">
                 Data disimpan di folder aplikasi Google Drive milikmu. Tarik otomatis tiap 8 detik selama tab ini
-                terbuka. Sesi Google berakhir sekitar 1 jam atau saat tab dimuat ulang; setelah itu tekan Masuk ulang.
+                terbuka. Sesi tetap tersimpan saat tab dimuat ulang dan disambung ulang otomatis bila masih ada
+                sesi Google; bila sesi benar-benar habis, tekan Masuk ulang.
               </p>
             </>
           ) : (
@@ -294,7 +295,7 @@ export function SyncScreen() {
               </button>
               <p className="hint">
                 {googleReady
-                  ? "Setelah masuk, sinkronisasi aktif selama tab ini terbuka. Libratamentum hanya meminta folder aplikasi Drive."
+                  ? "Setelah masuk, sesi tersimpan di peramban ini dan dipulihkan saat tab dimuat ulang. Libratamentum hanya meminta folder aplikasi Drive."
                   : "Client ID Google web belum diisi di konfigurasi build (VITE_GOOGLE_CLIENT_ID)."}
               </p>
             </>

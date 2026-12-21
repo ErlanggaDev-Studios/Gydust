@@ -267,10 +267,42 @@ describe("login Google (Identity Services token model)", () => {
     expect(gis.requestAccessToken).toHaveBeenCalledWith({ prompt: "consent" });
     expect(location.href).toBe("");
     expect(await isGoogleConnected()).toBe(true);
-    // Token hanya di memori: tidak di IndexedDB dan tidak ikut ekspor JSON.
-    expect(vault.has("google")).toBe(false);
+    // Token tersimpan di IndexedDB, tidak di berkas naskah/ekspor JSON.
+    expect(vault.get("google")?.accessToken).toBe("akses");
     const exported = exportJson(appData([]));
     expect(exported).not.toContain("akses");
+    // Muat ulang tab: memori dibersihkan, token dipulihkan dari IndexedDB tanpa popup.
+    resetEngineForTest();
+    expect(await isGoogleConnected()).toBe(true);
+    expect(gis.requestAccessToken).toHaveBeenCalledTimes(1);
+  });
+
+  it("memulihkan sesi dari IndexedDB setelah tab dimuat ulang tanpa popup Google", async () => {
+    installBrowser();
+    vault.set("google", { accessToken: "tesimpan", refreshToken: "", expiresAt: Date.now() + 3_600_000 });
+    resetEngineForTest();
+    const gis = installGis((_config, respond) => respond({ access_token: "baru", expires_in: 3600 }));
+    expect(await isGoogleConnected()).toBe(true);
+    expect(gis.requestAccessToken).not.toHaveBeenCalled();
+  });
+
+  it("token kedaluwarsa disambung ulang senyap memakai sesi Google yang ada", async () => {
+    installBrowser();
+    vault.set("google", { accessToken: "kedaluwarsa", refreshToken: "", expiresAt: Date.now() - 1_000 });
+    resetEngineForTest();
+    const gis = installGis((_config, respond) => respond({ access_token: "segar", expires_in: 3600 }));
+    expect(await isGoogleConnected()).toBe(true);
+    expect(gis.requestAccessToken).toHaveBeenCalledWith({ prompt: "" });
+    expect(vault.get("google")?.accessToken).toBe("segar");
+    expect(engineState().connected).toBe(true);
+  });
+
+  it("sambung ulang senyap gagal tidak memaksa status tersambung", async () => {
+    installBrowser();
+    vault.set("google", { accessToken: "kedaluwarsa", refreshToken: "", expiresAt: Date.now() - 1_000 });
+    resetEngineForTest();
+    installGis((_config, respond) => respond({ error: "interaction_required" }));
+    expect(await isGoogleConnected()).toBe(false);
   });
 
   it("hanya meminta satu token walau login dipanggil ganda (StrictMode/render ulang)", async () => {
@@ -321,16 +353,14 @@ describe("login Google (Identity Services token model)", () => {
     expect(googleRedirectUri()).toBe("https://libratamentum.vercel.app/");
   });
 
-  it("putuskan akun mencabut token lalu menghapus salinan lokal", async () => {
+  it("putuskan akun hanya menghapus salinan lokal tanpa mencabut izin Google", async () => {
     installBrowser();
     setGoogleTokenForTest("akses");
-    fetchMock.mockResolvedValue(new Response("", { status: 200 }));
     await disconnectGoogle();
     expect(await isGoogleConnected()).toBe(false);
     expect(vault.has("google")).toBe(false);
-    const revoke = fetchMock.mock.calls.find((call) => String(call[0]).includes("/revoke"));
-    expect(revoke).toBeTruthy();
-    expect(String(revoke?.[0])).toContain("token=akses");
+    // Izin di Google tidak dicabut supaya perangkat lain dengan akun yang sama tetap tersambung.
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
@@ -414,7 +444,7 @@ describe("sinkronisasi Drive", () => {
     startEngine(engineDeps(appData([chapter("lokal", 20)])).deps);
     await syncNow();
     expect(listCalls).toBe(1);
-    expect(engineState().lastError).toBe("Sesi Google habis. Tekan Masuk dengan Google.");
+    expect(engineState().lastError).toBe("Sesi Google habis. Tekan Masuk ulang.");
     expect(engineState().connected).toBe(false);
     expect(await isGoogleConnected()).toBe(false);
   });
@@ -454,6 +484,103 @@ describe("sinkronisasi Drive", () => {
     expect(engineState().pending).toBe(false);
     expect(engineState().lastError).toBe("");
     expect(files[0].text).toContain("lokal");
+  });
+
+  it("buku lokal yang tertunda saat mesin belum aktif tetap terunggah setelah sesi pulih", async () => {
+    installBrowser();
+    setGoogleTokenForTest("a");
+    const files = [{ id: "f1", etag: "e1", text: exportJson(appData([chapter("lama", 5)])) }];
+    let uploads = 0;
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (method === "GET" && url.includes("/drive/v2/files?")) {
+        return json({ items: files.map((file) => ({ id: file.id, etag: file.etag })) });
+      }
+      if (method === "GET" && url.includes("alt=media")) {
+        return new Response(files[0].text, { status: 200 });
+      }
+      if (method === "PUT" && url.includes("/upload/drive/v2/files/")) {
+        uploads += 1;
+        files[0] = { id: "f1", etag: "e2", text: String(init?.body) };
+        return json({ id: "f1" });
+      }
+      throw new Error(`Tak terduga: ${method} ${url}`);
+    });
+    const base = appData([chapter("Tes", 10)]);
+    const withBook = {
+      ...base,
+      books: [
+        ...base.books,
+        {
+          id: "b-test",
+          title: "Test 1",
+          author: "",
+          tags: [],
+          cover: 0,
+          coverImage: "",
+          volumes: [],
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ],
+    };
+    const local = engineDeps(withBook);
+    // Perubahan dibuat sebelum mesin aktif (misalnya tab baru dimuat sebelum sesi pulih).
+    markLocalChange();
+    expect(engineState().pending).toBe(true);
+    startEngine(local.deps);
+    await syncNow();
+    expect(uploads).toBe(1);
+    expect(files[0].text).toContain("Test 1");
+    expect(engineState().pending).toBe(false);
+  });
+
+  it("data lokal yang berbeda dari cloud tetap didorong walau penanda antrean hilang", async () => {
+    installBrowser();
+    setGoogleTokenForTest("a");
+    const files = [{ id: "f1", etag: "e1", text: exportJson(appData([chapter("lama", 5)])) }];
+    let uploads = 0;
+    storage.set("libratamentum.drive.etag", "e1");
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (method === "GET" && url.includes("/drive/v2/files?")) {
+        return json({ items: files.map((file) => ({ id: file.id, etag: file.etag })) });
+      }
+      if (method === "GET" && url.includes("alt=media")) {
+        return new Response(files[0].text, { status: 200 });
+      }
+      if (method === "PUT" && url.includes("/upload/drive/v2/files/")) {
+        uploads += 1;
+        files[0] = { id: "f1", etag: "e2", text: String(init?.body) };
+        return json({ id: "f1" });
+      }
+      throw new Error(`Tak terduga: ${method} ${url}`);
+    });
+    const base = appData([chapter("Tes", 10)]);
+    const withBook = {
+      ...base,
+      books: [
+        ...base.books,
+        {
+          id: "b-test",
+          title: "Test 1",
+          author: "",
+          tags: [],
+          cover: 0,
+          coverImage: "",
+          volumes: [],
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ],
+    };
+    const local = engineDeps(withBook);
+    startEngine(local.deps);
+    await syncNow();
+    expect(uploads).toBe(1);
+    expect(files[0].text).toContain("Test 1");
   });
 
   it("polling berhenti saat tab tersembunyi", async () => {

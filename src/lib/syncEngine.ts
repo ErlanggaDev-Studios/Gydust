@@ -3,8 +3,10 @@
  *
  * - Login Google Identity Services (token model) dengan client_id publik dari
  *   `VITE_GOOGLE_CLIENT_ID`. Client Web Google menolak penukaran kode tanpa
- *   client_secret, dan secret tidak boleh ada di web. Jadi access token hanya
- *   hidup di memori tab ini, tanpa refresh token; sesi habis → masuk ulang.
+ *   client_secret, dan secret tidak boleh ada di web.
+ * - Token disimpan di IndexedDB (`tokens.ts`) dan dipulihkan saat tab dibuka
+ *   lagi. Bila token kedaluwarsa, mesin mencoba sambung ulang senyap memakai
+ *   sesi Google yang masih aktif (`prompt: ""`).
  * - Token tidak pernah masuk `libratamentum.v1` maupun ekspor JSON.
  * - Berkas kanonik `libratamentum.json` di `appDataFolder` lewat Drive API v2
  *   supaya `If-Match` ditegakkan (412 → tarik, gabung, tulis ulang, maks 3 kali).
@@ -13,7 +15,7 @@
  */
 
 import { exportJson, mergeDataWithConflicts, parseBackup, type MergeReport } from "./backup";
-import { clearTokens } from "./tokens";
+import { clearTokens, readTokens, saveTokens } from "./tokens";
 import type { AppData, SyncSettings } from "./types";
 
 export const FILE_NAME = "libratamentum.json";
@@ -23,12 +25,16 @@ export const PUSH_DEBOUNCE_MS = 2_000;
 export const MAX_CAS_ATTEMPTS = 3;
 
 const GIS_SCRIPT = "https://accounts.google.com/gsi/client";
-const REVOKE_ENDPOINT = "https://oauth2.googleapis.com/revoke";
 const SCOPE = "https://www.googleapis.com/auth/drive.appdata";
 const DRIVE_API = "https://www.googleapis.com/drive/v2/files";
 const DRIVE_UPLOAD = "https://www.googleapis.com/upload/drive/v2/files";
 
 const ETAG_KEY = "libratamentum.drive.etag";
+const PENDING_KEY = "libratamentum.drive.pending";
+/** Jeda sebelum mencoba sambung ulang senyap lagi setelah gagal. */
+const SILENT_COOLDOWN_MS = 30_000;
+const SILENT_TIMEOUT_MS = 15_000;
+const LOGIN_TIMEOUT_MS = 300_000;
 
 export class SyncError extends Error {}
 
@@ -87,7 +93,11 @@ function loadGis(): Promise<GoogleOAuth2> {
   if (ready) return Promise.resolve(ready);
   if (gisLoading) return gisLoading;
   gisLoading = new Promise<GoogleOAuth2>((resolve, reject) => {
-    if (typeof document === "undefined") {
+    if (
+      typeof document === "undefined" ||
+      !document.head ||
+      typeof document.createElement !== "function"
+    ) {
       reject(new SyncError("Skrip Google Identity Services tidak bisa dimuat."));
       return;
     }
@@ -124,25 +134,64 @@ function failGoogle(response: GoogleTokenResponse, fallback: string): SyncError 
   return new SyncError(googleErrorMessage(error, description));
 }
 
-/** Access token hanya di memori tab ini; tidak pernah disimpan atau diekspor. */
-let googleToken: GoogleToken | null = null;
-let loginInFlight: Promise<void> | null = null;
-
 /**
- * Minta access token lewat Google Identity Services (token model).
- * Satu permintaan berjalan dalam satu waktu; panggilan ganda memakai janji yang sama.
+ * Access token disimpan di IndexedDB (`tokens.ts`), tidak pernah masuk
+ * `libratamentum.v1` atau ekspor JSON. Saat tab dimuat ulang token dibaca lagi;
+ * bila kedaluwarsa, mesin mencoba meminta token baru secara senyap dari sesi
+ * Google yang masih aktif.
  */
-export function beginGoogleLogin(): Promise<void> {
-  if (loginInFlight) return loginInFlight;
-  const run = (async () => {
+let googleToken: GoogleToken | null = null;
+let tokenLoaded = false;
+let loginInFlight: Promise<void> | null = null;
+let silentInFlight: Promise<GoogleToken | null> | null = null;
+let lastSilentFailureAt = 0;
+
+async function loadStoredToken(): Promise<GoogleToken | null> {
+  if (googleToken) return googleToken;
+  if (tokenLoaded) return null;
+  tokenLoaded = true;
+  try {
+    const stored = await readTokens("google");
+    if (stored && stored.accessToken) {
+      googleToken = { accessToken: stored.accessToken, expiresAt: stored.expiresAt };
+    }
+  } catch {
+    // IndexedDB tidak tersedia: anggap belum ada token tersimpan.
+  }
+  return googleToken;
+}
+
+async function storeToken(token: GoogleToken): Promise<void> {
+  googleToken = token;
+  tokenLoaded = true;
+  try {
+    await saveTokens("google", {
+      accessToken: token.accessToken,
+      refreshToken: "",
+      expiresAt: token.expiresAt,
+    });
+  } catch {
+    // Token tetap hidup di memori tab ini walau IndexedDB diblokir.
+  }
+}
+
+/** Minta token lewat GIS. `prompt: ""` dipakai untuk sambung ulang senyap. */
+function requestToken(prompt: string, timeoutMs: number): Promise<GoogleToken> {
+  return (async () => {
     const clientId = googleClientId();
     if (!clientId) throw new SyncError("Client ID Google web belum diisi di konfigurasi build.");
     const oauth2 = await loadGis();
-    const token = await new Promise<GoogleToken>((resolve, reject) => {
+    return new Promise<GoogleToken>((resolve, reject) => {
       let done = false;
+      const timer = setTimeout(() => {
+        if (done) return;
+        done = true;
+        reject(new SyncError("Waktu menunggu izin Google habis. Coba lagi."));
+      }, timeoutMs);
       const settle = (fn: () => void) => {
         if (done) return;
         done = true;
+        clearTimeout(timer);
         fn();
       };
       const client = oauth2.initTokenClient({
@@ -165,11 +214,21 @@ export function beginGoogleLogin(): Promise<void> {
           settle(() => reject(failGoogle(error, "popup_error")));
         },
       });
-      client.requestAccessToken({ prompt: "consent" });
+      client.requestAccessToken({ prompt });
     });
-    googleToken = token;
-    // Bersihkan sisa refresh token dari alur lama di IndexedDB bila ada.
-    await clearTokens("google");
+  })();
+}
+
+/**
+ * Minta access token lewat Google Identity Services (token model).
+ * Satu permintaan berjalan dalam satu waktu; panggilan ganda memakai janji yang sama.
+ */
+export function beginGoogleLogin(): Promise<void> {
+  if (loginInFlight) return loginInFlight;
+  const run = (async () => {
+    const token = await requestToken("consent", LOGIN_TIMEOUT_MS);
+    await storeToken(token);
+    setState({ connected: true, lastError: "" });
   })();
   loginInFlight = run.finally(() => {
     loginInFlight = null;
@@ -179,41 +238,80 @@ export function beginGoogleLogin(): Promise<void> {
 
 /* ---------- Token ---------- */
 
+/** Coba sambung ulang senyap memakai sesi Google yang masih aktif. */
+async function silentGoogleToken(): Promise<GoogleToken | null> {
+  if (silentInFlight) return silentInFlight;
+  const stored = await loadStoredToken();
+  // Jangan memicu permintaan Google untuk pengguna yang belum pernah masuk.
+  if (!stored) return null;
+  if (Date.now() - lastSilentFailureAt < SILENT_COOLDOWN_MS) return null;
+  if (!googleClientId()) return null;
+  silentInFlight = (async () => {
+    try {
+      const token = await requestToken("", SILENT_TIMEOUT_MS);
+      await storeToken(token);
+      lastSilentFailureAt = 0;
+      setState({ connected: true });
+      return token;
+    } catch {
+      lastSilentFailureAt = Date.now();
+      return null;
+    } finally {
+      silentInFlight = null;
+    }
+  })();
+  return silentInFlight;
+}
+
 export async function isGoogleConnected(): Promise<boolean> {
-  return Boolean(googleToken && googleToken.expiresAt > Date.now() + 30_000);
+  const token = await loadStoredToken();
+  if (token && token.expiresAt > Date.now() + 30_000) return true;
+  if (!token) return false;
+  const silent = await silentGoogleToken();
+  return Boolean(silent);
 }
 
 async function googleAccessToken(force: boolean): Promise<string> {
-  if (!googleToken || force || googleToken.expiresAt <= Date.now() + 30_000) {
-    googleToken = null;
-    setState({ connected: false });
-    throw new SyncError("Sesi Google habis. Tekan Masuk dengan Google.");
+  const token = await loadStoredToken();
+  if (!force && token && token.expiresAt > Date.now() + 30_000) return token.accessToken;
+  if (token) {
+    const silent = await silentGoogleToken();
+    if (silent) return silent.accessToken;
   }
-  return googleToken.accessToken;
+  setState({ connected: false });
+  if (!token) throw new SyncError("Akun Google belum tersambung. Tekan Masuk dengan Google.");
+  // Tandai token tersimpan kedaluwarsa supaya status tersambung ikut turun
+  // sampai sambung ulang senyap berhasil atau pengguna menekan Masuk ulang.
+  await storeToken({ accessToken: token.accessToken, expiresAt: Date.now() - 1 });
+  throw new SyncError("Sesi Google habis. Tekan Masuk ulang.");
 }
 
-/** Hanya untuk pengujian: pasang token Google di memori tanpa popup GIS. */
+/** Hanya untuk pengujian: pasang token Google tanpa popup GIS dan simpan ke IndexedDB. */
 export function setGoogleTokenForTest(accessToken: string, expiresInSeconds = 3_600): void {
   googleToken = { accessToken, expiresAt: Date.now() + expiresInSeconds * 1_000 };
+  tokenLoaded = true;
+  void saveTokens("google", {
+    accessToken,
+    refreshToken: "",
+    expiresAt: googleToken.expiresAt,
+  });
 }
 
-/** Putuskan akun: cabut token di Google lalu hapus salinan lokal. */
+/**
+ * Putuskan akun hanya di perangkat ini: hapus salinan lokal tanpa mencabut izin
+ * di Google, supaya perangkat lain dengan akun yang sama tetap tersambung.
+ */
 export async function disconnectGoogle(): Promise<void> {
-  const token = googleToken?.accessToken ?? "";
   googleToken = null;
+  tokenLoaded = true;
   await clearTokens("google");
   try {
     localStorage.removeItem(ETAG_KEY);
+    localStorage.removeItem(PENDING_KEY);
   } catch {
     // Abaikan.
   }
-  if (token) {
-    try {
-      await fetch(`${REVOKE_ENDPOINT}?token=${encodeURIComponent(token)}`, { method: "POST" });
-    } catch {
-      // Cabut token bersifat upaya terbaik; salinan lokal tetap sudah dihapus.
-    }
-  }
+  setState({ connected: false, pending: false, busy: false, lastError: "", message: "" });
 }
 
 async function googleFetch(input: string, init: RequestInit): Promise<Response> {
@@ -240,23 +338,29 @@ interface RemoteState {
   text: string;
 }
 
-async function listFileIds(): Promise<{ id: string; etag: string }[]> {
+async function listFileIds(): Promise<{ id: string; etag: string; modifiedDate: string }[]> {
   const query = encodeURIComponent(`title='${FILE_NAME}' and trashed=false`);
   const response = await googleFetch(
     `${DRIVE_API}?spaces=appDataFolder&q=${query}&maxResults=20&fields=${encodeURIComponent("items(id,etag,modifiedDate)")}`,
     { cache: "no-store" },
   );
   if (!response.ok) throw new SyncError(`Cari berkas di Google Drive gagal (${response.status}).`);
-  const root = (await response.json()) as { items?: { id?: string; etag?: string }[] };
+  const root = (await response.json()) as {
+    items?: { id?: string; etag?: string; modifiedDate?: string }[];
+  };
   return (root.items ?? [])
-    .filter((item): item is { id: string; etag?: string } => typeof item.id === "string" && item.id.length > 0)
-    .map((item) => ({ id: item.id, etag: item.etag ?? "" }));
+    .filter((item): item is { id: string; etag?: string; modifiedDate?: string } =>
+      typeof item.id === "string" && item.id.length > 0,
+    )
+    .map((item) => ({ id: item.id, etag: item.etag ?? "", modifiedDate: item.modifiedDate ?? "" }))
+    .sort((a, b) => b.modifiedDate.localeCompare(a.modifiedDate));
 }
 
 /** Baca berkas kanonik beserta etag-nya, atau null bila belum ada. */
 export async function readRemote(): Promise<RemoteState | null> {
   const files = await listFileIds();
   if (files.length === 0) return null;
+  // Urutkan dari modifiedDate terbaru supaya salinan kembar tidak salah dibaca.
   const newest = files[0];
   const response = await googleFetch(`${DRIVE_API}/${newest.id}?alt=media`, { cache: "no-store" });
   if (response.status === 404) return null;
@@ -286,6 +390,11 @@ export async function writeRemote(text: string, current: RemoteState | null): Pr
     });
     if (response.status === 412) return "conflict";
     if (!response.ok) throw new SyncError(`Unggah ke Google Drive gagal (${response.status}).`);
+    // Bersihkan salinan kanonik kembar bila ada.
+    const ids = await listFileIds().catch(() => []);
+    for (const file of ids) {
+      if (file.id !== current.id) await deleteFile(file.id);
+    }
     return "ok";
   }
   const boundary = `libratamentum${Date.now()}`;
@@ -303,8 +412,10 @@ export async function writeRemote(text: string, current: RemoteState | null): Pr
   // Bersihkan salinan lama bila ada lebih dari satu.
   const ids = await listFileIds();
   const created = (await response.json().catch(() => ({}))) as { id?: string };
-  for (const file of ids) {
-    if (file.id !== created.id) await deleteFile(file.id);
+  if (created.id) {
+    for (const file of ids) {
+      if (file.id !== created.id) await deleteFile(file.id);
+    }
   }
   return "ok";
 }
@@ -379,6 +490,44 @@ function rememberEtag(etag: string) {
   }
 }
 
+function readPending(): boolean {
+  try {
+    return localStorage.getItem(PENDING_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writePending(on: boolean): void {
+  try {
+    if (on) localStorage.setItem(PENDING_KEY, "1");
+    else localStorage.removeItem(PENDING_KEY);
+  } catch {
+    // Abaikan: antrean di memori tetap dipakai selama tab ini terbuka.
+  }
+}
+
+/**
+ * Sidik isi yang disinkronkan, tanpa setelan lokal seperti waktu sinkron terakhir.
+ * Dipakai untuk tahu apakah data lokal masih berbeda dari berkas cloud walau
+ * penanda antrean sempat hilang (misalnya tab dimuat ulang sebelum login pulih).
+ */
+function contentSignature(data: AppData): string {
+  const normalized = parseBackup(exportJson(data));
+  return JSON.stringify({
+    books: normalized.books,
+    chapters: normalized.chapters,
+    snapshots: normalized.snapshots,
+    daily: normalized.daily,
+    tombstones: normalized.tombstones,
+    profile: normalized.settings.profile,
+    phrases: normalized.settings.phrases,
+    dailyGoal: normalized.settings.dailyGoal,
+    exportFont: normalized.settings.exportFont,
+    portableUpdatedAt: normalized.settings.sync.portableUpdatedAt,
+  });
+}
+
 /** Tarik bila berubah; bila ada antrean lokal, tulis dengan CAS (412 → ulangi maks 3 kali). */
 export async function syncNow(): Promise<void> {
   if (!deps) return;
@@ -390,14 +539,20 @@ export async function syncNow(): Promise<void> {
       if (!state.connected) await refreshConnected();
       const remote = await readRemote();
       let changed = false;
-      if (remote && (state.pending || remote.etag !== lastEtag() || !lastEtag())) {
-        markEngineWrite();
-        const report = current.applySync(remote.text);
-        changed = report.changed;
-        rememberEtag(remote.etag);
+      let remoteData: AppData | null = null;
+      if (remote) {
+        remoteData = parseBackup(remote.text);
+        if (state.pending || remote.etag !== lastEtag() || !lastEtag()) {
+          markEngineWrite();
+          const report = current.applySync(remote.text);
+          changed = report.changed;
+          rememberEtag(remote.etag);
+        }
       }
-      if (state.pending || changed || !remote) {
+      const differs = !remoteData || contentSignature(current.getData()) !== contentSignature(remoteData);
+      if (!remote || state.pending || changed || differs) {
         await pushWithCas(current);
+        writePending(false);
         setState({ pending: false });
       }
       const stamp = Date.now();
@@ -442,14 +597,25 @@ async function refreshConnected(): Promise<void> {
     connected = false;
   }
   setState({ connected });
-  if (!connected) throw new SyncError("Akun Google belum tersambung. Tekan Masuk dengan Google.");
+  if (connected) return;
+  const token = await loadStoredToken();
+  throw new SyncError(
+    token
+      ? "Sesi Google habis. Tekan Masuk ulang."
+      : "Akun Google belum tersambung. Tekan Masuk dengan Google.",
+  );
 }
 
-/** Tandai ada perubahan lokal; unggah setelah jeda 2 detik. */
+/**
+ * Tandai ada perubahan lokal; unggah setelah jeda 2 detik. Penanda disimpan di
+ * localStorage supaya perubahan tidak hilang bila mesin belum aktif (misalnya
+ * tab baru dimuat sebelum sesi pulih).
+ */
 export function markLocalChange(): void {
-  if (!active) return;
   if (Date.now() - lastEngineWriteAt < 2_000) return;
+  writePending(true);
   setState({ pending: true });
+  if (!active) return;
   if (pushTimer) clearTimeout(pushTimer);
   pushTimer = setTimeout(() => {
     pushTimer = null;
@@ -518,7 +684,13 @@ const onOnline = () => {
 export function startEngine(next: EngineDeps): () => void {
   deps = next;
   active = true;
-  void refreshConnected().catch(() => undefined);
+  if (readPending()) setState({ pending: true });
+  void refreshConnected()
+    .then(() => {
+      if (state.pending) return syncNow();
+      return undefined;
+    })
+    .catch(() => undefined);
   schedulePoll();
   if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisible);
   if (typeof window !== "undefined") window.addEventListener("online", onOnline);
@@ -544,7 +716,10 @@ export function resetEngineForTest(): void {
   deps = null;
   lastEngineWriteAt = 0;
   googleToken = null;
+  tokenLoaded = false;
   loginInFlight = null;
+  silentInFlight = null;
+  lastSilentFailureAt = 0;
   gisLoading = null;
   state = { busy: false, connected: false, pending: false, lastSyncAt: 0, lastError: "", message: "" };
   listeners.clear();

@@ -90,11 +90,24 @@ object SyncManager {
             val settings = store.state.value.settings.sync
             if (SyncProvider.of(settings.provider) == SyncProvider.DRIVE) {
                 if (!settings.enabled) {
-                    _status.value = _status.value.copy(message = "Sinkronisasi belum aktif.")
+                    _status.value = _status.value.copy(running = false, message = "Sinkronisasi belum aktif.")
                     return@launch
                 }
-                val current = engineFor(context, store)
-                current.syncNow()
+                try {
+                    val current = engineFor(context, store)
+                    current.syncNow()
+                } catch (error: Throwable) {
+                    val message = messageOf(error)
+                    runCatching {
+                        store.updateSettings { it.copy(sync = it.sync.copy(lastError = message)) }
+                    }
+                    _status.value = _status.value.copy(running = false, message = message, lastError = message)
+                } finally {
+                    val current = engine
+                    if (_status.value.running && (current == null || !current.state.busy)) {
+                        _status.value = _status.value.copy(running = false)
+                    }
+                }
             } else {
                 runLegacy(store, direction)
             }
@@ -179,6 +192,8 @@ object SyncManager {
             return existing
         }
         migrateLegacyTokens(appContext, store)
+        // Migrasi token bisa memicu onLocalChange yang membuat mesin lain lebih dulu.
+        engine?.let { return it }
         val vault = TokenStore(appContext)
         val clientId = BuildConfig.GOOGLE_CLIENT_ID.trim()
         val clientSecret = BuildConfig.GOOGLE_CLIENT_SECRET.trim()
@@ -431,14 +446,16 @@ object SyncManager {
         }
     }
 
-    /** Putuskan akun Google: cabut token di Google lalu hapus salinan lokal. */
+    /**
+     * Putuskan akun hanya di perangkat ini: hapus token dan antrean lokal.
+     * Izin di Google tidak dicabut supaya perangkat lain dengan akun yang sama
+     * tetap bisa tersambung.
+     */
     fun disconnect(context: Context, store: LibratamentumStore): Job = scope.launch {
         val appContext = context.applicationContext
         val vault = TokenStore(appContext)
         val settings = store.state.value.settings.sync
         if (SyncProvider.of(settings.provider) == SyncProvider.DRIVE || vault.read() != null) {
-            val tokens = vault.read()
-            val token = tokens?.refreshToken?.takeIf { it.isNotBlank() } ?: tokens?.accessToken
             vault.clear()
             prefsStore?.clear()
             deviceId = ""
@@ -446,7 +463,6 @@ object SyncManager {
             pollJob = null
             pushJob?.cancel()
             pushJob = null
-            if (token != null) revokeGoogleToken(NetTransport, token)
             engine?.markConnected(false)
             engine = null
             _status.value = Status(message = "Akun Google diputuskan.")

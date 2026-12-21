@@ -131,6 +131,20 @@ Logika sama di `src/lib/backup.ts` (`mergeDataWithConflicts`) dan
 7. Data dasar sinkron hanya di perangkat, tidak ikut ekspor JSON atau berkas cloud.
    Jangan menaruh token atau rahasia di dalamnya.
 
+## Aturan sesi dan antrean sinkronisasi
+
+- Token Google web disimpan di IndexedDB (`libratamentum-tokens`), bukan di `libratamentum.v1`
+  dan tidak ikut ekspor JSON. Saat tab dimuat ulang token dipulihkan; bila kedaluwarsa,
+  coba sambung ulang senyap lewat GIS `prompt: ""` sebelum meminta "Masuk ulang".
+- "Putuskan akun" hanya memutus perangkat itu: hapus token/salinan lokal tanpa memanggil
+  endpoint revoke Google, supaya perangkat lain dengan akun yang sama tetap tersambung.
+- Perubahan lokal selalu tercatat di antrean (web: `libratamentum.drive.pending`; Android:
+  SharedPreferences `pending`) walau mesin sedang tidak aktif, dan diunggah setelah sesi pulih.
+- `syncNow` wajib selalu berakhir sukses atau gagal dengan pesan jelas, punya batas waktu
+  (Android 45 detik; tiap panggilan HTTP 25 detik), dan selalu melepas status sibuk di `finally`.
+- Kedua perangkat memakai berkas kanonik `libratamentum.json` di `appDataFolder`; salinan
+  kembar berjudul sama dihapus setelah unggah sukses, dan pembacaan memilih `modifiedDate` terbaru.
+
 ## Git
 
 - Commit dan push hanya ke `main`.

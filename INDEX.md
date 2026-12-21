@@ -324,3 +324,20 @@ Penyebab: `OAuthProvider.GOOGLE` memaksa `prompt=consent` setiap login. Bila aku
 | `android/app/src/main/AndroidManifest.xml` | `MainActivity` `launchMode=singleTask` dan intent-filter `libratamentum://oauth` untuk tautan kembali dari halaman balasan; batas: manifest. |
 | `android/app/src/test/java/id/libratamentum/app/sync/OAuthTest.kt` | Test `prompt=select_account` tanpa `consent`, `onCallback` pada kode/galat/Batal/state salah, koneksi spekulatif putus lalu tetap menunggu, callback lambat, tautan kembali, `mergeTokens`; batas: unit test JVM. |
 | `RULE.md`, `INDEX.md` | Aturan dan peta diperbarui untuk login Google tanpa `prompt=consent` dan jalan kembali ke aplikasi; batas: dokumentasi. |
+
+### Revisi rilis 1.5.0: sesi Google web bertahan, putus akun hanya lokal, sinkron selalu berakhir
+
+Penyebab: token Google web hanya disimpan di memori tab (hilang saat tab dimuat ulang/ditutup); tombol "Putuskan akun" di Android dan web mencabut izin di Google sehingga mengganggu perangkat lain; antrean perubahan lokal tidak tersimpan saat mesin belum aktif dan mesin tidak dimulai bila token belum pulih; sinkron Android bisa meninggalkan `busy` true tanpa batas waktu.
+
+| File | Ringkasan dan batas |
+|---|---|
+| `src/lib/syncEngine.ts` | Token Google disimpan di IndexedDB (`saveTokens`/`readTokens`) dan dipulihkan saat start; token kedaluwarsa disambung ulang senyap memakai GIS `prompt: ""` dengan jeda coba 30 detik dan batas waktu 15 detik; `isGoogleConnected` dan `googleAccessToken` memakai jalur ini; `disconnectGoogle` hanya menghapus salinan lokal tanpa mencabut izin Google; antrean lokal disimpan di `localStorage` `libratamentum.drive.pending` dan tetap tercatat walau mesin belum aktif; `syncNow` mendorong bila sidik isi lokal berbeda dari cloud walau penanda antrean hilang; daftar berkas diurutkan `modifiedDate` terbaru dan salinan kanonik kembar dibersihkan; batas: mesin Drive web. |
+| `src/App.tsx` | Mesin sinkronisasi Drive selalu dimulai saat `enabled` + `provider: "drive"`, tanpa menunggu `isGoogleConnected()`; pemulihan token dan sambung ulang senyap ditangani mesin; batas: inisialisasi. |
+| `src/screens/Sync.tsx` | Teks status menjelaskan sesi bertahan saat tab dimuat ulang dan sambung ulang otomatis; toast putus akun menyebut hanya perangkat ini; batas: teks UI kartu Google Drive. |
+| `android/.../sync/SyncManager.kt` | `disconnect` tidak memanggil `revokeGoogleToken`, hanya menghapus token/antrean lokal; `sync` membungkus galat `Throwable` dan memastikan status `running` kembali false; `engineFor` memakai ulang mesin yang sudah dibuat selama migrasi token; batas: orkestrasi sinkron. |
+| `android/.../sync/SyncEngine.kt` | `syncNow` selalu melepas `busy` di `finally`, punya batas waktu 45 detik (`SYNC_TIMEOUT_MS`) dengan pesan "Sinkronisasi melebihi batas waktu", dan dilindungi kunci agar satu sinkron berjalan; `pushWithCas` memeriksa batas waktu; batas: mesin Drive Android. |
+| `android/.../sync/DriveFile.kt` | `writeCanonical` dan `writeDevice` menghapus salinan kembar berjudul sama setelah unggah sukses; batas: klien Drive API v2. |
+| `android/.../ui/screens/SyncScreen.kt` | Toast putus akun: "Akun Google diputuskan di perangkat ini."; batas: teks UI. |
+| `src/lib/syncEngine.test.ts` | Test regresi: token tersimpan di IndexedDB dan pulih setelah reload tanpa popup, token kedaluwarsa disambung ulang senyap `prompt: ""`, gagal senyap tidak memaksa tersambung, putus akun tidak memanggil revoke Google, buku "Test 1" yang tertunda saat mesin belum aktif tetap terunggah, data lokal berbeda tetap didorong walau penanda antrean hilang; total 38 test dengan `backup.test.ts`; batas: unit test. |
+| `android/app/src/test/java/id/libratamentum/app/sync/SyncEngineTest.kt` | Test regresi: sinkron melebihi batas waktu gagal dengan pesan dan `busy` false, `busy` tetap dilepas pada galat tak terduga; batas: unit test JVM. |
+| `RULE.md`, `INDEX.md` | Aturan sesi web, putus akun lokal, dan batas waktu sinkron ditambahkan; batas: dokumentasi. |
