@@ -131,9 +131,13 @@ export function SyncScreen() {
     setGoogleBusy(true);
     try {
       await beginGoogleLogin();
+      update({ enabled: true, provider: "drive", lastError: "" });
+      setGoogleConnected(true);
+      toast("Akun Google tersambung. Sinkronisasi aktif selama tab ini terbuka.", "success");
     } catch (error) {
-      setGoogleBusy(false);
       toast(error instanceof Error ? error.message : "Masuk gagal.", "danger");
+    } finally {
+      setGoogleBusy(false);
     }
   };
 
@@ -275,7 +279,7 @@ export function SyncScreen() {
               </button>
               <p className="hint">
                 Data disimpan di folder aplikasi Google Drive milikmu. Tarik otomatis tiap 8 detik selama tab ini
-                terbuka.
+                terbuka. Sesi Google berakhir sekitar 1 jam atau saat tab dimuat ulang; setelah itu tekan Masuk ulang.
               </p>
             </>
           ) : (
@@ -290,7 +294,7 @@ export function SyncScreen() {
               </button>
               <p className="hint">
                 {googleReady
-                  ? "Setelah masuk, sinkronisasi aktif otomatis. Libratamentum hanya meminta folder aplikasi Drive."
+                  ? "Setelah masuk, sinkronisasi aktif selama tab ini terbuka. Libratamentum hanya meminta folder aplikasi Drive."
                   : "Client ID Google web belum diisi di konfigurasi build (VITE_GOOGLE_CLIENT_ID)."}
               </p>
             </>

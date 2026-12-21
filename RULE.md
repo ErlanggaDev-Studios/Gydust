@@ -94,7 +94,10 @@ Jangan menaruh token atau kata sandi di log, pesan galat, atau commit.
   tetapi tidak dipakai di web dan tidak boleh di-commit.
   Token OAuth disimpan terenkripsi di Android Keystore (AES-GCM), bukan di `libratamentum.json`.
 - Web: Client ID di variabel build `VITE_GOOGLE_CLIENT_ID` (hanya Client ID, tanpa secret).
-  Token disimpan di IndexedDB `libratamentum-tokens`, bukan di `libratamentum.v1`.
+  Client Web Google menolak penukaran kode tanpa client secret, jadi web memakai Google
+  Identity Services (token model): access token hanya di memori tab, tanpa refresh token,
+  sinkron selama tab terbuka, login ulang saat sesi habis atau tab dimuat ulang. Token
+  Dropbox lama tetap di IndexedDB `libratamentum-tokens`, bukan di `libratamentum.v1`.
 - Token, client ID, dan rahasia tidak ikut ekspor JSON atau berkas cloud.
 - Putuskan akun mencabut token di Google lalu menghapus salinan lokal.
 - Berkas kanonik `libratamentum.json` di `appDataFolder` memakai Drive API v2 dengan
