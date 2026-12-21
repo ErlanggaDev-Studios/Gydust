@@ -190,8 +190,14 @@ jobs:
 
       - name: Build release dan lint
         working-directory: android
+        env:
+          LIBRATAMENTUM_GOOGLE_CLIENT_ID: ${{ secrets.LIBRATAMENTUM_GOOGLE_CLIENT_ID }}
+          LIBRATAMENTUM_GOOGLE_CLIENT_SECRET: ${{ secrets.LIBRATAMENTUM_GOOGLE_CLIENT_SECRET }}
         run: |
           set -o pipefail
+          if [ -z "${LIBRATAMENTUM_GOOGLE_CLIENT_SECRET:-}" ]; then
+            echo "::warning::Secret LIBRATAMENTUM_GOOGLE_CLIENT_SECRET belum diisi; APK jadi, tetapi login Google akan gagal saat tukar token."
+          fi
           chmod +x gradlew
           LOG="$RUNNER_TEMP/gradle.log"
           if ! ./gradlew :app:assembleRelease :app:testReleaseUnitTest :app:lintDebug --no-daemon --stacktrace 2>&1 | tee "$LOG"; then
@@ -237,6 +243,16 @@ jobs:
             echo "::error::APK tidak memuat layar Paket font. Kode font pack tidak ikut terkompilasi."
             exit 1
           fi
+          EXPECTED_CID="$(sed -n 's/^libratamentum.googleClientId=//p' gradle.properties | tr -d '\r')"
+          if [ -z "$EXPECTED_CID" ]; then
+            echo "::error::libratamentum.googleClientId kosong di gradle.properties."
+            exit 1
+          fi
+          if ! unzip -p "$APK" 'classes*.dex' | strings | grep -qF "$EXPECTED_CID"; then
+            echo "::error::Client ID Android ($EXPECTED_CID) tidak ada di dalam APK."
+            exit 1
+          fi
+          echo "Client ID Android ada di APK."
           echo "APK=$FOUND" >> "$GITHUB_ENV"
           echo "APK_VERSION=$FOUND" >> "$GITHUB_ENV"
 

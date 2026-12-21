@@ -175,13 +175,14 @@ object SyncManager {
         migrateLegacyTokens(appContext, store)
         val vault = TokenStore(appContext)
         val clientId = BuildConfig.GOOGLE_CLIENT_ID.trim()
+        val clientSecret = BuildConfig.GOOGLE_CLIENT_SECRET.trim()
         val tokenSource = VaultTokenSource(
             vault = vault,
             refresh = { refreshToken ->
                 OAuth.refresh(
                     provider = OAuthProvider.GOOGLE,
                     clientId = clientId,
-                    clientSecret = "",
+                    clientSecret = clientSecret,
                     refreshToken = refreshToken,
                 )
             },
@@ -309,9 +310,10 @@ object SyncManager {
     /** Ada token Google tersimpan di Android Keystore. */
     fun hasGoogleAccount(context: Context): Boolean = TokenStore(context).read() != null
 
-    /** Login Google tanpa client secret; token disimpan di Android Keystore. */
+    /** Login Google (PKCE loopback, client secret Desktop app bila diisi); token disimpan di Android Keystore. */
     suspend fun connectGoogle(context: Context, store: LibratamentumStore) {
         val clientId = BuildConfig.GOOGLE_CLIENT_ID.trim()
+        val clientSecret = BuildConfig.GOOGLE_CLIENT_SECRET.trim()
         if (clientId.isBlank()) {
             throw SyncException("Client ID Google belum diisi di konfigurasi build (GOOGLE_CLIENT_ID).")
         }
@@ -333,7 +335,7 @@ object SyncManager {
         val tokens = OAuth.exchange(
             provider = OAuthProvider.GOOGLE,
             clientId = clientId,
-            clientSecret = "",
+            clientSecret = clientSecret,
             code = code,
             verifier = verifier,
         )
@@ -400,10 +402,11 @@ object SyncManager {
                 val vault = TokenStore(context)
                 if (vault.read() == null) throw SyncException("Akun Google belum tersambung. Tekan Masuk dengan Google.")
                 val clientId = BuildConfig.GOOGLE_CLIENT_ID.trim()
+                val clientSecret = BuildConfig.GOOGLE_CLIENT_SECRET.trim()
                 val tokenSource = VaultTokenSource(
                     vault = vault,
                     refresh = { refreshToken ->
-                        OAuth.refresh(OAuthProvider.GOOGLE, clientId, "", refreshToken)
+                        OAuth.refresh(OAuthProvider.GOOGLE, clientId, clientSecret, refreshToken)
                     },
                 )
                 val files = DriveFile(NetTransport, tokenSource).readAll()

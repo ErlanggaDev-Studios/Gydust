@@ -25,13 +25,20 @@ if (signingStoreFile != null) {
     }
 }
 
-// Client ID publik OAuth client tipe Desktop app. Kosong secara bawaan; isi lewat
-// gradle.properties `libratamentum.googleClientId=...` atau variabel lingkungan
-// LIBRATAMENTUM_GOOGLE_CLIENT_ID. Jangan pernah menaruh client secret di sini.
-val googleClientId = (project.findProperty("libratamentum.googleClientId") as? String)
-    ?.trim()
-    ?.takeIf { it.isNotEmpty() }
-    ?: System.getenv("LIBRATAMENTUM_GOOGLE_CLIENT_ID")?.trim().orEmpty()
+// OAuth client Google tipe Desktop app. Client ID diisi lewat gradle.properties
+// `libratamentum.googleClientId=...` atau env LIBRATAMENTUM_GOOGLE_CLIENT_ID.
+// Client secret milik app terpasang ikut di APK (diperlukan Google untuk tukar token),
+// tetapi tidak disimpan di repo: isi lewat env LIBRATAMENTUM_GOOGLE_CLIENT_SECRET
+// atau properti Gradle libratamentum.googleClientSecret.
+fun configValue(property: String, env: String): String =
+    (project.findProperty(property) as? String)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: System.getenv(env)?.trim().orEmpty()
+
+fun buildConfigString(value: String): String =
+    "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
+
+val googleClientId = configValue("libratamentum.googleClientId", "LIBRATAMENTUM_GOOGLE_CLIENT_ID")
+val googleClientSecret = configValue("libratamentum.googleClientSecret", "LIBRATAMENTUM_GOOGLE_CLIENT_SECRET")
 
 android {
     namespace = "id.libratamentum.app"
@@ -43,7 +50,8 @@ android {
         targetSdk = 35
         versionCode = 15
         versionName = "1.5.0"
-        buildConfigField("String", "GOOGLE_CLIENT_ID", "\"${googleClientId.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        buildConfigField("String", "GOOGLE_CLIENT_ID", buildConfigString(googleClientId))
+        buildConfigField("String", "GOOGLE_CLIENT_SECRET", buildConfigString(googleClientSecret))
         vectorDrawables.useSupportLibrary = true
     }
 
