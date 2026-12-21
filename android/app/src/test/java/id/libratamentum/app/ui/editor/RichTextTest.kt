@@ -351,13 +351,15 @@ class RichTextTest {
         )
         val next = "$body!"
         val after = spansAfterEdit(body, next, spans, emptySet())
+        // Tanda "!" yang diketik tanpa gaya bold tidak ikut tebal; rentang lama tetap.
         assertEquals(
             listOf(
                 StyleSpan(0, "kalimat 0".length, RichStyle.HEADING),
-                bold(lastStart, next.length),
+                bold(lastStart, body.length),
             ),
             after.sortedWith(compareBy({ it.start }, { it.style.ordinal })),
         )
+        assertEquals(next, body + "!")
     }
 
     @Test
