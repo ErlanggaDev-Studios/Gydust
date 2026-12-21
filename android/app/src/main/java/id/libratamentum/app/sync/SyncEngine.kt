@@ -33,10 +33,12 @@ internal class SyncEngine(
     private val deviceId: String,
     private val store: KeyValueStore = MemoryStore(),
     private val onState: (EngineState) -> Unit = {},
+    private val syncTimeoutMs: Long = SYNC_TIMEOUT_MS,
 ) {
     var state: EngineState = EngineState()
         private set
 
+    private val syncLock = Any()
     private var lastEngineWriteAt = 0L
 
     private fun update(transform: (EngineState) -> EngineState) {
@@ -64,13 +66,21 @@ internal class SyncEngine(
         lastEngineWriteAt = host.now()
     }
 
-    /** Tarik, gabung, lalu dorong. Aman dipanggil berulang. */
+    /**
+     * Tarik, gabung, lalu dorong. Aman dipanggil berulang. Selalu berakhir
+     * dengan `busy = false` (sukses atau gagal) dan punya batas waktu.
+     */
     fun syncNow() {
-        if (state.busy) return
-        update { it.copy(busy = true, message = "Menyinkronkan…", lastError = "") }
+        synchronized(syncLock) {
+            if (state.busy) return
+            update { it.copy(busy = true, message = "Menyinkronkan…", lastError = "") }
+        }
+        val startedAt = host.now()
         try {
+            checkDeadline(startedAt)
             pullFiles()
-            pushWithCas()
+            checkDeadline(startedAt)
+            pushWithCas(startedAt)
             val stamp = host.now()
             store.remove(KEY_PENDING)
             markEngineWrite()
@@ -86,8 +96,17 @@ internal class SyncEngine(
             }
         } catch (error: Exception) {
             val message = messageOf(error)
-            host.updateSync { it.copy(lastError = message) }
+            runCatching { host.updateSync { it.copy(lastError = message) } }
             update { it.copy(busy = false, lastError = message, message = message) }
+        } finally {
+            // Jamin tombol aktif lagi walau terjadi galat tak terduga.
+            if (state.busy) update { it.copy(busy = false) }
+        }
+    }
+
+    private fun checkDeadline(startedAt: Long) {
+        if (host.now() - startedAt > syncTimeoutMs) {
+            throw SyncException("Sinkronisasi melebihi batas waktu. Coba lagi.")
         }
     }
 
@@ -134,8 +153,9 @@ internal class SyncEngine(
         return changed
     }
 
-    private fun pushWithCas() {
+    private fun pushWithCas(startedAt: Long) {
         for (attempt in 1..MAX_CAS_ATTEMPTS) {
+            checkDeadline(startedAt)
             val files = drive.readAll()
             for (file in files) {
                 if (store.get(etagKey(file.id)) == file.etag) continue
@@ -188,6 +208,7 @@ internal class SyncEngine(
 
     internal companion object {
         const val MAX_CAS_ATTEMPTS = 3
+        const val SYNC_TIMEOUT_MS = 45_000L
         const val ENGINE_WRITE_WINDOW_MS = 2_000L
         const val KEY_FALLBACK = "fallback"
         const val KEY_PENDING = "pending"

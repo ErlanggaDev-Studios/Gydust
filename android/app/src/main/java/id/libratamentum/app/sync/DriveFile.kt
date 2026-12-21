@@ -79,14 +79,14 @@ internal class DriveFile(
                 response.code == 412 -> return WriteResult.CONFLICT
                 response.code == 400 || response.code == 405 || response.code == 501 -> return WriteResult.FALLBACK
                 !response.ok -> Net.fail(response, "Unggah ke Google Drive")
-                else -> return WriteResult.OK
+                else -> {
+                    deleteDuplicates(Providers.FILE_NAME, current.id)
+                    return WriteResult.OK
+                }
             }
         }
         val createdId = create(Providers.FILE_NAME, text)
-        // Bersihkan salinan kanonik lain bila ada lebih dari satu.
-        listItems()
-            .filter { it.title == Providers.FILE_NAME && it.id != createdId }
-            .forEach { delete(it.id) }
+        if (createdId.isNotBlank()) deleteDuplicates(Providers.FILE_NAME, createdId)
         return WriteResult.OK
     }
 
@@ -106,14 +106,24 @@ internal class DriveFile(
             when {
                 response.code == 412 -> return WriteResult.CONFLICT
                 !response.ok -> Net.fail(response, "Unggah ke Google Drive")
-                else -> return WriteResult.OK
+                else -> {
+                    deleteDuplicates(title, current.id)
+                    return WriteResult.OK
+                }
             }
         }
         val createdId = create(title, text)
-        listItems()
-            .filter { it.title == title && it.id != createdId }
-            .forEach { delete(it.id) }
+        if (createdId.isNotBlank()) deleteDuplicates(title, createdId)
         return WriteResult.OK
+    }
+
+    /** Sisakan satu berkas untuk judul itu supaya kedua perangkat membaca berkas yang sama. */
+    private fun deleteDuplicates(title: String, keepId: String) {
+        runCatching {
+            listItems()
+                .filter { it.title == title && it.id != keepId }
+                .forEach { delete(it.id) }
+        }
     }
 
     private fun create(title: String, text: String): String {

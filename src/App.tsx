@@ -13,7 +13,7 @@ import {
   pullSync,
   pushSync,
 } from "./lib/sync";
-import { isGoogleConnected, markLocalChange, startEngine } from "./lib/syncEngine";
+import { markLocalChange, startEngine } from "./lib/syncEngine";
 import { toast } from "./lib/toast";
 import { BookView } from "./screens/BookView";
 import { EditorScreen } from "./screens/Editor";
@@ -111,15 +111,12 @@ export default function App() {
   }, [getData, updateSync]);
 
   // Mesin sinkronisasi Google Drive: tarik tiap 8 detik saat tab terlihat, antrean dorong 2 detik.
+  // Mesin selalu dimulai walau tab baru dimuat ulang; token dipulihkan dari
+  // IndexedDB dan sambung ulang senyap dicoba di dalam mesin.
   useEffect(() => {
     if (!settings.sync.enabled || settings.sync.provider !== "drive") return;
-    let cancelled = false;
-    void isGoogleConnected().then((connected) => {
-      if (cancelled || !connected) return;
-      stopEngine.current = startEngine({ getData, applySync, updateSync });
-    });
+    stopEngine.current = startEngine({ getData, applySync, updateSync });
     return () => {
-      cancelled = true;
       stopEngine.current?.();
       stopEngine.current = null;
     };

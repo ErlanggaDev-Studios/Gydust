@@ -258,7 +258,7 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
                                     googleBusy = false
                                     googleConnected = SyncManager.hasGoogleAccount(context)
                                     conflicts = store.conflicts()
-                                    toast("Akun Google diputuskan dan token dicabut.")
+                                    toast("Akun Google diputuskan di perangkat ini.")
                                 }
                             },
                             enabled = !googleBusy,

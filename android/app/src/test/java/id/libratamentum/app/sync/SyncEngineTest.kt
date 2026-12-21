@@ -282,6 +282,49 @@ class SyncEngineTest {
     }
 
     @Test
+    fun `syncNow melebihi batas waktu gagal dengan pesan dan busy kembali false`() {
+        val drive = FakeDrive()
+        val host = RealHost(json, data(chapter("c1", "lokal", 20L)))
+        val transport = transport(drive) { _, _, _ ->
+            host.clock += 60_000L
+            null
+        }
+        val engine = engine(drive, host, transport = transport)
+        engine.syncNow()
+        assertFalse(engine.state.busy)
+        assertTrue(engine.state.lastError.contains("batas waktu"))
+        assertTrue(engine.state.pending || !engine.state.busy)
+    }
+
+    @Test
+    fun `busy kembali false walau terjadi galat tak terduga`() {
+        val drive = FakeDrive()
+        val host = object : EngineHost {
+            override fun exportJson(): String = throw AssertionError("boom")
+            override fun applySyncJson(text: String): MergeReport = throw AssertionError("boom")
+            override fun updateSync(patch: (SyncSettings) -> SyncSettings) = Unit
+            override fun now(): Long = 10_000L
+        }
+        val source = VaultTokenSource(
+            FakeVault(OAuthTokens("akses", "segar", Long.MAX_VALUE)),
+            { throw SyncException("tidak perlu refresh") },
+            clock = { 1_000L },
+        )
+        val engine = SyncEngine(
+            host = host,
+            drive = DriveFile(transport(drive), source),
+            deviceId = "dev1",
+            store = MemoryStore(),
+        )
+        try {
+            engine.syncNow()
+        } catch (_: AssertionError) {
+            // Galat tak terduga boleh naik, tetapi kunci busy harus sudah dilepas.
+        }
+        assertFalse(engine.state.busy)
+    }
+
+    @Test
     fun `revoke memanggil endpoint Google dan token kosong diabaikan`() {
         var seen = ""
         val transport = HttpTransport { method, url, _, _ ->
