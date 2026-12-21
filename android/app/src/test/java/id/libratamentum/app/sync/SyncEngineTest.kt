@@ -236,14 +236,14 @@ class SyncEngineTest {
     fun `401 memicu refresh token lalu mengulang`() {
         val drive = FakeDrive()
         drive.files += FakeDrive.File("f1", Providers.FILE_NAME, "etag-1", jsonOf(data(chapter("c1", "jauh", 40L))))
-        val vault = FakeVault(OAuthTokens("lama", "segar", 50_000L))
+        val vault = FakeVault(OAuthTokens("lama", "segar", 1_000_000L))
         var refreshes = 0
         val source = VaultTokenSource(
             vault = vault,
             refresh = { refreshToken ->
                 refreshes += 1
                 assertEquals("segar", refreshToken)
-                OAuthTokens("baru", "segar2", 60_000L)
+                OAuthTokens("baru", "segar2", 2_000_000L)
             },
             clock = { 1_000L },
         )
