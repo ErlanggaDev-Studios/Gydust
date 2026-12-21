@@ -262,5 +262,5 @@ Web sekarang memakai model data skema 2 yang sama dengan Android 1.4.1+, disimpa
 | `src/lib/backup.ts` | `exportJson` ikut mengosongkan `clientId` selain token dan rahasia; batas: ekspor. |
 | `src/lib/backup.test.ts`, `src/lib/syncEngine.test.ts` | Baru. 22 test Vitest: merge per bab, konflik, tombstone, setelan portabel, ekspor tanpa token, PKCE tanpa secret, state OAuth salah, izin dibatalkan, putuskan akun revoke, CAS 412 diulang, offline lalu online, 401 refresh, polling berhenti saat tab tersembunyi; batas: test unit. |
 | `package.json`, `package-lock.json` | Versi 1.5.0, devDependency `vitest`, skrip `test`; batas: metadata dan test runner. |
-| `src/screens/Settings.tsx`, `src/components/Shell.tsx`, `android/.../SettingsScreen.kt` | Teks versi menjadi 1.5.0; batas: teks tampilan. |
+| `src/screens/Settings.tsx`, `src/components/Shell.tsx`, `android/.../SettingsScreen.kt`, `android/.../SettingsMoreSection.kt` | Teks versi menjadi 1.5.0; kartu Sinkronisasi menampilkan status "Tersambung ke Google Drive" untuk penyedia drive; batas: teks tampilan. |
 | `RULE.md` | Aturan sinkronisasi Google Drive 1.5.0 (scope `drive.appdata`, PKCE tanpa secret, token Keystore/IndexedDB, konfigurasi Client ID); batas: dokumentasi. |
