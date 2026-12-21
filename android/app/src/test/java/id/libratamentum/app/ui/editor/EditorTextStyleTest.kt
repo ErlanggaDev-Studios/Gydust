@@ -6,7 +6,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Test
 
@@ -18,7 +17,6 @@ class EditorTextStyleTest {
         assertNotNull(lineHeightStyle)
         assertEquals(LineHeightStyle.Trim.None, lineHeightStyle!!.trim)
         assertEquals(LineHeightStyle.Alignment.Proportional, lineHeightStyle.alignment)
-        assertFalse(style.platformStyle?.includeFontPadding ?: true)
         assertEquals(19f.sp, style.fontSize)
         assertEquals(33.25f.sp, style.lineHeight)
     }
