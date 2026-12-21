@@ -25,7 +25,7 @@ import {
   TOMBSTONE_TTL_MILLIS,
 } from "./defaults";
 import { markdownToRich } from "./richtext";
-import { uid } from "./text";
+import { countWords, uid } from "./text";
 
 type Raw = Record<string, unknown>;
 
@@ -479,19 +479,87 @@ function mergePortableSettings(local: Settings, remote: Settings): Settings {
   };
 }
 
+/** Selisih waktu ubah yang masih dianggap tipis; di bawah ini jumlah kata ikut menentukan. */
+const WORD_TIE_WINDOW_MILLIS = 60_000;
+
+function sameSpans(a: StyleSpan[], b: StyleSpan[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every(
+    (span, index) =>
+      span.start === b[index].start && span.end === b[index].end && span.style === b[index].style,
+  );
+}
+
+/** Isi bab sama, tanpa melihat cap waktu ubah. Dipakai untuk tahu sisi mana yang mengubah. */
+function sameChapterContent(a: Chapter, b: Chapter): boolean {
+  return (
+    a.title === b.title &&
+    a.body === b.body &&
+    a.bookId === b.bookId &&
+    a.volumeId === b.volumeId &&
+    a.deletedAt === b.deletedAt &&
+    sameSpans(a.spans, b.spans)
+  );
+}
+
+function isBlankBody(chapter: Chapter): boolean {
+  return chapter.body.trim().length === 0;
+}
+
+/** Waktu ubah terbaru menang; bila selisihnya di bawah 1 menit, jumlah kata lebih banyak menang. */
+function chapterByTime(local: Chapter, remote: Chapter): Chapter {
+  const gap = Math.abs(local.updatedAt - remote.updatedAt);
+  if (gap < WORD_TIE_WINDOW_MILLIS) {
+    const localWords = countWords(local.body);
+    const remoteWords = countWords(remote.body);
+    if (localWords !== remoteWords) return remoteWords > localWords ? remote : local;
+  }
+  return remote.updatedAt > local.updatedAt ? remote : local;
+}
+
+interface ChapterChoice {
+  winner: Chapter;
+  conflict: boolean;
+}
+
 /**
- * Dua sisi mengubah bab yang sama sejak sync terakhir: isi atau judul berbeda dan
- * waktu ubah berbeda. Perubahan sampah (`deletedAt`) tidak dihitung konflik.
+ * Pilih versi bab dan tentukan apakah ini konflik.
+ *
+ * 1. Isi sama: ambil cap waktu terbaru, bukan konflik.
+ * 2. Salah satu di sampah: bukan konflik.
+ * 3. Satu sisi kosong/bawaan: versi yang terisi menang, bukan konflik.
+ * 4. Bila ada data dasar sync terakhir dan hanya satu sisi berubah: versi yang berubah menang.
+ * 5. Bila keduanya berubah: waktu ubah terbaru menang, kecuali selisihnya di bawah
+ *    1 menit → jumlah kata lebih banyak yang menang. Versi kalah menjadi riwayat `konflik`.
  */
-function chapterConflict(a: Chapter, b: Chapter): boolean {
-  if (a.updatedAt === b.updatedAt) return false;
-  if (a.deletedAt !== null || b.deletedAt !== null) return false;
-  if (a.body !== b.body || a.title !== b.title) return true;
-  if (a.spans.length !== b.spans.length) return true;
-  return a.spans.some((span, index) => {
-    const other = b.spans[index];
-    return span.start !== other.start || span.end !== other.end || span.style !== other.style;
-  });
+function chooseChapter(local: Chapter, remote: Chapter, base: Chapter | undefined): ChapterChoice {
+  if (sameChapterContent(local, remote)) {
+    return { winner: chapterByTime(local, remote), conflict: false };
+  }
+  if (local.deletedAt !== null || remote.deletedAt !== null) {
+    return { winner: remote.updatedAt > local.updatedAt ? remote : local, conflict: false };
+  }
+  const localBlank = isBlankBody(local);
+  const remoteBlank = isBlankBody(remote);
+  if (localBlank || remoteBlank) {
+    if (localBlank && remoteBlank) {
+      return { winner: chapterByTime(local, remote), conflict: false };
+    }
+    return { winner: localBlank ? remote : local, conflict: false };
+  }
+  if (base) {
+    const localChanged = !sameChapterContent(local, base);
+    const remoteChanged = !sameChapterContent(remote, base);
+    if (localChanged !== remoteChanged) {
+      return { winner: remoteChanged ? remote : local, conflict: false };
+    }
+  }
+  return { winner: chapterByTime(local, remote), conflict: !sameText(local, remote) };
+}
+
+/** Teks dan judul bab sama; perbedaan hanya pindah bagian atau urutan bukan konflik isi. */
+function sameText(a: Chapter, b: Chapter): boolean {
+  return a.title === b.title && a.body === b.body && sameSpans(a.spans, b.spans);
 }
 
 /** Hasil gabung beserta daftar konflik yang belum ditutup. */
@@ -499,6 +567,7 @@ export function mergeDataWithConflicts(
   local: AppData,
   remote: AppData,
   now: number = Date.now(),
+  base: AppData | null = null,
 ): { data: AppData; conflicts: string[] } {
   const tombstones = mergeTombstones(local.tombstones ?? [], remote.tombstones ?? [], now);
   const bookStones = new Map(tombstones.filter((item) => item.kind === "book").map((item) => [item.id, item]));
@@ -518,6 +587,8 @@ export function mergeDataWithConflicts(
 
   const chapterMap = new Map<string, Chapter>();
   for (const chapter of local.chapters) chapterMap.set(chapter.id, chapter);
+  const baseChapters = new Map<string, Chapter>();
+  for (const chapter of base?.chapters ?? []) baseChapters.set(chapter.id, chapter);
   const conflictSnapshots: Snapshot[] = [];
   for (const incoming of remote.chapters) {
     const current = chapterMap.get(incoming.id);
@@ -525,9 +596,9 @@ export function mergeDataWithConflicts(
       chapterMap.set(incoming.id, incoming);
       continue;
     }
-    const winner = incoming.updatedAt > current.updatedAt ? incoming : current;
+    const { winner, conflict } = chooseChapter(current, incoming, baseChapters.get(incoming.id));
     chapterMap.set(incoming.id, winner);
-    if (chapterConflict(current, incoming)) {
+    if (conflict) {
       const loser = winner === current ? incoming : current;
       conflictSnapshots.push({
         id: `konflik-${incoming.id}-${loser.updatedAt}`,
@@ -585,8 +656,8 @@ export function mergeDataWithConflicts(
   return { data, conflicts: conflictSnapshots.map((item) => item.id) };
 }
 
-export function mergeData(local: AppData, remote: AppData): AppData {
-  return mergeDataWithConflicts(local, remote).data;
+export function mergeData(local: AppData, remote: AppData, base: AppData | null = null): AppData {
+  return mergeDataWithConflicts(local, remote, Date.now(), base).data;
 }
 
 export function mergeReport(before: AppData, after: AppData): MergeReport {

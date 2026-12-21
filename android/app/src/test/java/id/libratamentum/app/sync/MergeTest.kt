@@ -204,6 +204,113 @@ class MergeTest {
     }
 
     @Test
+    fun `books and chapters that exist on one side are always merged`() {
+        val local = AppData(
+            books = listOf(book("b1")),
+            chapters = listOf(chapter("c1", body = "novel A", bookId = "b1", updatedAt = 10)),
+        )
+        val remote = AppData(
+            books = listOf(book("b2")),
+            chapters = listOf(chapter("c2", body = "novel B", bookId = "b2", updatedAt = 10)),
+        )
+        val (merged, conflicts) = Merge.mergeWith(local, remote, 100)
+        assertEquals(listOf("b1", "b2"), merged.books.map { it.id }.sorted())
+        assertEquals(listOf("c1", "c2"), merged.chapters.map { it.id }.sorted())
+        assertTrue(conflicts.isEmpty())
+    }
+
+    @Test
+    fun `blank chapter loses to filled chapter without conflict`() {
+        val local = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "   ", updatedAt = 30)))
+        val remote = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "isi bab", updatedAt = 10)))
+        val (merged, conflicts) = Merge.mergeWith(local, remote, 100)
+        assertEquals("isi bab", merged.chapters.single().body)
+        assertTrue(conflicts.isEmpty())
+    }
+
+    @Test
+    fun `blank remote chapter does not beat filled local chapter`() {
+        val local = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "isi bab", updatedAt = 10)))
+        val remote = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "", updatedAt = 30)))
+        val (merged, conflicts) = Merge.mergeWith(local, remote, 100)
+        assertEquals("isi bab", merged.chapters.single().body)
+        assertTrue(conflicts.isEmpty())
+    }
+
+    @Test
+    fun `side unchanged since last sync does not cause conflict`() {
+        val base = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "awal", updatedAt = 10)))
+        val local = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "awal", updatedAt = 10)))
+        val remote = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "diubah remote", updatedAt = 20)))
+        val (merged, conflicts) = Merge.mergeWith(local, remote, 100, base)
+        assertEquals("diubah remote", merged.chapters.single().body)
+        assertTrue(conflicts.isEmpty())
+    }
+
+    @Test
+    fun `changed local side wins when remote is unchanged`() {
+        val base = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "awal", updatedAt = 10)))
+        val local = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "diubah lokal", updatedAt = 20)))
+        val remote = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "awal", updatedAt = 10)))
+        val (merged, conflicts) = Merge.mergeWith(local, remote, 100, base)
+        assertEquals("diubah lokal", merged.chapters.single().body)
+        assertTrue(conflicts.isEmpty())
+    }
+
+    @Test
+    fun `both sides changed keeps newest and stores conflict snapshot`() {
+        val base = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "awal", updatedAt = 10)))
+        val local = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "ubah lokal", updatedAt = 20)))
+        val remote = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "ubah remote", updatedAt = 30)))
+        val (merged, conflicts) = Merge.mergeWith(local, remote, 100, base)
+        assertEquals("ubah remote", merged.chapters.single().body)
+        assertEquals(listOf("konflik-c1-20"), conflicts)
+        assertEquals("ubah lokal", merged.snapshots.single { it.id == "konflik-c1-20" }.body)
+    }
+
+    @Test
+    fun `word count decides when update stamps are less than a minute apart`() {
+        val local = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "pendek", updatedAt = 30_000)))
+        val remote = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "lebih panjang teksnya", updatedAt = 10_000)))
+        val (merged, conflicts) = Merge.mergeWith(local, remote, 100_000)
+        assertEquals("lebih panjang teksnya", merged.chapters.single().body)
+        assertEquals(listOf("konflik-c1-30000"), conflicts)
+        assertEquals("pendek", merged.snapshots.single { it.id == "konflik-c1-30000" }.body)
+    }
+
+    @Test
+    fun `newest stamp wins when stamps are more than a minute apart even if shorter`() {
+        val local = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "pendek", updatedAt = 100_000)))
+        val remote = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "lebih panjang teksnya", updatedAt = 10_000)))
+        val merged = Merge.merge(local, remote)
+        assertEquals("pendek", merged.chapters.single().body)
+    }
+
+    @Test
+    fun `same stamp uses word count then local`() {
+        val local = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "dua kata", updatedAt = 20)))
+        val remote = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "tiga kata lagi", updatedAt = 20)))
+        assertEquals("tiga kata lagi", Merge.merge(local, remote).chapters.single().body)
+        val same = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "teks lokal", updatedAt = 20)))
+        val other = AppData(books = listOf(book()), chapters = listOf(chapter("c1", body = "teks jauh", updatedAt = 20)))
+        assertEquals("teks lokal", Merge.merge(same, other).chapters.single().body)
+    }
+
+    @Test
+    fun `book metadata uses newest updated stamp`() {
+        val local = AppData(
+            books = listOf(book(updatedAt = 10).copy(title = "Judul lama", cover = 0, author = "Lama")),
+        )
+        val remote = AppData(
+            books = listOf(book(updatedAt = 30).copy(title = "Judul baru", cover = 2, author = "Baru")),
+        )
+        val merged = Merge.merge(local, remote)
+        assertEquals("Judul baru", merged.books.single().title)
+        assertEquals(2, merged.books.single().cover)
+        assertEquals("Baru", merged.books.single().author)
+    }
+
+    @Test
     fun `last opened chapter survives when it still exists`() {
         val local = AppData(
             books = listOf(book()),

@@ -164,6 +164,102 @@ describe("konflik", () => {
   });
 });
 
+describe("aturan gabung bab dan buku", () => {
+  it("buku dan bab yang hanya ada di satu sisi selalu digabung", () => {
+    const local = data({ books: [book("b1")], chapters: [chapter("c1", "novel A", 10)] });
+    const remote = data({
+      books: [book("b2")],
+      chapters: [chapter("c2", "novel B", 10, { bookId: "b2" })],
+    });
+    const { data: merged, conflicts } = mergeDataWithConflicts(local, remote, 100);
+    expect(merged.books.map((item) => item.id).sort()).toEqual(["b1", "b2"]);
+    expect(merged.chapters.map((item) => item.id).sort()).toEqual(["c1", "c2"]);
+    expect(conflicts).toEqual([]);
+  });
+
+  it("bab kosong kalah dari bab terisi tanpa konflik walau lebih baru", () => {
+    const local = data({ chapters: [chapter("c1", "   ", 30)] });
+    const remote = data({ chapters: [chapter("c1", "isi bab", 10)] });
+    const { data: merged, conflicts } = mergeDataWithConflicts(local, remote, 100);
+    expect(merged.chapters[0].body).toBe("isi bab");
+    expect(conflicts).toEqual([]);
+  });
+
+  it("bab kosong di remote tidak mengalahkan bab terisi di lokal", () => {
+    const local = data({ chapters: [chapter("c1", "isi bab", 10)] });
+    const remote = data({ chapters: [chapter("c1", "", 30)] });
+    const { data: merged, conflicts } = mergeDataWithConflicts(local, remote, 100);
+    expect(merged.chapters[0].body).toBe("isi bab");
+    expect(conflicts).toEqual([]);
+  });
+
+  it("satu sisi tidak berubah sejak sync terakhir: versi yang berubah menang tanpa konflik", () => {
+    const base = data({ chapters: [chapter("c1", "awal", 10)] });
+    const local = data({ chapters: [chapter("c1", "awal", 10)] });
+    const remote = data({ chapters: [chapter("c1", "diubah remote", 20)] });
+    const { data: merged, conflicts } = mergeDataWithConflicts(local, remote, 100, base);
+    expect(merged.chapters[0].body).toBe("diubah remote");
+    expect(conflicts).toEqual([]);
+  });
+
+  it("sisi lokal yang berubah menang bila remote tidak berubah", () => {
+    const base = data({ chapters: [chapter("c1", "awal", 10)] });
+    const local = data({ chapters: [chapter("c1", "diubah lokal", 20)] });
+    const remote = data({ chapters: [chapter("c1", "awal", 10)] });
+    const { data: merged, conflicts } = mergeDataWithConflicts(local, remote, 100, base);
+    expect(merged.chapters[0].body).toBe("diubah lokal");
+    expect(conflicts).toEqual([]);
+  });
+
+  it("kedua sisi berubah: waktu terbaru menang, versi kalah jadi riwayat konflik", () => {
+    const base = data({ chapters: [chapter("c1", "awal", 10)] });
+    const local = data({ chapters: [chapter("c1", "ubah lokal", 20)] });
+    const remote = data({ chapters: [chapter("c1", "ubah remote", 30)] });
+    const { data: merged, conflicts } = mergeDataWithConflicts(local, remote, 100, base);
+    expect(merged.chapters[0].body).toBe("ubah remote");
+    expect(conflicts).toEqual(["konflik-c1-20"]);
+    expect(merged.snapshots.find((item) => item.id === "konflik-c1-20")?.body).toBe("ubah lokal");
+  });
+
+  it("selisih di bawah 1 menit: jumlah kata lebih banyak menentukan", () => {
+    const local = data({ chapters: [chapter("c1", "pendek", 30_000)] });
+    const remote = data({ chapters: [chapter("c1", "lebih panjang teksnya", 10_000)] });
+    const { data: merged, conflicts } = mergeDataWithConflicts(local, remote, 100_000);
+    expect(merged.chapters[0].body).toBe("lebih panjang teksnya");
+    expect(conflicts).toEqual(["konflik-c1-30000"]);
+    expect(merged.snapshots.find((item) => item.id === "konflik-c1-30000")?.body).toBe("pendek");
+  });
+
+  it("selisih lebih dari 1 menit: waktu terbaru menang walau teksnya lebih pendek", () => {
+    const local = data({ chapters: [chapter("c1", "pendek", 100_000)] });
+    const remote = data({ chapters: [chapter("c1", "lebih panjang teksnya", 10_000)] });
+    const { data: merged } = mergeDataWithConflicts(local, remote, 200_000);
+    expect(merged.chapters[0].body).toBe("pendek");
+  });
+
+  it("waktu sama persis: jumlah kata menentukan, lalu lokal bila sama", () => {
+    const local = data({ chapters: [chapter("c1", "dua kata", 20)] });
+    const remote = data({ chapters: [chapter("c1", "tiga kata lagi", 20)] });
+    expect(mergeDataWithConflicts(local, remote, 100).data.chapters[0].body).toBe("tiga kata lagi");
+    const same = data({ chapters: [chapter("c1", "teks lokal", 20)] });
+    const other = data({ chapters: [chapter("c1", "teks jauh", 20)] });
+    expect(mergeDataWithConflicts(same, other, 100).data.chapters[0].body).toBe("teks lokal");
+  });
+
+  it("metadata buku memakai versi yang terakhir diubah", () => {
+    const local = data({
+      books: [{ ...book("b1", 10), title: "Judul lama", cover: 0, author: "Lama" }],
+    });
+    const remote = data({
+      books: [{ ...book("b1", 30), title: "Judul baru", cover: 2, author: "Baru" }],
+    });
+    const { data: merged } = mergeDataWithConflicts(local, remote, 100);
+    expect(merged.books[0].title).toBe("Judul baru");
+    expect(merged.books[0].cover).toBe(2);
+    expect(merged.books[0].author).toBe("Baru");
+  });
+});
+
 describe("tombstone", () => {
   it("tombstone bab lebih baru menyembunyikan bab", () => {
     const local = data({ chapters: [chapter("c1", "baru", 40)] });
