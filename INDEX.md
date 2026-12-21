@@ -299,6 +299,19 @@ Penyebab: `SyncScreen.loginGoogle` memanggil `SyncManager.connectGoogle` dari sc
 | `android/app/src/test/java/id/libratamentum/app/sync/OAuthTest.kt` | Test loopback nyata: listen sebelum browser, halaman sukses dan kode, halaman galat + `error_description`, permintaan tanpa kode diabaikan, timeout, port terpakai, state salah, parsing `error`/`error_description` tanpa token; batas: unit test JVM. |
 | `RULE.md`, `INDEX.md` | Aturan dan peta diperbarui untuk login loopback di thread latar; batas: dokumentasi. |
 
+### Revisi rilis 1.5.0: aturan gabung konflik sinkronisasi (web + Android)
+
+Penyebab: penggabungan lama menganggap setiap perbedaan bab sebagai konflik dan memilih versi dengan `updatedAt` terbaru saja. Bab kosong bisa mengalahkan bab terisi, satu sisi yang tidak berubah ikut dianggap konflik, dan jumlah kata tidak dipakai saat waktu ubah hampir sama.
+
+| File | Ringkasan dan batas |
+|---|---|
+| `src/lib/backup.ts` | `mergeDataWithConflicts(local, remote, now, base)` dan `mergeData` menerima data dasar opsional; `chooseChapter` menerapkan urutan: isi sama → bukan konflik, salah satu di sampah → bukan konflik, satu sisi kosong → versi terisi menang tanpa konflik, hanya satu sisi berubah dari `base` → versi itu menang tanpa konflik, selain itu waktu ubah terbaru menang dan versi kalah menjadi snapshot `konflik`; `chapterByTime` memakai jumlah kata lebih banyak bila selisih waktu di bawah 1 menit lalu waktu lalu lokal; metadata buku tetap memakai `updatedAt` terbaru dan bagian digabung; batas: logika gabung data saja, tanpa jaringan. |
+| `src/lib/store.tsx` | `SYNC_BASE_KEY` `libratamentum.syncbase` menyimpan keadaan cloud terakhir yang dibaca (`exportJson(remote)` di `applySync`, tanpa token/rahasia), dipakai sebagai `base` saat gabung berikutnya; batas: data dasar lokal saja, tidak ikut ekspor/sinkron. |
+| `android/.../sync/Merge.kt` | Logika sama dengan web: `mergeWith(local, remote, now, base)` dan `merge(local, remote, base)`, `chooseChapter`, `chapterByTime` (jendela 1 menit, `Text.wordCount`), metadata buku `updatedAt` terbaru; batas: logika gabung murni. |
+| `android/.../data/StoreBackup.kt` | `readSyncBase`/`writeSyncBase` menyimpan keadaan cloud terakhir di `libratamentum-syncbase.json` (disaring `sanitizeForExport`) dan meneruskannya ke `Merge.mergeWith` di `applySyncJson`; batas: data dasar lokal saja, tidak ikut ekspor/sinkron. |
+| `src/lib/backup.test.ts`, `android/app/src/test/java/id/libratamentum/app/sync/MergeTest.kt` | Test aturan: buku/bab satu sisi digabung, bab kosong kalah tanpa konflik, satu sisi tidak berubah dari data dasar bukan konflik, dua sisi berubah → waktu terbaru menang + riwayat konflik, selisih di bawah 1 menit → jumlah kata menentukan, selisih lebih dari 1 menit → waktu terbaru menang, metadata buku terbaru menang; batas: unit test. |
+| `RULE.md`, `INDEX.md` | Aturan gabung sinkronisasi dan peta file diperbarui; batas: dokumentasi. |
+
 ### Revisi rilis 1.5.0: login Google Android dengan akun yang sudah punya izin
 
 Penyebab: `OAuthProvider.GOOGLE` memaksa `prompt=consent` setiap login. Bila akun sudah pernah memberi izin (misalnya lewat web), Google menampilkan halaman persetujuan ulang "Libratamentum sudah memiliki beberapa akses" yang di peramban ponsel bisa macet dengan tombol redup dan tidak pernah redirect. Halaman juga tidak punya jalan kembali ke aplikasi.

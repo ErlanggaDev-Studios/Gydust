@@ -31,6 +31,7 @@ import type {
 import { MAX_SNAPSHOTS, STORAGE_KEY, emptyData } from "./defaults";
 import {
   cloneData,
+  exportJson,
   mergeDataWithConflicts,
   mergeReport,
   parseBackup,
@@ -122,6 +123,26 @@ export interface WebConflict {
 }
 
 const CONFLICTS_KEY = "libratamentum.konflik";
+/** Data dasar sinkron terakhir: salinan berkas cloud saat terakhir dibaca, hanya di perangkat ini. */
+const SYNC_BASE_KEY = "libratamentum.syncbase";
+
+function loadSyncBase(): AppData | null {
+  try {
+    const raw = window.localStorage.getItem(SYNC_BASE_KEY);
+    if (!raw) return null;
+    return parseBackup(raw);
+  } catch {
+    return null;
+  }
+}
+
+function saveSyncBase(data: AppData): void {
+  try {
+    window.localStorage.setItem(SYNC_BASE_KEY, exportJson(data));
+  } catch {
+    // Abaikan: data dasar hanya membantu aturan gabung, bukan data naskah.
+  }
+}
 
 function loadConflicts(): WebConflict[] {
   try {
@@ -888,8 +909,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     (text: string): MergeReport => {
       const remote = parseBackup(text);
       const local = dataRef.current;
-      const { data: merged, conflicts: found } = mergeDataWithConflicts(local, remote);
+      const base = loadSyncBase();
+      const { data: merged, conflicts: found } = mergeDataWithConflicts(local, remote, Date.now(), base);
       const report = mergeReport(local, merged);
+      // Simpan keadaan cloud yang baru dibaca sebagai data dasar untuk gabung berikutnya.
+      saveSyncBase(remote);
       if (report.changed || found.length > 0) {
         saveNow(merged);
         commit(merged);

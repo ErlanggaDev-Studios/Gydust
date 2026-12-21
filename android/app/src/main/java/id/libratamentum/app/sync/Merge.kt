@@ -6,9 +6,12 @@ import id.libratamentum.app.data.Chapter
 import id.libratamentum.app.data.DayStat
 import id.libratamentum.app.data.Settings
 import id.libratamentum.app.data.Snapshot
+import id.libratamentum.app.data.StyleSpan
 import id.libratamentum.app.data.TOMBSTONE_TTL_MILLIS
 import id.libratamentum.app.data.Tombstone
 import id.libratamentum.app.data.Volume
+import id.libratamentum.app.util.Text
+import kotlin.math.abs
 
 /** Ringkasan hasil penggabungan, untuk pesan di layar. */
 data class MergeReport(
@@ -37,9 +40,13 @@ data class MergeReport(
  * Gabungkan dua isi pustaka tanpa menghapus tulisan.
  *
  * Aturan:
- * - Buku, bab, dan versi riwayat digabung menurut `id`.
- * - Untuk id yang sama, data dengan `updatedAt` lebih baru menang. Bila sama,
- *   data lokal dipertahankan supaya hasilnya tetap sama setiap kali dijalankan.
+ * - Buku, bab, dan versi riwayat yang hanya ada di satu sisi selalu ikut digabung.
+ * - Bab yang kosong kalah dari bab yang terisi, tanpa konflik.
+ * - Bila ada [base] (keadaan cloud saat terakhir dibaca) dan hanya satu sisi yang
+ *   mengubah bab, versi yang berubah menang, tanpa konflik.
+ * - Bila kedua sisi mengubah bab yang sama, waktu ubah terbaru menang; bila selisihnya
+ *   di bawah 1 menit, jumlah kata lebih banyak menang (lalu waktu, lalu lokal).
+ * - Metadata buku (judul, sampul, dan lainnya) memakai `updatedAt` terbaru; bagian digabung.
  * - Bab yang bukunya tidak ada dibuang, dan bagian yang hilang menjadi `null`.
  * - Statistik harian memakai angka terbesar, bukan jumlah, agar sinkronisasi
  *   berulang tidak menggandakan hitungan.
@@ -50,17 +57,25 @@ data class MergeReport(
 object Merge {
     private const val MAX_SNAPSHOTS = 40
     private const val SCHEMA = 2
+    /** Selisih waktu ubah yang masih dianggap tipis; di bawah ini jumlah kata ikut menentukan. */
+    private const val WORD_TIE_WINDOW_MILLIS = 60_000L
 
-    fun merge(local: AppData, remote: AppData): AppData = mergeWith(local, remote, System.currentTimeMillis()).first
+    fun merge(local: AppData, remote: AppData, base: AppData? = null): AppData =
+        mergeWith(local, remote, System.currentTimeMillis(), base).first
 
     /**
      * Gabungkan dua isi pustaka dan catat konflik bab.
      *
-     * Konflik terjadi bila bab yang sama diubah di dua sisi sejak sync terakhir.
-     * Versi yang kalah disimpan sebagai snapshot `konflik` dan id-nya dikembalikan
-     * di daftar kedua. Hasil merge selalu sama dengan [merge].
+     * Konflik terjadi bila bab yang sama benar-benar diubah di dua sisi. Versi yang
+     * kalah disimpan sebagai snapshot `konflik` dan id-nya dikembalikan di daftar kedua.
+     * Hasil merge selalu sama dengan [merge].
      */
-    fun mergeWith(local: AppData, remote: AppData, now: Long): Pair<AppData, List<String>> {
+    fun mergeWith(
+        local: AppData,
+        remote: AppData,
+        now: Long,
+        base: AppData? = null,
+    ): Pair<AppData, List<String>> {
         val tombstones = mergeTombstones(local.tombstones, remote.tombstones, now)
         val bookStones = tombstones.filter { it.kind == "book" }.associateBy { it.id }
         val chapterStones = tombstones.filter { it.kind == "chapter" }.associateBy { it.id }
@@ -75,7 +90,7 @@ object Merge {
 
         val conflicts = mutableListOf<String>()
         val conflictSnapshots = mutableListOf<Snapshot>()
-        val chapters = mergeChapters(local.chapters, remote.chapters, conflictSnapshots)
+        val chapters = mergeChapters(local.chapters, remote.chapters, base?.chapters, conflictSnapshots)
             .filter { it.bookId in bookIds }
             .filter { chapter -> chapter.id !in bookStoneHidden }
             .filter { chapter ->
@@ -185,19 +200,22 @@ object Merge {
     private fun mergeChapters(
         local: List<Chapter>,
         remote: List<Chapter>,
+        base: List<Chapter>?,
         conflicts: MutableList<Snapshot>,
     ): List<Chapter> {
         val merged = LinkedHashMap<String, Chapter>()
         local.forEach { merged[it.id] = it }
+        val baseById = base?.associateBy { it.id }.orEmpty()
         remote.forEach { incoming ->
             val current = merged[incoming.id]
             if (current == null) {
                 merged[incoming.id] = incoming
                 return@forEach
             }
-            val winner = newest(current, incoming)
+            val choice = chooseChapter(current, incoming, baseById[incoming.id])
+            val winner = choice.winner
             merged[incoming.id] = winner
-            if (isConflict(current, incoming)) {
+            if (choice.conflict) {
                 val loser = if (winner === current) incoming else current
                 if (conflicts.none { it.chapterId == incoming.id }) {
                     conflicts += Snapshot(
@@ -215,21 +233,73 @@ object Merge {
         return merged.values.toList()
     }
 
-    /**
-     * Dua sisi mengubah bab yang sama sejak sync terakhir: isi atau judul berbeda dan
-     * waktu ubah berbeda. Perubahan yang hanya pada `deletedAt` (masuk/pulih dari
-     * sampah) dan bab yang baru dihapus di sampah tidak dihitung konflik.
-     */
-    private fun isConflict(a: Chapter, b: Chapter): Boolean {
-        if (a.updatedAt == b.updatedAt) return false
-        if (a.deletedAt != null || b.deletedAt != null) return false
-        return a.body != b.body || a.title != b.title || a.spans != b.spans
+    private data class ChapterChoice(val winner: Chapter, val conflict: Boolean)
+
+    private fun sameSpans(a: List<StyleSpan>, b: List<StyleSpan>): Boolean =
+        a.size == b.size && a.indices.all { index ->
+            val span = a[index]
+            val other = b[index]
+            span.start == other.start && span.end == other.end && span.style == other.style
+        }
+
+    /** Isi bab sama, tanpa melihat cap waktu ubah. Dipakai untuk tahu sisi mana yang mengubah. */
+    private fun sameChapterContent(a: Chapter, b: Chapter): Boolean =
+        a.title == b.title && a.body == b.body && a.bookId == b.bookId &&
+            a.volumeId == b.volumeId && a.deletedAt == b.deletedAt && sameSpans(a.spans, b.spans)
+
+    private fun isBlankBody(chapter: Chapter): Boolean = chapter.body.isBlank()
+
+    /** Waktu ubah terbaru menang; bila selisihnya di bawah 1 menit, jumlah kata lebih banyak menang. */
+    private fun chapterByTime(local: Chapter, remote: Chapter): Chapter {
+        val gap = abs(local.updatedAt - remote.updatedAt)
+        if (gap < WORD_TIE_WINDOW_MILLIS) {
+            val localWords = Text.wordCount(local.body)
+            val remoteWords = Text.wordCount(remote.body)
+            if (localWords != remoteWords) return if (remoteWords > localWords) remote else local
+        }
+        return if (remote.updatedAt > local.updatedAt) remote else local
     }
 
-    private fun nowStamp(vararg stamps: Long): Long = stamps.maxOrNull() ?: 0L
+    /**
+     * 1. Isi sama: ambil cap waktu terbaru, bukan konflik.
+     * 2. Salah satu di sampah: bukan konflik.
+     * 3. Satu sisi kosong/bawaan: versi yang terisi menang, bukan konflik.
+     * 4. Bila ada data dasar dan hanya satu sisi berubah: versi yang berubah menang.
+     * 5. Bila keduanya berubah: waktu ubah terbaru menang, kecuali selisihnya di bawah
+     *    1 menit -> jumlah kata lebih banyak yang menang. Versi kalah menjadi riwayat `konflik`.
+     */
+    private fun chooseChapter(local: Chapter, remote: Chapter, base: Chapter?): ChapterChoice {
+        if (sameChapterContent(local, remote)) {
+            return ChapterChoice(chapterByTime(local, remote), conflict = false)
+        }
+        if (local.deletedAt != null || remote.deletedAt != null) {
+            val winner = if (remote.updatedAt > local.updatedAt) remote else local
+            return ChapterChoice(winner, conflict = false)
+        }
+        val localBlank = isBlankBody(local)
+        val remoteBlank = isBlankBody(remote)
+        if (localBlank || remoteBlank) {
+            if (localBlank && remoteBlank) {
+                return ChapterChoice(chapterByTime(local, remote), conflict = false)
+            }
+            return ChapterChoice(if (localBlank) remote else local, conflict = false)
+        }
+        if (base != null) {
+            val localChanged = !sameChapterContent(local, base)
+            val remoteChanged = !sameChapterContent(remote, base)
+            if (localChanged != remoteChanged) {
+                val winner = if (remoteChanged) remote else local
+                return ChapterChoice(winner, conflict = false)
+            }
+        }
+        return ChapterChoice(chapterByTime(local, remote), conflict = !sameText(local, remote))
+    }
 
-    private fun newest(local: Chapter, remote: Chapter): Chapter =
-        if (remote.updatedAt > local.updatedAt) remote else local
+    /** Teks dan judul bab sama; perbedaan hanya pindah bagian atau urutan bukan konflik isi. */
+    private fun sameText(a: Chapter, b: Chapter): Boolean =
+        a.title == b.title && a.body == b.body && sameSpans(a.spans, b.spans)
+
+    private fun nowStamp(vararg stamps: Long): Long = stamps.maxOrNull() ?: 0L
 
     private fun mergeSnapshots(
         local: List<Snapshot>,

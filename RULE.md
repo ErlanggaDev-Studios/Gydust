@@ -111,6 +111,26 @@ Jangan menaruh token atau kata sandi di log, pesan galat, atau commit.
   `If-Match`; 412 diulang tarik -> gabung -> tulis maksimal 3 kali. Bila `If-Match`
   tidak didukung, pakai berkas per perangkat `libratamentum-<deviceId>.json`.
 
+## Aturan gabung sinkronisasi (web + Android)
+
+Logika sama di `src/lib/backup.ts` (`mergeDataWithConflicts`) dan
+`android/.../sync/Merge.kt` (`Merge.mergeWith`):
+
+1. Buku dan bab yang hanya ada di satu sisi selalu digabung semua; tidak ada konflik.
+2. Bab yang isi kosong kalah dari bab yang terisi, tanpa konflik.
+3. Bila ada data dasar sinkron terakhir (keadaan cloud terakhir yang dibaca, disimpan lokal
+   di `libratamentum.syncbase` / `libratamentum-syncbase.json`) dan hanya satu sisi yang
+   mengubah bab, versi yang berubah menang, tanpa konflik.
+4. Bila kedua sisi mengubah bab yang sama, waktu ubah terbaru menang. Versi kalah disimpan
+   sebagai riwayat berjenis `konflik`.
+5. Bila selisih waktu ubah di bawah 1 menit (termasuk sama persis), jumlah kata lebih banyak
+   menjadi penentu; bila sama, waktu terbaru lalu data lokal. Jangan memakai jumlah kata
+   sebagai penentu utama karena suntingan yang memangkas teks lebih pendek.
+6. Metadata buku (judul, sampul, penulis, dan lainnya) memakai versi dengan waktu ubah
+   terbaru; daftar bagian tetap digabung.
+7. Data dasar sinkron hanya di perangkat, tidak ikut ekspor JSON atau berkas cloud.
+   Jangan menaruh token atau rahasia di dalamnya.
+
 ## Git
 
 - Commit dan push hanya ke `main`.

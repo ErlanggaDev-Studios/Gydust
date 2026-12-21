@@ -358,11 +358,14 @@ internal class StoreBackup(private val store: LibratamentumStore) {
         val remote = parseBackup(text)
         synchronized(store.writeLock) {
             val local = store.currentData()
+            val base = readSyncBase()
             val now = store.now()
-            val (merged, conflicts) = Merge.mergeWith(local, remote, now)
+            val (merged, conflicts) = Merge.mergeWith(local, remote, now, base)
             val report = Merge.report(local, merged, conflicts)
             if (merged != local) store.saveNow(merged)
             store.setCurrent(merged)
+            // Simpan keadaan cloud yang baru dibaca sebagai data dasar untuk gabung berikutnya.
+            writeSyncBase(remote)
             if (conflicts.isNotEmpty()) recordConflicts(merged.chapters, conflicts)
             report
         }
@@ -413,8 +416,26 @@ internal class StoreBackup(private val store: LibratamentumStore) {
         }
     }
 
+    /** Keadaan cloud saat terakhir dibaca, hanya di perangkat ini. */
+    private fun readSyncBase(): AppData? {
+        val file = File(store.appContext.filesDir, SYNC_BASE_FILE)
+        if (!file.exists()) return null
+        return runCatching { parseBackup(file.readText()) }.getOrNull()
+    }
+
+    private fun writeSyncBase(data: AppData) {
+        val file = File(store.appContext.filesDir, SYNC_BASE_FILE)
+        runCatching {
+            val text = store.json.encodeToString(AppData.serializer(), sanitizeForExport(data))
+            val tmp = File(file.parentFile, "$SYNC_BASE_FILE.tmp")
+            tmp.writeText(text)
+            tmp.renameTo(file)
+        }
+    }
+
     private companion object {
         const val CONFLICTS_FILE = "libratamentum-konflik.json"
+        const val SYNC_BASE_FILE = "libratamentum-syncbase.json"
     }
 
     fun resetAll() {
