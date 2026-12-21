@@ -23,6 +23,9 @@ export function parseRoute(hash = window.location.hash): Route {
   if (parts.length === 0) return { name: "library" };
   const [head, id] = parts;
   switch (head) {
+    case "pustaka":
+    case "beranda":
+      return { name: "library" };
     case "buku":
       return id ? { name: "book", id: decodeURIComponent(id) } : { name: "library" };
     case "tulis":
@@ -48,8 +51,18 @@ export function parseRoute(hash = window.location.hash): Route {
 
 const DEPTH_KEY = "libratamentumDepth";
 
+/** Rak buku memakai alamat kanonik `#/`. Alias lama diarahkan ke sana. */
 function routeUrl(path: string): string {
-  return path.startsWith("#") ? path : `#/${path.replace(/^\/+/, "")}`;
+  const raw = path.startsWith("#") ? path.slice(1) : path;
+  const clean = raw.replace(/^\/+/, "");
+  if (clean === "" || clean === "pustaka" || clean === "beranda") return "#/";
+  return `#/${clean}`;
+}
+
+/** Alamat kanonik untuk alias rak buku, atau null bila hash sudah benar. */
+export function libraryAliasTarget(hash = window.location.hash): string | null {
+  const clean = hash.replace(/^#\/?/, "").replace(/\/+$/, "");
+  return clean === "pustaka" || clean === "beranda" ? "#/" : null;
 }
 
 /** Kedalaman riwayat di dalam aplikasi; 0 berarti halaman pertama yang dibuka. */
@@ -76,7 +89,7 @@ export function navigate(path: string): void {
  * (tanpa riwayat aplikasi), ganti entri sekarang dengan [fallback] supaya tidak
  * menumpuk riwayat baru yang membuat tombol kembali bolak-balik.
  */
-export function back(fallback = "pustaka"): void {
+export function back(fallback = ""): void {
   if (historyDepth() > 0 && window.history.length > 1) {
     window.history.back();
     return;

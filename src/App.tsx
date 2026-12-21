@@ -4,7 +4,7 @@ import { Shell } from "./components/Shell";
 import { exportJson } from "./lib/backup";
 import { writeToFolder } from "./lib/folders";
 import { useDisplayMode, useScrollReveal } from "./lib/motion";
-import { navigate, useRoute } from "./lib/router";
+import { libraryAliasTarget, navigate, useRoute } from "./lib/router";
 import { useStore } from "./lib/store";
 import {
   SYNCHRONIZED_PROVIDERS,
@@ -77,6 +77,12 @@ export default function App() {
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
+  }, [route]);
+
+  // Alias lama `#/pustaka` dan `#/beranda` diganti ke alamat kanonik `#/`.
+  useEffect(() => {
+    const target = libraryAliasTarget();
+    if (target) window.history.replaceState(window.history.state, "", target);
   }, [route]);
 
   useEffect(() => {

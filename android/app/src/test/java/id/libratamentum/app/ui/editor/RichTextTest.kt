@@ -325,6 +325,63 @@ class RichTextTest {
     }
 
     @Test
+    fun `gaya baris kursor ditemukan di baris terakhir naskah panjang`() {
+        val lines = (0 until 3000).map { "baris $it" }
+        val body = lines.joinToString("\n")
+        val lastStart = body.length - lines.last().length
+        val spans = listOf(StyleSpan(lastStart, body.length, RichStyle.HEADING))
+        assertEquals(RichStyle.HEADING, activeLineStyle(spans, body, TextRange(body.length)))
+        assertEquals(null, activeLineStyle(spans, body, TextRange(lastStart - 1)))
+        // Kursor di baris baru setelah baris berjudul tidak ikut bergaya.
+        val withNewline = "$body\n"
+        val heading = listOf(StyleSpan(lastStart, body.length, RichStyle.HEADING))
+        assertEquals(
+            null,
+            activeLineStyle(heading, withNewline, TextRange(withNewline.length)),
+        )
+    }
+
+    @Test
+    fun `ketik di akhir naskah panjang tidak mengubah gaya baris lain`() {
+        val body = (0 until 2000).joinToString("\n") { "kalimat $it" }
+        val lastStart = body.length - "kalimat 1999".length
+        val spans = listOf(
+            StyleSpan(0, "kalimat 0".length, RichStyle.HEADING),
+            bold(lastStart, body.length),
+        )
+        val next = "$body!"
+        val after = spansAfterEdit(body, next, spans, emptySet())
+        assertEquals(
+            listOf(
+                StyleSpan(0, "kalimat 0".length, RichStyle.HEADING),
+                bold(lastStart, next.length),
+            ),
+            after.sortedWith(compareBy({ it.start }, { it.style.ordinal })),
+        )
+    }
+
+    @Test
+    fun `tanpa gaya inline dan rentang, ketikan cepat tidak membuat rentang`() {
+        assertTrue(spansAfterEdit("a", "ab", emptyList(), emptySet()).isEmpty())
+        assertTrue(spansAfterEdit("a", "ab", emptyList(), setOf(RichStyle.HEADING)).isEmpty())
+    }
+
+    @Test
+    fun `pratinjau beberapa gaya baris memakai gayanya masing-masing`() {
+        val body = "Judul\nisi\nkutip"
+        val spans = listOf(
+            StyleSpan(0, 5, RichStyle.HEADING),
+            StyleSpan(10, 15, RichStyle.QUOTE),
+        )
+        val result = richTransformed(body, spans, Kertas, 19f)
+        assertEquals("Judul\nisi\n│ kutip", result.text.text)
+        val starts = result.text.spanStyles.map { it.start to it.end }
+        assertTrue("gaya=$starts", starts.contains(0 to 5))
+        assertTrue("gaya=$starts", starts.any { it.first == 12 && it.second == 17 })
+        assertFalse("gaya=$starts", starts.any { it.first == 6 && it.second == 9 })
+    }
+
+    @Test
     fun `fungsi toggle selalu menghasilkan rentang sah`() {
         val random = java.util.Random(5)
         val tokens = listOf("a", "b", " ", "\n")

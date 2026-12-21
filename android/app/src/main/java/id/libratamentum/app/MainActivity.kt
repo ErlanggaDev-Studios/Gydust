@@ -5,7 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import id.libratamentum.app.data.LibratamentumStore
 import id.libratamentum.app.sync.SyncManager
 import id.libratamentum.app.ui.LibratamentumApp
@@ -20,8 +23,15 @@ class MainActivity : ComponentActivity() {
         store = LibratamentumStore(applicationContext)
         store.onLocalChange = { SyncManager.notifyLocalChange(applicationContext, store) }
         setContent {
-            val data by store.state.collectAsStateWithLifecycle()
-            LibratamentumTheme(data.settings.theme) {
+            // Hanya tema yang memicu recomposition kerangka aktivitas; perubahan
+            // naskah saat menulis tidak perlu menggambar ulang seluruh aplikasi.
+            val themeFlow = remember {
+                store.state.map { it.settings.theme }.distinctUntilChanged()
+            }
+            val theme by themeFlow.collectAsStateWithLifecycle(
+                initialValue = store.state.value.settings.theme,
+            )
+            LibratamentumTheme(theme) {
                 LibratamentumApp(store)
             }
         }

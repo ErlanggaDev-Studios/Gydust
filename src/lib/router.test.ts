@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { back, navigate } from "./router";
+import { back, libraryAliasTarget, navigate, parseRoute } from "./router";
 
 interface Entry {
   state: unknown;
@@ -59,8 +59,8 @@ afterEach(() => {
 
 describe("riwayat router", () => {
   it("kembali dari editor ke buku lalu ke pustaka tanpa mendorong riwayat baru", () => {
-    entries[0] = { state: { libratamentumDepth: 0 }, hash: "#/pustaka" };
-    location.hash = "#/pustaka";
+    entries[0] = { state: { libratamentumDepth: 0 }, hash: "#/" };
+    location.hash = "#/";
     navigate("buku/b1");
     navigate("tulis/c1");
     expect(entries.length).toBe(3);
@@ -69,7 +69,7 @@ describe("riwayat router", () => {
     back("pustaka");
     expect(location.hash).toBe("#/buku/b1");
     back("pustaka");
-    expect(location.hash).toBe("#/pustaka");
+    expect(location.hash).toBe("#/");
     expect(entries.length).toBe(3);
   });
 
@@ -87,5 +87,29 @@ describe("riwayat router", () => {
     navigate("tulis/c1");
     expect(entries.length).toBe(count);
     expect(dispatched).toContain("libratamentum:route");
+  });
+});
+
+describe("rute rak buku", () => {
+  it("beranda dan pustaka adalah rak buku yang sama di alamat kanonik #/", () => {
+    expect(parseRoute("#/")).toEqual({ name: "library" });
+    expect(parseRoute("#/pustaka")).toEqual({ name: "library" });
+    expect(parseRoute("#/beranda")).toEqual({ name: "library" });
+  });
+
+  it("tombol Pustaka dan alias lama diarahkan ke #/", () => {
+    navigate("pustaka");
+    expect(location.hash).toBe("#/");
+    expect(entries.length).toBe(2);
+    navigate("beranda");
+    expect(location.hash).toBe("#/");
+    expect(entries.length).toBe(2);
+  });
+
+  it("hash alias lama diganti ke #/ dan hash kanonik tidak diubah", () => {
+    expect(libraryAliasTarget("#/pustaka")).toBe("#/");
+    expect(libraryAliasTarget("#/beranda/")).toBe("#/");
+    expect(libraryAliasTarget("#/")).toBeNull();
+    expect(libraryAliasTarget("#/buku/b1")).toBeNull();
   });
 });

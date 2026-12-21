@@ -11,7 +11,7 @@ import { navigate, useRoute } from "../lib/router";
 import { useStore } from "../lib/store";
 
 const NAV = [
-  { key: "library", href: "pustaka", label: "Pustaka", icon: LibraryBig },
+  { key: "library", href: "", label: "Pustaka", icon: LibraryBig },
   { key: "search", href: "cari", label: "Cari", icon: Search },
   { key: "stats", href: "statistik", label: "Statistik", icon: BarChart3 },
   { key: "trash", href: "sampah", label: "Sampah", icon: Trash2 },
@@ -33,7 +33,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className={`app-shell${minimal ? " app-shell--minimal" : ""}`}>
       <aside className="sidebar" aria-label="Navigasi utama">
-        <button type="button" className="sidebar-brand" onClick={() => navigate("pustaka")}>
+        <button type="button" className="sidebar-brand" onClick={() => navigate("")}>
           <span className="brand-mark" aria-hidden="true">
             <BookOpenText size={18} />
           </span>

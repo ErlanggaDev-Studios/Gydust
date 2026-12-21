@@ -6,7 +6,6 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -321,17 +320,19 @@ fun ExportSheet(
                     onSaveTo = { entry, key -> saveTo(entry, key) },
                 )
             } else {
-                Box(
-                    Modifier.entrance(
-                        play = sheetEntrance,
-                        index = 0,
-                        from = EntranceFrom.START,
-                        distance = 10.dp,
-                        durationMillis = 220,
-                        staggerMillis = 14,
-                        maxIndex = 3,
-                        easing = LibratamentumEaseSoft,
-                    ),
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .entrance(
+                            play = sheetEntrance,
+                            index = 0,
+                            from = EntranceFrom.START,
+                            distance = 10.dp,
+                            durationMillis = 220,
+                            staggerMillis = 14,
+                            maxIndex = 3,
+                            easing = LibratamentumEaseSoft,
+                        ),
                 ) {
                     FontStep(
                         format = format,
