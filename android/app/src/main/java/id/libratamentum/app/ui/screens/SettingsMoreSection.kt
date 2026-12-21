@@ -118,6 +118,9 @@ internal fun LazyListScope.settingsMoreSection(
                         when {
                             !settings.sync.enabled -> "Belum aktif"
                             settings.sync.lastError.isNotBlank() -> "Gagal: ${settings.sync.lastError}"
+                            settings.sync.provider == "drive" && settings.sync.lastSyncAt > 0 ->
+                                "Tersambung. Sinkron terakhir: ${Text.relative(settings.sync.lastSyncAt)}"
+                            settings.sync.provider == "drive" -> "Tersambung ke Google Drive"
                             settings.sync.lastSyncAt > 0 ->
                                 "Sinkron terakhir: ${Text.relative(settings.sync.lastSyncAt)}"
                             else -> "Aktif, belum pernah sinkron"
