@@ -162,7 +162,7 @@ export function wrapRuns(
     const isSpace = !token.text.trim();
     if (isSpace) {
       if (current.length === 0) continue;
-      current.push(token.run);
+      current.push({ ...token.run, text: token.text });
       width += token.width;
       continue;
     }

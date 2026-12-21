@@ -373,3 +373,16 @@ Penyebab: langkah pilih huruf pada `ExportSheet` membungkus `FontStep` dengan `B
 | `src/lib/router.test.ts` | Test regresi: `#/`, `#/pustaka`, dan `#/beranda` adalah rak buku yang sama, `navigate("pustaka")`/`navigate("beranda")` ke `#/` tanpa entri ganda, `libraryAliasTarget` hanya mengubah alias lama; batas: unit test. |
 | `android/app/src/test/java/id/libratamentum/app/util/TextTest.kt` | Test regresi: `wordCount` untuk teks kosong, spasi ganda, baris baru, tab, spasi non-ASCII, dan naskah 2000 kata; batas: unit test JVM. |
 | `android/app/src/test/java/id/libratamentum/app/ui/editor/RichTextTest.kt` | Test regresi: gaya baris kursor di baris terakhir naskah 3000 baris, ketikan di akhir naskah panjang menjaga gaya lain, jalur cepat tanpa gaya, dan beberapa gaya baris pada pratinjau; batas: unit test JVM. |
+
+### Revisi rilis 1.5.0: ekspor PDF/gambar web, tebal EPUB, dan folder ekspor Android
+
+Penyebab: `wrapRuns` di `canvas.ts` memasukkan run asli (teks masih satu paragraf penuh) untuk token spasi, sehingga tiap spasi menggambar ulang seluruh teks dan hasil PDF/gambar berganda; EPUB menyematkan satu font bobot normal tanpa penjaga, jadi pembaca e-book menebalkan heading dan `<strong>` dengan tebal tiruan yang tampak dobel; `ExportFolder.open` memanggil `DocumentsContract.createDocument` dengan tree URI mentah sehingga provider SAF menolak saat folder masih kosong, dan semua kegagalan memakai pesan umum yang sama.
+
+| File | Ringkasan dan batas |
+|---|---|
+| `src/lib/canvas.ts` | Cabang token spasi di `wrapRuns` memakai potongan teks spasi sendiri (`{ ...token.run, text: token.text }`) seperti token kata; dipakai bersama oleh ekspor PDF dan gambar PNG/ZIP; batas: tata letak teks canvas. |
+| `src/lib/epub.ts` | Saat font disisipkan, `@font-face` memakai `font-weight:400` dan CSS menambahkan `font-synthesis:none` serta aturan `h1,h2,h3,h4,strong,b{font-weight:400;...}` agar e-reader tidak membuat tebal tiruan; tanpa font sisipan bobot tebal tetap bawaan; markup XHTML/OPF tidak berubah; batas: gaya EPUB. |
+| `android/.../export/ExportFolder.kt` | `createDocument` memakai document URI induk dari `DocumentsContract.buildDocumentUriUsingTree(tree, getTreeDocumentId(tree))`; berkas bernama sama dipakai ulang lalu ditimpa sehingga tidak ada duplikat; tahap gagal dibedakan (`NO_FOLDER`, `PARENT`, `LIST`, `CREATE`, `OPEN_STREAM`, `WRITE`) dengan pesan masing-masing lewat `ExportDocumentResolver` yang murni; batas: penulisan folder SAF. |
+| `src/lib/canvas.test.ts` | Test regresi `wrapRuns`: spasi memakai potongannya sendiri, setiap kata muncul sekali, gaya tebal tetap, kata panjang dipecah per karakter; batas: unit test dengan canvas palsu. |
+| `src/lib/epub.test.ts` | Test regresi EPUB: CSS menonaktifkan tebal tiruan saat font disisipkan, tidak mengubah bobot tanpa font, semua item manifest OPF ada di dalam ZIP, dan XHTML tetap seimbang; batas: unit test. |
+| `android/app/src/test/java/id/libratamentum/app/export/ExportFolderTest.kt` | Test regresi tanpa perangkat: berkas bernama sama dipakai ulang tanpa membuat salinan, folder kosong membuat berkas dengan document URI induk (bukan tree URI), dan tiap tahap gagal memberi tahap/pesan berbeda; batas: unit test JVM. |
