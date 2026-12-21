@@ -128,7 +128,7 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
         if (googleBusy) return
         googleBusy = true
         scope.launch {
-            val result = SyncManager.connectGoogle(context, store)
+            val result = runCatching { SyncManager.connectGoogle(context, store) }
             googleBusy = false
             googleConnected = SyncManager.hasGoogleAccount(context)
             result.onSuccess { toast("Akun Google tersambung. Sinkronisasi aktif.") }
