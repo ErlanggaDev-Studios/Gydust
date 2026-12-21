@@ -1,10 +1,185 @@
 package id.libratamentum.app.sync
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.URL
 
 class OAuthTest {
+    private fun httpGet(url: String): Pair<Int, String> {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        connection.connectTimeout = 3_000
+        connection.readTimeout = 3_000
+        return try {
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            code to body
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private data class LoopbackOutcome(
+        val code: String?,
+        val error: Throwable?,
+        val events: List<String>,
+        val browserResponse: Pair<Int, String>?,
+    )
+
+    /** Jalankan waitForCode di thread terpisah; openBrowser memicu permintaan HTTP di thread lain. */
+    private fun runLoopback(
+        path: String,
+        expectedState: String = "state1",
+        timeoutMs: Int = 5_000,
+        openBrowser: ((String) -> Unit)? = null,
+    ): LoopbackOutcome {
+        val events = ArrayList<String>()
+        var code: String? = null
+        var error: Throwable? = null
+        var response: Pair<Int, String>? = null
+        val browserThreads = ArrayList<Thread>()
+        val worker = Thread {
+            try {
+                code = OAuth.waitForCode(
+                    authUrl = "https://accounts.google.com/o/oauth2/v2/auth?x=1",
+                    expectedState = expectedState,
+                    openBrowser = { url ->
+                        events += "open:$url"
+                        if (openBrowser != null) {
+                            openBrowser(url)
+                        } else {
+                            val browser = Thread {
+                                response = httpGet("http://127.0.0.1:${OAuth.PORT}$path")
+                            }
+                            browserThreads += browser
+                            browser.start()
+                        }
+                    },
+                    timeoutMs = timeoutMs,
+                    onListening = { events += "listen" },
+                )
+            } catch (e: Throwable) {
+                error = e
+            }
+        }
+        worker.start()
+        worker.join(10_000)
+        browserThreads.forEach { it.join(5_000) }
+        assertFalse("waitForCode masih berjalan", worker.isAlive)
+        return LoopbackOutcome(code, error, events, response)
+    }
+
+    @Test
+    fun `loopback sudah listen sebelum peramban dibuka lalu mengembalikan kode`() {
+        val outcome = runLoopback("/?code=4%2Fabc&state=state1")
+        assertNull(outcome.error)
+        assertEquals("4/abc", outcome.code)
+        assertEquals(listOf("listen", "open:https://accounts.google.com/o/oauth2/v2/auth?x=1"), outcome.events)
+        val response = outcome.browserResponse
+        assertEquals(200, response?.first)
+        assertTrue(response?.second.orEmpty().contains("Akun tersambung"))
+    }
+
+    @Test
+    fun `loopback menampilkan halaman galat dan error_description dari Google`() {
+        val outcome = runLoopback("/?error=invalid_grant&error_description=redirect_uri%20mismatch")
+        val error = outcome.error
+        assertTrue(error is SyncException)
+        assertEquals("Google menolak: invalid_grant (redirect_uri mismatch).", error?.message)
+        val response = outcome.browserResponse
+        assertEquals(200, response?.first)
+        assertTrue(response?.second.orEmpty().contains("invalid_grant"))
+        assertTrue(response?.second.orEmpty().contains("redirect_uri mismatch"))
+    }
+
+    @Test
+    fun `loopback mengabaikan permintaan tanpa kode lalu tetap menunggu`() {
+        val events = ArrayList<String>()
+        val browserThreads = ArrayList<Thread>()
+        var code: String? = null
+        var error: Throwable? = null
+        val worker = Thread {
+            try {
+                code = OAuth.waitForCode(
+                    authUrl = "https://accounts.google.com/o/oauth2/v2/auth?x=1",
+                    expectedState = "state1",
+                    openBrowser = {
+                        events += "open"
+                        val extra = Thread {
+                            httpGet("http://127.0.0.1:${OAuth.PORT}/favicon.ico")
+                            events += "favicon"
+                            httpGet("http://127.0.0.1:${OAuth.PORT}/?code=abc&state=state1")
+                        }
+                        browserThreads += extra
+                        extra.start()
+                    },
+                    timeoutMs = 5_000,
+                    onListening = { events += "listen" },
+                )
+            } catch (e: Throwable) {
+                error = e
+            }
+        }
+        worker.start()
+        worker.join(10_000)
+        browserThreads.forEach { it.join(5_000) }
+        assertNull(error)
+        assertEquals("abc", code)
+        assertEquals(listOf("listen", "open", "favicon"), events)
+    }
+
+    @Test
+    fun `loopback gagal setelah waktu tunggu habis`() {
+        val started = System.currentTimeMillis()
+        val outcome = runLoopback("/", timeoutMs = 200, openBrowser = {})
+        val elapsed = System.currentTimeMillis() - started
+        assertTrue(outcome.error is SyncException)
+        assertTrue(outcome.error?.message.orEmpty().contains("Waktu menunggu izin Google habis"))
+        assertTrue("timeout terlalu lama: $elapsed ms", elapsed < 3_000)
+    }
+
+    @Test
+    fun `loopback melaporkan port yang sedang dipakai`() {
+        val blocker = ServerSocket()
+        blocker.reuseAddress = true
+        blocker.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), OAuth.PORT))
+        try {
+            val outcome = runLoopback("/", timeoutMs = 500, openBrowser = {})
+            assertTrue(outcome.error is SyncException)
+            assertTrue(outcome.error?.message.orEmpty().contains("Port ${OAuth.PORT} tidak bisa dibuka"))
+            assertTrue(outcome.events.isEmpty())
+        } finally {
+            blocker.close()
+        }
+    }
+
+    @Test
+    fun `loopback menolak state yang tidak cocok`() {
+        val outcome = runLoopback("/?code=abc&state=salah", expectedState = "benar")
+        assertTrue(outcome.error is SyncException)
+        assertTrue(outcome.error?.message.orEmpty().contains("tidak cocok"))
+        assertTrue(outcome.browserResponse?.second.orEmpty().contains("Permintaan tidak cocok"))
+    }
+
+    @Test
+    fun `badan galat token menampilkan error dan error_description tanpa token`() {
+        val body = """{"error":"invalid_request","error_description":"client_secret is missing.","access_token":"rahasia"}"""
+        val parsed = OAuth.oauthErrorBody(body)
+        assertEquals("invalid_request (client_secret is missing.)", parsed)
+        assertFalse(parsed.contains("rahasia"))
+        assertEquals(
+            "Google menolak: invalid_grant (redirect_uri mismatch).",
+            OAuth.oauthErrorMessage("invalid_grant", "redirect_uri mismatch"),
+        )
+        assertEquals("Izin akun dibatalkan.", OAuth.oauthErrorMessage("access_denied"))
+    }
     /** Contoh dari RFC 7636 lampiran B. */
     @Test
     fun `pkce challenge matches the specification example`() {

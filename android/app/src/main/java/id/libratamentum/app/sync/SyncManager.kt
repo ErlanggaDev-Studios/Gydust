@@ -7,9 +7,11 @@ import id.libratamentum.app.BuildConfig
 import id.libratamentum.app.data.LibratamentumStore
 import id.libratamentum.app.data.SyncSettings
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -284,6 +286,7 @@ object SyncManager {
                         authUrl = url,
                         expectedState = state,
                         openBrowser = { address -> openBrowser(context, address) },
+                        providerName = if (oauth == OAuthProvider.GOOGLE) "Google" else "Dropbox",
                     )
                 }
                 val tokens = OAuth.exchange(
@@ -310,54 +313,79 @@ object SyncManager {
     /** Ada token Google tersimpan di Android Keystore. */
     fun hasGoogleAccount(context: Context): Boolean = TokenStore(context).read() != null
 
+    private var googleLoginJob: Deferred<Unit>? = null
+
     /** Login Google (PKCE loopback, client secret Desktop app bila diisi); token disimpan di Android Keystore. */
     suspend fun connectGoogle(context: Context, store: LibratamentumStore) {
-        val clientId = BuildConfig.GOOGLE_CLIENT_ID.trim()
-        val clientSecret = BuildConfig.GOOGLE_CLIENT_SECRET.trim()
-        if (clientId.isBlank()) {
-            throw SyncException("Client ID Google belum diisi di konfigurasi build (GOOGLE_CLIENT_ID).")
+        val appContext = context.applicationContext
+        // Login berjalan di scope aplikasi (IO), bukan scope layar: server loopback tidak
+        // ikut mati saat Activity pause atau peramban dibuka. Panggilan ganda memakai job yang sama.
+        val job = synchronized(this) {
+            googleLoginJob?.takeIf { it.isActive }
+                ?: scope.async { performGoogleLogin(appContext, store) }.also { googleLoginJob = it }
         }
-        val verifier = OAuth.codeVerifier()
-        val state = OAuth.randomState()
-        val url = OAuth.authorizeUrl(
-            provider = OAuthProvider.GOOGLE,
-            clientId = clientId,
-            challenge = OAuth.codeChallenge(verifier),
-            state = state,
-        )
-        val code = runInterruptible {
-            OAuth.waitForCode(
+        job.await()
+    }
+
+    private suspend fun performGoogleLogin(context: Context, store: LibratamentumStore) {
+        val waiting = "Menunggu izin Google..."
+        try {
+            val clientId = BuildConfig.GOOGLE_CLIENT_ID.trim()
+            val clientSecret = BuildConfig.GOOGLE_CLIENT_SECRET.trim()
+            if (clientId.isBlank()) {
+                throw SyncException("Client ID Google belum diisi di konfigurasi build (GOOGLE_CLIENT_ID).")
+            }
+            val verifier = OAuth.codeVerifier()
+            val state = OAuth.randomState()
+            val url = OAuth.authorizeUrl(
+                provider = OAuthProvider.GOOGLE,
+                clientId = clientId,
+                challenge = OAuth.codeChallenge(verifier),
+                state = state,
+            )
+            _status.value = _status.value.copy(message = "Menyiapkan sambungan...", lastError = "")
+            val code = OAuth.waitForCode(
                 authUrl = url,
                 expectedState = state,
                 openBrowser = { address -> openBrowser(context, address) },
+                providerName = "Google",
+                onListening = {
+                    _status.value = _status.value.copy(message = waiting, lastError = "")
+                },
             )
-        }
-        val tokens = OAuth.exchange(
-            provider = OAuthProvider.GOOGLE,
-            clientId = clientId,
-            clientSecret = clientSecret,
-            code = code,
-            verifier = verifier,
-        )
-        if (tokens.refreshToken.isBlank()) {
-            throw SyncException("Google tidak mengirim refresh token. Cabut akses aplikasi lalu coba lagi.")
-        }
-        TokenStore(context).write(tokens)
-        store.updateSettings {
-            it.copy(
-                sync = it.sync.copy(
-                    enabled = true,
-                    provider = SyncProvider.DRIVE.key,
-                    accessToken = "",
-                    refreshToken = "",
-                    tokenExpiresAt = 0L,
-                    lastError = "",
-                ),
+            val tokens = OAuth.exchange(
+                provider = OAuthProvider.GOOGLE,
+                clientId = clientId,
+                clientSecret = clientSecret,
+                code = code,
+                verifier = verifier,
             )
+            if (tokens.refreshToken.isBlank()) {
+                throw SyncException("Google tidak mengirim refresh token. Cabut akses aplikasi lalu coba lagi.")
+            }
+            TokenStore(context).write(tokens)
+            store.updateSettings {
+                it.copy(
+                    sync = it.sync.copy(
+                        enabled = true,
+                        provider = SyncProvider.DRIVE.key,
+                        accessToken = "",
+                        refreshToken = "",
+                        tokenExpiresAt = 0L,
+                        lastError = "",
+                    ),
+                )
+            }
+            val current = engineFor(context, store)
+            current.markConnected(true)
+            _status.value = _status.value.copy(message = "Akun Google tersambung.", lastError = "")
+            if (foreground) startPolling(context, store)
+        } catch (error: Exception) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            val message = messageOf(error)
+            _status.value = _status.value.copy(message = message, lastError = message)
+            throw error
         }
-        val current = engineFor(context, store)
-        current.markConnected(true)
-        if (foreground) startPolling(context, store)
     }
 
     /** Putuskan akun Google: cabut token di Google lalu hapus salinan lokal. */

@@ -92,6 +92,8 @@ Jangan menaruh token atau kata sandi di log, pesan galat, atau commit.
   `libratamentum.googleClientSecret` (di CI: secret `LIBRATAMENTUM_GOOGLE_CLIENT_SECRET`),
   masuk ke `BuildConfig.GOOGLE_CLIENT_SECRET`. Secret ini ikut di APK (milik app terpasang),
   tetapi tidak dipakai di web dan tidak boleh di-commit.
+  Login loopback berjalan di scope aplikasi (IO), bukan thread utama/scope layar: server
+  `127.0.0.1:53682` listen sebelum peramban dibuka dan tetap hidup selama menunggu.
   Token OAuth disimpan terenkripsi di Android Keystore (AES-GCM), bukan di `libratamentum.json`.
 - Web: Client ID di variabel build `VITE_GOOGLE_CLIENT_ID` (hanya Client ID, tanpa secret).
   Client Web Google menolak penukaran kode tanpa client secret, jadi web memakai Google

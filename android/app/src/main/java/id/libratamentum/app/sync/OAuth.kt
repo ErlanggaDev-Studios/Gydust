@@ -94,47 +94,78 @@ object OAuth {
         return "${provider.authEndpoint}?$query"
     }
 
+    /** Pesan galat dari field `error` dan `error_description`. Tidak pernah memuat token. */
+    internal fun oauthErrorMessage(error: String, description: String = "", providerName: String = "Google"): String {
+        if (error == "access_denied") return "Izin akun dibatalkan."
+        val detail = description.trim()
+        return if (detail.isNotEmpty()) "$providerName menolak: $error ($detail)." else "$providerName menolak: $error."
+    }
+
+    /** Ambil `error` dan `error_description` dari badan balasan endpoint token. */
+    internal fun oauthErrorBody(text: String): String {
+        val root = runCatching { json.parseToJsonElement(text) as? JsonObject }.getOrNull()
+            ?: return Net.describe(text)
+        val error = (root["error"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        val description = (root["error_description"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        if (error.isBlank()) return Net.describe(text)
+        val joined = if (description.isNotBlank()) "$error ($description)" else error
+        return joined.take(300)
+    }
+
     /**
      * Buka [authUrl] lewat [openBrowser], lalu tunggu balasan peramban.
-     * Mengembalikan kode otorisasi. Fungsi ini memblokir thread pemanggil.
+     * Mengembalikan kode otorisasi. Server loopback sudah listen sebelum [openBrowser]
+     * dipanggil dan ditutup setelah kode didapat atau waktu habis. Wajib dipanggil
+     * dari thread latar (bukan main thread).
      */
     fun waitForCode(
         authUrl: String,
         expectedState: String,
         openBrowser: (String) -> Unit,
         timeoutMs: Int = 180_000,
+        providerName: String = "Google",
+        onListening: () -> Unit = {},
     ): String {
         val server = ServerSocket()
         try {
             server.reuseAddress = true
-            server.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), PORT), 1)
-        } catch (_: IOException) {
+            server.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), PORT), 8)
+        } catch (error: IOException) {
             runCatching { server.close() }
             throw SyncException(
                 "Port $PORT tidak bisa dibuka. Tutup aplikasi lain yang memakainya lalu coba lagi."
             )
         }
         try {
-            openBrowser(authUrl)
+            onListening()
+            try {
+                openBrowser(authUrl)
+            } catch (_: Exception) {
+                throw SyncException("Peramban tidak bisa dibuka. Pasang peramban lalu coba lagi.")
+            }
             val deadline = System.currentTimeMillis() + timeoutMs
-            while (System.currentTimeMillis() < deadline) {
-                server.soTimeout = 1_000
+            while (true) {
+                val remaining = deadline - System.currentTimeMillis()
+                if (remaining <= 0) break
+                server.soTimeout = minOf(1_000L, remaining.coerceAtLeast(1L)).toInt()
                 val connection: Socket = try {
                     server.accept()
                 } catch (_: SocketTimeoutException) {
                     continue
+                } catch (error: IOException) {
+                    throw SyncException("Sambungan loopback gagal: ${error.message ?: "galat jaringan"}.")
                 }
-                val code = connection.use { answerBrowser(it, expectedState) }
+                val code = connection.use { answerBrowser(it, expectedState, providerName) }
                 if (code != null) return code
             }
-            throw SyncException("Waktu sambungan habis. Coba lagi.")
+            throw SyncException("Waktu menunggu izin $providerName habis. Coba lagi.")
         } finally {
             runCatching { server.close() }
         }
     }
 
     /** Balas satu permintaan peramban. Mengembalikan kode bila ada, atau `null`. */
-    private fun answerBrowser(connection: Socket, expectedState: String): String? {
+    private fun answerBrowser(connection: Socket, expectedState: String, providerName: String): String? {
         connection.soTimeout = 5_000
         val reader = BufferedReader(
             InputStreamReader(connection.getInputStream(), Charsets.UTF_8)
@@ -158,12 +189,13 @@ object OAuth {
         }
         val params = queryParams(target)
         val error = params["error"].orEmpty()
+        val description = params["error_description"].orEmpty()
         val code = params["code"].orEmpty()
         if (error.isNotBlank()) {
-            writePage(connection, "Sambungan dibatalkan", "Kembali ke Libratamentum untuk mencoba lagi.")
-            throw SyncException(
-                if (error == "access_denied") "Izin akun dibatalkan." else "Penyedia menolak: $error."
-            )
+            val message = oauthErrorMessage(error, description, providerName)
+            val title = if (error == "access_denied") "Sambungan dibatalkan" else "Sambungan gagal"
+            writePage(connection, title, "$message Tutup tab ini dan kembali ke Libratamentum untuk mencoba lagi.")
+            throw SyncException(message)
         }
         if (code.isBlank()) {
             writePage(connection, "Menunggu…", "Kembali ke Libratamentum.")
@@ -177,11 +209,17 @@ object OAuth {
             connection,
             "Akun tersambung",
             "Libratamentum sudah bisa memakai akun ini. Tutup tab ini dan kembali ke aplikasi.",
+            autoClose = true,
         )
         return code
     }
 
-    private fun writePage(connection: Socket, title: String, body: String) {
+    private fun writePage(connection: Socket, title: String, body: String, autoClose: Boolean = false) {
+        val script = if (autoClose) {
+            "<script>setTimeout(function(){window.close();},1200);</script>"
+        } else {
+            ""
+        }
         val html = """
             <!doctype html><html lang="id"><meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -189,6 +227,8 @@ object OAuth {
             <body style="font-family:system-ui,sans-serif;background:#F4EFE4;color:#241F18;padding:40px">
             <h1 style="font-size:22px">$title</h1>
             <p style="font-size:15px">$body</p>
+            <p style="font-size:15px">Kembali ke Libratamentum.</p>
+            $script
             </body></html>
         """.trimIndent()
         val bytes = html.toByteArray(Charsets.UTF_8)
@@ -239,7 +279,9 @@ object OAuth {
             body = Net.form(fields),
         )
         if (!response.ok) {
-            throw SyncException("Sambungan akun ditolak (${response.code}). ${Net.describe(response.text)}")
+            val detail = oauthErrorBody(response.text)
+            val suffix = if (detail.isBlank()) "" else " $detail"
+            throw SyncException("Sambungan akun ditolak (${response.code}).$suffix")
         }
         return parseTokens(response.text)
     }
@@ -266,8 +308,10 @@ object OAuth {
             body = Net.form(fields),
         )
         if (!response.ok) {
+            val detail = oauthErrorBody(response.text)
+            val suffix = if (detail.isBlank()) "" else " $detail"
             throw SyncException(
-                "Token akun tidak bisa diperbarui (${response.code}). Sambungkan ulang akun.",
+                "Token akun tidak bisa diperbarui (${response.code}).$suffix Sambungkan ulang akun.",
                 response.code,
             )
         }
