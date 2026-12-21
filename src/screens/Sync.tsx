@@ -93,7 +93,7 @@ function SwitchRow({
 }
 
 export function SyncScreen() {
-  const { data, getData, updateSync, applySync } = useStore();
+  const { data, getData, updateSync, applySync, conflicts, dismissConflicts } = useStore();
   const settings = data.settings.sync;
   const provider = providerInfo(settings.provider);
   const reduced = useReducedMotion();
@@ -197,7 +197,7 @@ export function SyncScreen() {
     }
   };
 
-  const connect = async (which: "drive" | "dropbox") => {
+  const connect = async (which: "dropbox") => {
     try {
       await startOAuth(which, settings);
     } catch (error) {
@@ -206,7 +206,7 @@ export function SyncScreen() {
   };
 
   const errorText = message || settings.lastError;
-  const showScheduling = SYNCHRONIZED_PROVIDERS.includes(settings.provider);
+  const showScheduling = SYNCHRONIZED_PROVIDERS.includes(settings.provider) && settings.provider !== "drive";
   const redirectUri = oauthRedirectUri();
 
   return (
@@ -297,18 +297,42 @@ export function SyncScreen() {
           )}
         </section>
 
-        <h2
-          className="section-label enter"
-          style={slee(1, { from: "END", distance: 6, duration: 180, easing: EASE_STANDARD })}
-        >
-          PILIHAN LAIN (LANJUTAN)
-        </h2>
+        {conflicts.length > 0 ? (
+          <section className="card card--pad stack-sm enter">
+            <h2 className="section-label">KONFLIK ({conflicts.length})</h2>
+            <p className="hint">
+              Bab yang sama diubah di dua perangkat. Versi yang kalah disimpan sebagai riwayat berjenis konflik;
+              tutup catatan ini setelah kamu memeriksanya.
+            </p>
+            {conflicts.map((item) => (
+              <div className="conflict-row" key={item.id}>
+                <span className="conflict-title">{item.title || item.chapterId}</span>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => dismissConflicts(item.id)}
+                >
+                  Tutup
+                </button>
+              </div>
+            ))}
+            {conflicts.length > 1 ? (
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => dismissConflicts()}>
+                Tutup semua
+              </button>
+            ) : null}
+          </section>
+        ) : null}
+
+        <details className="legacy-sync">
+          <summary className="legacy-summary">Pilihan lain (lanjutan)</summary>
+          <div className="stack">
         <section
           className="card card--pad enter"
           style={slee(2, { from: "END", distance: 10, duration: 240, easing: EASE_SOFT })}
         >
           <div className="chips-row">
-            {PROVIDERS.map((option) => (
+            {PROVIDERS.filter((option) => option.key !== "drive").map((option) => (
               <button
                 key={option.key}
                 type="button"
@@ -320,7 +344,9 @@ export function SyncScreen() {
               </button>
             ))}
           </div>
-          <p className="hint provider-hint">{provider.description}</p>
+          <p className="hint provider-hint">
+            {settings.provider === "drive" ? "Google Drive memakai kartu utama di atas." : provider.description}
+          </p>
         </section>
 
         {settings.provider === "webdav" ? (
@@ -404,40 +430,38 @@ export function SyncScreen() {
           </>
         ) : null}
 
-        {settings.provider === "drive" || settings.provider === "dropbox" ? (
+        {settings.provider === "dropbox" ? (
           <>
             <h2
               className="section-label enter"
               style={slee(3, { from: "END", distance: 6, duration: 180, easing: EASE_STANDARD })}
             >
-              {settings.provider === "drive" ? "GOOGLE DRIVE" : "DROPBOX"}
+              DROPBOX
             </h2>
             <section
               className="card card--pad stack-sm enter"
               style={slee(4, { from: "END", distance: 10, duration: 240, easing: EASE_SOFT })}
             >
               <Field
-                label={settings.provider === "drive" ? "Client ID" : "App key"}
+                label="App key"
                 value={settings.clientId}
                 onChange={(value) => update({ clientId: value.trim() })}
               />
               <Field
-                label={settings.provider === "drive" ? "Client secret" : "App secret (opsional)"}
+                label="App secret (opsional)"
                 type="password"
                 value={settings.clientSecret}
                 onChange={(value) => update({ clientSecret: value.trim() })}
               />
               <p className="hint">
-                {settings.provider === "drive"
-                  ? `Buat OAuth client tipe Web application di Google Cloud Console, aktifkan Google Drive API, lalu tambahkan ${redirectUri} di Authorized redirect URIs. Libratamentum hanya meminta folder aplikasi.`
-                  : `Buat app di Dropbox App Console dengan izin files.content.read dan files.content.write, lalu tambahkan ${redirectUri} di Redirect URIs.`}
+                {`Buat app di Dropbox App Console dengan izin files.content.read dan files.content.write, lalu tambahkan ${redirectUri} di Redirect URIs.`}
               </p>
               {!settings.refreshToken ? (
                 <button
                   type="button"
                   className="btn btn-primary btn-block"
                   disabled={!settings.clientId.trim() || running}
-                  onClick={() => void connect(settings.provider === "drive" ? "drive" : "dropbox")}
+                  onClick={() => void connect("dropbox")}
                 >
                   Sambungkan akun
                 </button>
@@ -602,6 +626,9 @@ export function SyncScreen() {
             </div>
           </>
         ) : null}
+
+          </div>
+        </details>
 
         {settings.provider === "off" ? (
           <p className="hint">Pilih penyedia untuk mulai menyinkronkan. Tidak ada data yang dikirim saat Nonaktif.</p>

@@ -107,8 +107,47 @@ export interface StoreValue {
   removePhrase: (phrase: string) => void;
   importData: (text: string) => void;
   applySync: (text: string) => MergeReport;
+  conflicts: WebConflict[];
+  dismissConflicts: (id?: string) => void;
   resetAll: () => void;
   authorFor: (book: Book) => string;
+}
+
+/** Konflik bab yang belum ditutup pengguna. Disimpan terpisah dari data naskah dan tidak ikut sinkron. */
+export interface WebConflict {
+  id: string;
+  chapterId: string;
+  title: string;
+  at: number;
+}
+
+const CONFLICTS_KEY = "libratamentum.konflik";
+
+function loadConflicts(): WebConflict[] {
+  try {
+    const raw = window.localStorage.getItem(CONFLICTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is WebConflict =>
+        typeof item === "object" &&
+        item !== null &&
+        typeof (item as WebConflict).id === "string" &&
+        typeof (item as WebConflict).chapterId === "string",
+    );
+  } catch {
+    return [];
+  }
+}
+
+function saveConflicts(items: WebConflict[]): void {
+  try {
+    if (items.length === 0) window.localStorage.removeItem(CONFLICTS_KEY);
+    else window.localStorage.setItem(CONFLICTS_KEY, JSON.stringify(items));
+  } catch {
+    // Abaikan: penyimpanan penuh atau token diblokir.
+  }
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -184,6 +223,7 @@ function withTombstone(
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppData>(() => loadInitial());
   const [saveStatus, setSaveStatus] = useState<"saved" | "saving">("saved");
+  const [conflicts, setConflicts] = useState<WebConflict[]>(() => loadConflicts());
   const dataRef = useRef(data);
   dataRef.current = data;
   const replaceUndoRef = useRef<ReplaceUndo | null>(null);
@@ -848,16 +888,40 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     (text: string): MergeReport => {
       const remote = parseBackup(text);
       const local = dataRef.current;
-      const { data: merged, conflicts } = mergeDataWithConflicts(local, remote);
+      const { data: merged, conflicts: found } = mergeDataWithConflicts(local, remote);
       const report = mergeReport(local, merged);
-      if (report.changed || conflicts.length > 0) {
+      if (report.changed || found.length > 0) {
         saveNow(merged);
         commit(merged);
+      }
+      if (found.length > 0) {
+        const titles = new Map(merged.chapters.map((chapter) => [chapter.id, chapter.title]));
+        const at = Date.now();
+        setConflicts((previous) => {
+          const added: WebConflict[] = found.map((id) => {
+            const chapterId = id.replace(/^konflik-/, "").replace(/-\d+$/, "");
+            return { id, chapterId, title: titles.get(chapterId) ?? "", at };
+          });
+          const mergedList = [...previous, ...added].filter(
+            (item, index, list) => list.findIndex((other) => other.id === item.id) === index,
+          );
+          const next = mergedList.slice(-50);
+          saveConflicts(next);
+          return next;
+        });
       }
       return report;
     },
     [commit, saveNow],
   );
+
+  const dismissConflicts = useCallback((id?: string) => {
+    setConflicts((previous) => {
+      const next = previous.filter((item) => id !== undefined && item.id !== id);
+      saveConflicts(next);
+      return next;
+    });
+  }, []);
 
   const resetAll = useCallback(() => {
     const empty = emptyData();
@@ -917,6 +981,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       removePhrase,
       importData,
       applySync,
+      conflicts,
+      dismissConflicts,
       resetAll,
       authorFor,
     }),
@@ -958,6 +1024,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       removePhrase,
       importData,
       applySync,
+      conflicts,
+      dismissConflicts,
       resetAll,
       authorFor,
     ],

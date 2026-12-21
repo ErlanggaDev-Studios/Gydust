@@ -151,6 +151,8 @@ export default function App() {
     const sync = getData().settings.sync;
     if (!sync.enabled || !sync.mergeOnOpen) return;
     if (!SYNCHRONIZED_PROVIDERS.includes(sync.provider)) return;
+    // Google Drive memakai mesin baru (syncEngine) yang menarik sendiri saat tab terlihat.
+    if (sync.provider === "drive") return;
     void online().then((connected) => {
       if (!connected) return;
       pullSync(sync, applySync, updateSync)
@@ -173,6 +175,8 @@ export default function App() {
       const sync = current.settings.sync;
       if (!sync.enabled || !sync.uploadOnClose) return;
       if (!SYNCHRONIZED_PROVIDERS.includes(sync.provider)) return;
+      // Google Drive diunggah mesin baru lewat flushPending saat tab disembunyikan.
+      if (sync.provider === "drive") return;
       hiddenUploadRef.current = true;
       pushSync(sync, current, updateSync)
         .catch(() => {
