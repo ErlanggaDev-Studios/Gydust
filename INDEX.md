@@ -238,7 +238,7 @@ Web sekarang memakai model data skema 2 yang sama dengan Android 1.4.1+, disimpa
 | File | Ringkasan dan batas |
 |---|---|
 | `src/lib/tokens.ts` | Baru. Simpan/baca/hapus token OAuth di IndexedDB `libratamentum-tokens` (terpisah dari `libratamentum.v1`, tidak ikut ekspor); batas: token saja, tanpa logika OAuth. |
-| `src/lib/syncEngine.ts` | Baru. Login Google PKCE tanpa client secret (`VITE_GOOGLE_CLIENT_ID`), token di `tokens.ts`, berkas kanonik `libratamentum.json` lewat Drive API v2 dengan `If-Match` dan ulang maks 3 kali saat 412, tarik tiap 8 detik + jeda acak saat tab terlihat, antrean dorong 2 detik, unggah saat tab disembunyikan, putuskan akun mencabut token; batas: hanya Google Drive, penyedia lain tetap di `sync.ts`. |
+| `src/lib/syncEngine.ts` | Login Google Identity Services token model (`VITE_GOOGLE_CLIENT_ID`), access token di memori, tanpa refresh token, sinkron selama tab terbuka, login ulang saat sesi habis (rincian revisi di bawah); berkas kanonik `libratamentum.json` lewat Drive API v2 dengan `If-Match` dan ulang maks 3 kali saat 412, tarik tiap 8 detik + jeda acak saat tab terlihat, antrean dorong 2 detik, unggah saat tab disembunyikan, putuskan akun mencabut token; batas: hanya Google Drive, penyedia lain tetap di `sync.ts`. |
 | `src/App.tsx` | Menyelesaikan login Google (`?code=&state=`), menjalankan `startEngine` saat `provider === "drive"` dan `enabled`, memberi tahu mesin saat data lokal berubah; batas: orkestrasi saja. |
 | `src/screens/Sync.tsx` | Kartu utama Google Drive: "Masuk dengan Google", status "Tersambung"/"Menyinkronkan...", "Masuk ulang", "Putuskan akun", tombol sinkron manual; penyedia lain diberi judul "Pilihan lain (lanjutan)"; batas: daftar konflik dan dolongan penuh penyedia lain belum ada. |
 | `.env.example` | Contoh variabel build `VITE_GOOGLE_CLIENT_ID`; batas: contoh saja, tanpa rahasia. |
@@ -274,3 +274,15 @@ Web sekarang memakai model data skema 2 yang sama dengan Android 1.4.1+, disimpa
 | `android/.../sync/SyncManager.kt` | `connectGoogle`, refresh di `engineFor`, dan `test` meneruskan `BuildConfig.GOOGLE_CLIENT_SECRET` ke `OAuth.exchange`/`OAuth.refresh`; batas: hanya alur Google Android. |
 | `.github/workflows/android.yml` | Meneruskan secret `LIBRATAMENTUM_GOOGLE_CLIENT_ID` dan `LIBRATAMENTUM_GOOGLE_CLIENT_SECRET` ke langkah build, peringatan bila secret kosong, cek Client ID ada di APK; batas: CI rilis. |
 | `RULE.md`, `INDEX.md` | Aturan dan peta diperbarui untuk Client ID Desktop app dan client secret via env/CI; batas: dokumentasi. |
+
+### Revisi rilis 1.5.0: login Google web pindah ke Identity Services (token model)
+
+Penyebab: OAuth client Web Google mewajibkan `client_secret` di endpoint token walau memakai PKCE (`invalid_request: client_secret is missing`), dan secret tidak boleh ada di web. Kode tidak ditukar dua kali (sesi pengalihan dihapus sebelum tukar).
+
+| File | Ringkasan dan batas |
+|---|---|
+| `src/lib/syncEngine.ts` | Login Google memakai Google Identity Services `initTokenClient` (skrip `https://accounts.google.com/gsi/client` dimuat sekali), access token hanya di memori, tanpa refresh token; `beginGoogleLogin` memakai satu janji berjalan (aman StrictMode/render ulang); `googleErrorMessage` menampilkan `error` dan `error_description` di pesan dan `console.error`; sesi habis/401 → minta masuk ulang; `disconnectGoogle` mencabut access token; `setGoogleTokenForTest`; batas: hanya Drive web, tidak ada client secret. |
+| `src/screens/Sync.tsx` | Setelah `beginGoogleLogin` berhasil: aktifkan `provider: "drive"`, tandai tersambung, toast; teks status menjelaskan sesi berakhir saat tab dimuat ulang; batas: UI Google Drive web. |
+| `src/App.tsx` | Menghapus cabang pengalihan OAuth Google; pengalihan Dropbox lama tetap; mesin mulai bila `isGoogleConnected()` benar; batas: inisialisasi. |
+| `src/lib/syncEngine.test.ts` | Test GIS: token tanpa client secret dan tanpa redirect, satu permintaan untuk panggilan ganda, pesan galat `Google menolak: invalid_grant (redirect_uri mismatch)` + `console.error`, format pesan, redirect URI persis tanpa hash/query, putuskan akun revoke, 401 → sesi habis; total 23 test dengan `backup.test.ts`; batas: unit test. |
+| `RULE.md`, `INDEX.md` | Aturan web (token model GIS, token di memori) dan peta diperbarui; batas: dokumentasi. |

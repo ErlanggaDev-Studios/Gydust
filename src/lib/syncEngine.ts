@@ -1,9 +1,11 @@
 /**
  * Mesin sinkronisasi web untuk Google Drive (Tahap 4 rilis 1.5.0).
  *
- * - Login Authorization Code + PKCE tanpa client secret (client_id publik dari
- *   `VITE_GOOGLE_CLIENT_ID`).
- * - Token akses disimpan di IndexedDB (`tokens.ts`), bukan di `libratamentum.v1`.
+ * - Login Google Identity Services (token model) dengan client_id publik dari
+ *   `VITE_GOOGLE_CLIENT_ID`. Client Web Google menolak penukaran kode tanpa
+ *   client_secret, dan secret tidak boleh ada di web. Jadi access token hanya
+ *   hidup di memori tab ini, tanpa refresh token; sesi habis → masuk ulang.
+ * - Token tidak pernah masuk `libratamentum.v1` maupun ekspor JSON.
  * - Berkas kanonik `libratamentum.json` di `appDataFolder` lewat Drive API v2
  *   supaya `If-Match` ditegakkan (412 → tarik, gabung, tulis ulang, maks 3 kali).
  * - Tarik tiap 8 detik (dengan jeda acak kecil) selama tab terlihat dan online.
@@ -11,7 +13,7 @@
  */
 
 import { exportJson, mergeDataWithConflicts, parseBackup, type MergeReport } from "./backup";
-import { clearTokens, readTokens, saveTokens } from "./tokens";
+import { clearTokens } from "./tokens";
 import type { AppData, SyncSettings } from "./types";
 
 export const FILE_NAME = "libratamentum.json";
@@ -20,14 +22,12 @@ export const POLL_JITTER_MS = 2_000;
 export const PUSH_DEBOUNCE_MS = 2_000;
 export const MAX_CAS_ATTEMPTS = 3;
 
-const AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
-const TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
+const GIS_SCRIPT = "https://accounts.google.com/gsi/client";
 const REVOKE_ENDPOINT = "https://oauth2.googleapis.com/revoke";
 const SCOPE = "https://www.googleapis.com/auth/drive.appdata";
 const DRIVE_API = "https://www.googleapis.com/drive/v2/files";
 const DRIVE_UPLOAD = "https://www.googleapis.com/upload/drive/v2/files";
 
-const OAUTH_PENDING = "libratamentum.oauth.google";
 const ETAG_KEY = "libratamentum.drive.etag";
 
 export class SyncError extends Error {}
@@ -42,160 +42,165 @@ export function googleRedirectUri(): string {
   return `${window.location.origin}${window.location.pathname}`;
 }
 
-function base64Url(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+/* ---------- Login Google (Google Identity Services, token model) ---------- */
+
+interface GoogleToken {
+  accessToken: string;
+  expiresAt: number;
 }
 
-function randomToken(): string {
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  return base64Url(bytes);
-}
-
-async function codeChallenge(verifier: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
-  return base64Url(new Uint8Array(digest));
-}
-
-/* ---------- Login Google (PKCE tanpa secret) ---------- */
-
-export async function beginGoogleLogin(): Promise<void> {
-  const clientId = googleClientId();
-  if (!clientId) throw new SyncError("Client ID Google web belum diisi di konfigurasi build.");
-  const verifier = randomToken();
-  const state = randomToken();
-  const redirectUri = googleRedirectUri();
-  sessionStorage.setItem(OAUTH_PENDING, JSON.stringify({ verifier, state, redirectUri }));
-  const params = new URLSearchParams({
-    client_id: clientId,
-    response_type: "code",
-    redirect_uri: redirectUri,
-    code_challenge: await codeChallenge(verifier),
-    code_challenge_method: "S256",
-    state,
-    scope: SCOPE,
-    access_type: "offline",
-    prompt: "consent",
-  });
-  window.location.href = `${AUTH_ENDPOINT}?${params.toString()}`;
-}
-
-export function hasPendingGoogleLogin(): boolean {
-  if (typeof window === "undefined") return false;
-  const params = new URLSearchParams(window.location.search);
-  const answer = params.get("code") || params.get("error");
-  return Boolean(answer && sessionStorage.getItem(OAUTH_PENDING));
-}
-
-interface TokenResponse {
+interface GoogleTokenResponse {
   access_token?: string;
-  refresh_token?: string;
-  expires_in?: number;
+  expires_in?: number | string;
+  error?: string;
+  error_description?: string;
+  type?: string;
 }
 
-function parseTokenResponse(root: TokenResponse) {
-  const accessToken = typeof root.access_token === "string" ? root.access_token : "";
-  if (!accessToken) throw new SyncError("Google tidak mengirim token akses.");
-  const refreshToken = typeof root.refresh_token === "string" ? root.refresh_token : "";
-  const seconds = Math.min(86_400, Math.max(60, Number(root.expires_in) || 3_600));
-  return { accessToken, refreshToken, expiresAt: Date.now() + seconds * 1_000 };
+interface GoogleTokenClient {
+  requestAccessToken: (overrides?: { prompt?: string }) => void;
 }
 
-/** Selesaikan pengalihan Google di halaman ini. Mengembalikan true bila berhasil. */
-export async function completeGoogleLogin(): Promise<boolean> {
-  const params = new URLSearchParams(window.location.search);
-  const code = params.get("code");
-  const state = params.get("state");
-  const denied = params.get("error");
-  const raw = sessionStorage.getItem(OAUTH_PENDING);
-  const cleanUrl = () => {
-    params.delete("code");
-    params.delete("state");
-    params.delete("error");
-    params.delete("error_description");
-    params.delete("scope");
-    params.delete("authuser");
-    params.delete("prompt");
-    const rest = params.toString();
-    window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash}`);
-  };
-  if (!raw) {
-    if (code || denied) cleanUrl();
-    if (denied) throw new SyncError(loginErrorMessage(denied));
-    return false;
-  }
-  sessionStorage.removeItem(OAUTH_PENDING);
-  cleanUrl();
-  if (denied) throw new SyncError(loginErrorMessage(denied));
-  const saved = JSON.parse(raw) as { verifier: string; state: string; redirectUri: string };
-  if (!code || !state || saved.state !== state) throw new SyncError("Balasan peramban tidak cocok. Coba masuk lagi.");
-  const clientId = googleClientId();
-  if (!clientId) throw new SyncError("Client ID Google web belum diisi di konfigurasi build.");
-  const fields = new URLSearchParams({
-    grant_type: "authorization_code",
-    code,
-    client_id: clientId,
-    redirect_uri: saved.redirectUri,
-    code_verifier: saved.verifier,
+interface GoogleOAuth2 {
+  initTokenClient: (config: {
+    client_id: string;
+    scope: string;
+    callback: (response: GoogleTokenResponse) => void;
+    error_callback?: (error: GoogleTokenResponse) => void;
+  }) => GoogleTokenClient;
+}
+
+interface GoogleGlobal {
+  accounts?: { oauth2?: GoogleOAuth2 };
+}
+
+function gisOauth2(): GoogleOAuth2 | null {
+  if (typeof window === "undefined") return null;
+  return (window as unknown as { google?: GoogleGlobal }).google?.accounts?.oauth2 ?? null;
+}
+
+let gisLoading: Promise<GoogleOAuth2> | null = null;
+
+/** Muat skrip Google Identity Services sekali saja. */
+function loadGis(): Promise<GoogleOAuth2> {
+  const ready = gisOauth2();
+  if (ready) return Promise.resolve(ready);
+  if (gisLoading) return gisLoading;
+  gisLoading = new Promise<GoogleOAuth2>((resolve, reject) => {
+    if (typeof document === "undefined") {
+      reject(new SyncError("Skrip Google Identity Services tidak bisa dimuat."));
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = GIS_SCRIPT;
+    script.async = true;
+    script.defer = true;
+    script.onload = () => {
+      const oauth2 = gisOauth2();
+      if (oauth2) resolve(oauth2);
+      else reject(new SyncError("Skrip Google Identity Services tidak berisi oauth2."));
+    };
+    script.onerror = () =>
+      reject(new SyncError("Skrip Google Identity Services gagal dimuat. Periksa internet lalu coba lagi."));
+    document.head.appendChild(script);
+  }).catch((error) => {
+    gisLoading = null;
+    throw error;
   });
-  const response = await fetch(TOKEN_ENDPOINT, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: fields.toString(),
-  });
-  if (!response.ok) throw new SyncError(`Sambungan Google ditolak (${response.status}).`);
-  const tokens = parseTokenResponse((await response.json()) as TokenResponse);
-  if (!tokens.refreshToken) throw new SyncError("Google tidak mengirim refresh token. Cabut akses aplikasi lalu coba lagi.");
-  await saveTokens("google", tokens);
-  return true;
+  return gisLoading;
 }
 
-function loginErrorMessage(error: string): string {
-  return error === "access_denied" ? "Izin akun dibatalkan." : `Google menolak: ${error}.`;
+/** Pesan galat dari field `error` dan `error_description` Google. Tidak pernah memuat token. */
+export function googleErrorMessage(error: string, description?: string): string {
+  if (error === "access_denied") return "Izin akun dibatalkan.";
+  const detail = description?.trim();
+  return detail ? `Google menolak: ${error} (${detail})` : `Google menolak: ${error}.`;
+}
+
+function failGoogle(response: GoogleTokenResponse, fallback: string): SyncError {
+  const error = response.error || response.type || fallback;
+  const description = response.error_description;
+  console.error("Google menolak permintaan login", { error, error_description: description ?? "" });
+  return new SyncError(googleErrorMessage(error, description));
+}
+
+/** Access token hanya di memori tab ini; tidak pernah disimpan atau diekspor. */
+let googleToken: GoogleToken | null = null;
+let loginInFlight: Promise<void> | null = null;
+
+/**
+ * Minta access token lewat Google Identity Services (token model).
+ * Satu permintaan berjalan dalam satu waktu; panggilan ganda memakai janji yang sama.
+ */
+export function beginGoogleLogin(): Promise<void> {
+  if (loginInFlight) return loginInFlight;
+  const run = (async () => {
+    const clientId = googleClientId();
+    if (!clientId) throw new SyncError("Client ID Google web belum diisi di konfigurasi build.");
+    const oauth2 = await loadGis();
+    const token = await new Promise<GoogleToken>((resolve, reject) => {
+      let done = false;
+      const settle = (fn: () => void) => {
+        if (done) return;
+        done = true;
+        fn();
+      };
+      const client = oauth2.initTokenClient({
+        client_id: clientId,
+        scope: SCOPE,
+        callback: (response) => {
+          if (response.error || response.type) {
+            settle(() => reject(failGoogle(response, "token_error")));
+            return;
+          }
+          const accessToken = typeof response.access_token === "string" ? response.access_token : "";
+          if (!accessToken) {
+            settle(() => reject(new SyncError("Google tidak mengirim token akses.")));
+            return;
+          }
+          const seconds = Math.min(86_400, Math.max(60, Number(response.expires_in) || 3_600));
+          settle(() => resolve({ accessToken, expiresAt: Date.now() + seconds * 1_000 }));
+        },
+        error_callback: (error) => {
+          settle(() => reject(failGoogle(error, "popup_error")));
+        },
+      });
+      client.requestAccessToken({ prompt: "consent" });
+    });
+    googleToken = token;
+    // Bersihkan sisa refresh token dari alur lama di IndexedDB bila ada.
+    await clearTokens("google");
+  })();
+  loginInFlight = run.finally(() => {
+    loginInFlight = null;
+  });
+  return loginInFlight;
 }
 
 /* ---------- Token ---------- */
 
 export async function isGoogleConnected(): Promise<boolean> {
-  const tokens = await readTokens("google");
-  return Boolean(tokens && tokens.refreshToken);
+  return Boolean(googleToken && googleToken.expiresAt > Date.now() + 30_000);
 }
 
 async function googleAccessToken(force: boolean): Promise<string> {
-  const tokens = await readTokens("google");
-  if (!tokens) throw new SyncError("Akun Google belum tersambung. Tekan Masuk dengan Google.");
-  if (!force && tokens.accessToken && tokens.expiresAt > Date.now() + 60_000) return tokens.accessToken;
-  const clientId = googleClientId();
-  if (!clientId) throw new SyncError("Client ID Google web belum diisi di konfigurasi build.");
-  if (!tokens.refreshToken) throw new SyncError("Sesi Google habis. Tekan Masuk ulang.");
-  const fields = new URLSearchParams({
-    grant_type: "refresh_token",
-    refresh_token: tokens.refreshToken,
-    client_id: clientId,
-  });
-  const response = await fetch(TOKEN_ENDPOINT, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: fields.toString(),
-  });
-  if (!response.ok) {
-    throw new SyncError("Token Google tidak bisa diperbarui. Tekan Masuk ulang.");
+  if (!googleToken || force || googleToken.expiresAt <= Date.now() + 30_000) {
+    googleToken = null;
+    setState({ connected: false });
+    throw new SyncError("Sesi Google habis. Tekan Masuk dengan Google.");
   }
-  const fresh = parseTokenResponse((await response.json()) as TokenResponse);
-  await saveTokens("google", {
-    accessToken: fresh.accessToken,
-    refreshToken: fresh.refreshToken || tokens.refreshToken,
-    expiresAt: fresh.expiresAt,
-  });
-  return fresh.accessToken;
+  return googleToken.accessToken;
+}
+
+/** Hanya untuk pengujian: pasang token Google di memori tanpa popup GIS. */
+export function setGoogleTokenForTest(accessToken: string, expiresInSeconds = 3_600): void {
+  googleToken = { accessToken, expiresAt: Date.now() + expiresInSeconds * 1_000 };
 }
 
 /** Putuskan akun: cabut token di Google lalu hapus salinan lokal. */
 export async function disconnectGoogle(): Promise<void> {
-  const tokens = await readTokens("google");
-  const token = tokens?.refreshToken || tokens?.accessToken;
+  const token = googleToken?.accessToken ?? "";
+  googleToken = null;
   await clearTokens("google");
   try {
     localStorage.removeItem(ETAG_KEY);
@@ -538,6 +543,9 @@ export function resetEngineForTest(): void {
   active = false;
   deps = null;
   lastEngineWriteAt = 0;
+  googleToken = null;
+  loginInFlight = null;
+  gisLoading = null;
   state = { busy: false, connected: false, pending: false, lastSyncAt: 0, lastError: "", message: "" };
   listeners.clear();
 }
