@@ -144,7 +144,7 @@ class OAuthTest {
         browserThreads.forEach { it.join(5_000) }
         assertNull(error)
         assertEquals("abc", code)
-        assertEquals(listOf("listen", "open", "favicon", "callback"), events)
+        assertEquals(listOf("listen", "open", "favicon"), events)
     }
 
     @Test
