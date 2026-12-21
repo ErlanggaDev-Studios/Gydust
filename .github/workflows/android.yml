@@ -191,8 +191,16 @@ jobs:
       - name: Build release dan lint
         working-directory: android
         run: |
+          set -o pipefail
           chmod +x gradlew
-          ./gradlew :app:assembleRelease :app:testReleaseUnitTest :app:lintDebug --no-daemon --stacktrace
+          LOG="$RUNNER_TEMP/gradle.log"
+          if ! ./gradlew :app:assembleRelease :app:testReleaseUnitTest :app:lintDebug --no-daemon --stacktrace 2>&1 | tee "$LOG"; then
+            # Tampilkan galat penting sebagai anotasi supaya mudah dibaca dari halaman Actions.
+            grep -E "^e: |FAILED|AssertionError|Expected|What went wrong|Execution failed|Unresolved reference|error:" "$LOG" | head -n 15 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
+            exit 1
+          fi
 
       - name: Verifikasi tanda tangan
         if: env.SIGNED == '1'
