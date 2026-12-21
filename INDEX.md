@@ -298,3 +298,16 @@ Penyebab: `SyncScreen.loginGoogle` memanggil `SyncManager.connectGoogle` dari sc
 | `android/.../ui/screens/SyncScreen.kt` | Tidak lagi memakai `runCatching` yang menelan `CancellationException`; menampilkan status menunggu "Menunggu izin Google..." selama login; toast gagal hanya setelah galat nyata; batas: UI layar Sinkronisasi. |
 | `android/app/src/test/java/id/libratamentum/app/sync/OAuthTest.kt` | Test loopback nyata: listen sebelum browser, halaman sukses dan kode, halaman galat + `error_description`, permintaan tanpa kode diabaikan, timeout, port terpakai, state salah, parsing `error`/`error_description` tanpa token; batas: unit test JVM. |
 | `RULE.md`, `INDEX.md` | Aturan dan peta diperbarui untuk login loopback di thread latar; batas: dokumentasi. |
+
+### Revisi rilis 1.5.0: login Google Android dengan akun yang sudah punya izin
+
+Penyebab: `OAuthProvider.GOOGLE` memaksa `prompt=consent` setiap login. Bila akun sudah pernah memberi izin (misalnya lewat web), Google menampilkan halaman persetujuan ulang "Libratamentum sudah memiliki beberapa akses" yang di peramban ponsel bisa macet dengan tombol redup dan tidak pernah redirect. Halaman juga tidak punya jalan kembali ke aplikasi.
+
+| File | Ringkasan dan batas |
+|---|---|
+| `android/.../sync/OAuth.kt` | `OAuthProvider.GOOGLE` memakai `prompt=select_account` tanpa `prompt=consent`; `waitForCode` timeout 300 detik, abaikan koneksi peramban yang putus sebelum mengirim data, panggil `onCallback` saat Google mengirim kode/galat/state salah, halaman balasan memuat tautan `libratamentum://oauth/done`; `mergeTokens` memakai refresh token lama bila Google tidak mengirim yang baru; batas: alur loopback OAuth. |
+| `android/.../sync/SyncManager.kt` | `performGoogleLogin` memakai `runInterruptible` + timeout 300 detik, membawa aplikasi ke depan lewat `returnToApp` saat balasan loopback diterima, `onForeground` membatalkan login yang masih menunggu bila pengguna kembali tanpa balasan (tab ditutup/Batal), status "Masuk dibatalkan."; token disimpan lewat `mergeTokens`; batas: orkestrasi login Google. |
+| `android/.../ui/screens/SyncScreen.kt` | Menangani pembatalan login: reset `googleBusy`, tampilkan toast "Masuk dibatalkan.", teks menunggu menyebut kembali ke aplikasi untuk membatalkan; batas: UI layar Sinkronisasi. |
+| `android/app/src/main/AndroidManifest.xml` | `MainActivity` `launchMode=singleTask` dan intent-filter `libratamentum://oauth` untuk tautan kembali dari halaman balasan; batas: manifest. |
+| `android/app/src/test/java/id/libratamentum/app/sync/OAuthTest.kt` | Test `prompt=select_account` tanpa `consent`, `onCallback` pada kode/galat/Batal/state salah, koneksi spekulatif putus lalu tetap menunggu, callback lambat, tautan kembali, `mergeTokens`; batas: unit test JVM. |
+| `RULE.md`, `INDEX.md` | Aturan dan peta diperbarui untuk login Google tanpa `prompt=consent` dan jalan kembali ke aplikasi; batas: dokumentasi. |

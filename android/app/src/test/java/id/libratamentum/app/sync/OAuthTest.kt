@@ -31,6 +31,7 @@ class OAuthTest {
         val error: Throwable?,
         val events: List<String>,
         val browserResponse: Pair<Int, String>?,
+        val callbacks: Int = 0,
     )
 
     /** Jalankan waitForCode di thread terpisah; openBrowser memicu permintaan HTTP di thread lain. */
@@ -44,6 +45,7 @@ class OAuthTest {
         var code: String? = null
         var error: Throwable? = null
         var response: Pair<Int, String>? = null
+        var callbacks = 0
         val browserThreads = ArrayList<Thread>()
         val worker = Thread {
             try {
@@ -64,6 +66,10 @@ class OAuthTest {
                     },
                     timeoutMs = timeoutMs,
                     onListening = { events += "listen" },
+                    onCallback = {
+                        callbacks += 1
+                        events += "callback"
+                    },
                 )
             } catch (e: Throwable) {
                 error = e
@@ -73,7 +79,7 @@ class OAuthTest {
         worker.join(10_000)
         browserThreads.forEach { it.join(5_000) }
         assertFalse("waitForCode masih berjalan", worker.isAlive)
-        return LoopbackOutcome(code, error, events, response)
+        return LoopbackOutcome(code, error, events, response, callbacks)
     }
 
     @Test
@@ -81,10 +87,15 @@ class OAuthTest {
         val outcome = runLoopback("/?code=4%2Fabc&state=state1")
         assertNull(outcome.error)
         assertEquals("4/abc", outcome.code)
-        assertEquals(listOf("listen", "open:https://accounts.google.com/o/oauth2/v2/auth?x=1"), outcome.events)
+        assertEquals(
+            listOf("listen", "open:https://accounts.google.com/o/oauth2/v2/auth?x=1", "callback"),
+            outcome.events,
+        )
+        assertEquals(1, outcome.callbacks)
         val response = outcome.browserResponse
         assertEquals(200, response?.first)
         assertTrue(response?.second.orEmpty().contains("Akun tersambung"))
+        assertTrue(response?.second.orEmpty().contains("libratamentum://oauth/done"))
     }
 
     @Test
@@ -93,6 +104,7 @@ class OAuthTest {
         val error = outcome.error
         assertTrue(error is SyncException)
         assertEquals("Google menolak: invalid_grant (redirect_uri mismatch).", error?.message)
+        assertEquals(1, outcome.callbacks)
         val response = outcome.browserResponse
         assertEquals(200, response?.first)
         assertTrue(response?.second.orEmpty().contains("invalid_grant"))
@@ -132,7 +144,45 @@ class OAuthTest {
         browserThreads.forEach { it.join(5_000) }
         assertNull(error)
         assertEquals("abc", code)
-        assertEquals(listOf("listen", "open", "favicon"), events)
+        assertEquals(listOf("listen", "open", "favicon", "callback"), events)
+    }
+
+    @Test
+    fun `loopback tetap menunggu setelah koneksi spekulatif ditutup lalu menerima kode`() {
+        val outcome = runLoopback("/?code=abc&state=state1", openBrowser = { url ->
+            Thread {
+                // Chrome bisa membuka koneksi tanpa mengirim permintaan lalu menutupnya.
+                java.net.Socket("127.0.0.1", OAuth.PORT).close()
+                Thread.sleep(150)
+                httpGet(url.replace("https://accounts.google.com/o/oauth2/v2/auth?x=1", "http://127.0.0.1:${OAuth.PORT}/?code=abc&state=state1"))
+            }.start()
+        })
+        assertNull(outcome.error)
+        assertEquals("abc", outcome.code)
+        assertEquals(1, outcome.callbacks)
+    }
+
+    @Test
+    fun `loopback menunggu lama saat pengguna butuh waktu di halaman Google`() {
+        val outcome = runLoopback("/?code=lambat&state=state1", timeoutMs = 5_000, openBrowser = {
+            Thread {
+                Thread.sleep(600)
+                httpGet("http://127.0.0.1:${OAuth.PORT}/?code=lambat&state=state1")
+            }.start()
+        })
+        assertNull(outcome.error)
+        assertEquals("lambat", outcome.code)
+        assertEquals(1, outcome.callbacks)
+    }
+
+    @Test
+    fun `loopback melaporkan Batal dari Google dan tetap memanggil onCallback`() {
+        val outcome = runLoopback("/?error=access_denied")
+        assertTrue(outcome.error is SyncException)
+        assertEquals("Izin akun dibatalkan.", outcome.error?.message)
+        assertEquals(1, outcome.callbacks)
+        assertTrue(outcome.browserResponse?.second.orEmpty().contains("Sambungan dibatalkan"))
+        assertTrue(outcome.browserResponse?.second.orEmpty().contains("libratamentum://oauth/done"))
     }
 
     @Test
@@ -143,6 +193,7 @@ class OAuthTest {
         assertTrue(outcome.error is SyncException)
         assertTrue(outcome.error?.message.orEmpty().contains("Waktu menunggu izin Google habis"))
         assertTrue("timeout terlalu lama: $elapsed ms", elapsed < 3_000)
+        assertEquals(0, outcome.callbacks)
     }
 
     @Test
@@ -166,6 +217,22 @@ class OAuthTest {
         assertTrue(outcome.error is SyncException)
         assertTrue(outcome.error?.message.orEmpty().contains("tidak cocok"))
         assertTrue(outcome.browserResponse?.second.orEmpty().contains("Permintaan tidak cocok"))
+        assertEquals(1, outcome.callbacks)
+    }
+
+    @Test
+    fun `token baru memakai refresh token lama bila Google tidak mengirim yang baru`() {
+        val existing = OAuthTokens("akses-lama", "refresh-lama", 1_000L)
+        val fresh = OAuthTokens("akses-baru", "", 2_000L)
+        val merged = OAuth.mergeTokens(fresh, existing)
+        assertEquals("akses-baru", merged.accessToken)
+        assertEquals("refresh-lama", merged.refreshToken)
+        assertEquals(2_000L, merged.expiresAt)
+        val withNew = OAuth.mergeTokens(OAuthTokens("a", "refresh-baru", 3_000L), existing)
+        assertEquals("refresh-baru", withNew.refreshToken)
+        val withoutOld = OAuth.mergeTokens(fresh, null)
+        assertEquals("", withoutOld.refreshToken)
+        assertEquals("akses-baru", withoutOld.accessToken)
     }
 
     @Test
@@ -238,7 +305,11 @@ class OAuthTest {
             state = "s",
         )
         assertTrue(url.contains("access_type=offline"))
-        assertTrue(url.contains("prompt=consent"))
+        assertTrue(url.contains("prompt=select_account"))
+        assertFalse(url.contains("prompt=consent"))
+        assertFalse(url.contains("consent"))
         assertTrue(url.contains("scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive.appdata"))
+        assertTrue(url.contains("redirect_uri=http%3A%2F%2F127.0.0.1%3A53682%2F"))
+        assertTrue(url.contains("code_challenge_method=S256"))
     }
 }

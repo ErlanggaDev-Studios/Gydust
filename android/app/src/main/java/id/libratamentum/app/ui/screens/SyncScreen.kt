@@ -134,6 +134,11 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
                 googleConnected = SyncManager.hasGoogleAccount(context)
                 toast("Akun Google tersambung. Sinkronisasi aktif.")
             } catch (error: kotlinx.coroutines.CancellationException) {
+                googleBusy = false
+                googleConnected = SyncManager.hasGoogleAccount(context)
+                if (SyncManager.status.value.message.contains("dibatalkan")) {
+                    toast("Masuk dibatalkan.")
+                }
                 throw error
             } catch (error: Exception) {
                 googleBusy = false
@@ -275,7 +280,7 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
                         if (googleBusy) {
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                "Setujui izin di peramban. Jendela ini menunggu balasan Google.",
+                                "Setujui izin di peramban. Jendela ini menunggu balasan Google. Kembali ke aplikasi untuk membatalkan.",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.muted,
                             )
