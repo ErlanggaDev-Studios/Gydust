@@ -83,23 +83,44 @@ export async function forgetFolder(slot: "backup" | "export"): Promise<void> {
   await deleteHandle(slot);
 }
 
-/** Minta izin tulis bila belum diberikan. */
-type PermissionHandle = FileSystemDirectoryHandle & {
+/** Pemeriksaan izin tulis tanpa memunculkan prompt peramban. */
+type PermissionHandle = {
   queryPermission?: (descriptor: { mode: "read" | "readwrite" }) => Promise<PermissionState>;
   requestPermission?: (descriptor: { mode: "read" | "readwrite" }) => Promise<PermissionState>;
 };
 
-async function ensurePermission(handle: FileSystemDirectoryHandle): Promise<boolean> {
+/**
+ * Cek izin tulis. Bila [prompt] false (cadangan otomatis saat halaman dimuat
+ * atau ditutup), izin hanya ditanya lewat `queryPermission`; prompt tidak
+ * pernah muncul tanpa aksi pengguna.
+ */
+export async function ensureFolderPermission(
+  handle: FileSystemDirectoryHandle | PermissionHandle,
+  prompt: boolean,
+): Promise<boolean> {
   try {
     const perm = handle as PermissionHandle;
-    if (!perm.queryPermission || !perm.requestPermission) return true;
+    if (!perm.queryPermission) return true;
     const query = await perm.queryPermission({ mode: "readwrite" });
     if (query === "granted") return true;
+    if (!prompt || !perm.requestPermission) return false;
     const request = await perm.requestPermission({ mode: "readwrite" });
     return request === "granted";
   } catch {
     return false;
   }
+}
+
+/** Status izin folder tersimpan (hanya query, tanpa prompt). */
+export async function folderPermission(slot: "backup" | "export"): Promise<PermissionState> {
+  const handle = await loadHandle(slot);
+  if (!handle) return "denied";
+  return (await ensureFolderPermission(handle, false)) ? "granted" : "prompt";
+}
+
+/** Benar bila folder tersimpan masih punya izin tulis, tanpa meminta izin. */
+export async function hasFolderPermission(slot: "backup" | "export"): Promise<boolean> {
+  return (await folderPermission(slot)) === "granted";
 }
 
 /** Tulis berkas ke folder. Mengembalikan nama berkas atau null bila gagal. */
@@ -108,10 +129,12 @@ export async function writeToFolder(
   filename: string,
   data: Blob | string,
   handleOverride?: FileSystemDirectoryHandle,
+  options?: { prompt?: boolean },
 ): Promise<string | null> {
   const handle = handleOverride ?? (await loadHandle(slot));
   if (!handle) return null;
-  if (!(await ensurePermission(handle))) return null;
+  const prompt = options?.prompt !== false;
+  if (!(await ensureFolderPermission(handle, prompt))) return null;
   try {
     const file = await handle.getFileHandle(filename, { create: true });
     const writable = await file.createWritable();
@@ -129,7 +152,7 @@ export async function readFromFolder(
   filename: string,
 ): Promise<string | null> {
   const handle = await loadHandle(slot);
-  if (!handle || !(await ensurePermission(handle))) return null;
+  if (!handle || !(await ensureFolderPermission(handle, false))) return null;
   try {
     const file = await handle.getFileHandle(filename);
     return await (await file.getFile()).text();

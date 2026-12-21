@@ -1236,6 +1236,12 @@ img {
   gap: 4px;
 }
 
+.editor-font-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .option-row {
   display: flex;
   align-items: center;
@@ -1613,6 +1619,12 @@ img {
   align-items: stretch;
   position: relative;
   min-width: 0;
+}
+
+/* Panel menu harus di atas kartu lain walau kartu punya stacking context .enter. */
+.book-row:has(.menu[open]),
+.book-row.menu-open {
+  z-index: 80;
 }
 
 .book-row-main {

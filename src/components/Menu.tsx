@@ -60,6 +60,9 @@ export function Menu({ label, children, trigger, className = "" }: MenuProps) {
       ref={ref}
       onToggle={(event) => {
         const element = event.currentTarget;
+        // Kartu rak buku punya stacking context sendiri; angkat kartu saat menu
+        // terbuka supaya panelnya di atas semua kartu lain.
+        element.closest<HTMLElement>(".book-row")?.classList.toggle("menu-open", element.open);
         requestAnimationFrame(() => placePanel(element));
       }}
     >

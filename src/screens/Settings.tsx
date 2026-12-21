@@ -25,6 +25,7 @@ import {
   type ExportFontOption,
 } from "../lib/fonts";
 import {
+  folderPermission,
   forgetFolder,
   getFolder,
   pickFolder,
@@ -199,6 +200,7 @@ export function SettingsScreen() {
   const [resetOpen, setResetOpen] = useState(false);
   const [exportDoc, setExportDoc] = useState<ExportDocument | null>(null);
   const [folderBusy, setFolderBusy] = useState(false);
+  const [backupPermission, setBackupPermission] = useState<PermissionState>("granted");
   const importBackupRef = useRef<HTMLInputElement>(null);
   const importFontRef = useRef<HTMLInputElement>(null);
   const backupDoneTimer = useRef(0);
@@ -221,6 +223,21 @@ export function SettingsScreen() {
   useEffect(() => {
     return () => window.clearTimeout(backupDoneTimer.current);
   }, []);
+
+  // Hanya cek izin folder cadangan (tanpa prompt) untuk menampilkan status jeda.
+  useEffect(() => {
+    let alive = true;
+    if (!settings.autoBackup || !settings.backupFolder) {
+      setBackupPermission("granted");
+      return;
+    }
+    void folderPermission("backup").then((permission) => {
+      if (alive) setBackupPermission(permission);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [settings.autoBackup, settings.backupFolder, settings.lastBackupAt]);
 
   const trashCount = data.chapters.filter((chapter) => chapter.deletedAt !== null).length;
   const folderSupported = useMemo(() => supportsFolderPicker(), []);
@@ -731,6 +748,12 @@ export function SettingsScreen() {
             onChange={(value) => void toggleAutoBackup(value)}
           />
           <p className="hint">Folder: {settings.backupFolder || "belum dipilih"}</p>
+          {settings.autoBackup && settings.backupFolder && backupPermission !== "granted" ? (
+            <p className="hint status-text--danger">
+              Izin folder belum diberikan. Cadangan otomatis dijeda dan tidak memunculkan prompt saat halaman dibuka;
+              tekan “Cadangkan sekarang” untuk memberi izin.
+            </p>
+          ) : null}
           <div className="button-row">
             <button
               type="button"

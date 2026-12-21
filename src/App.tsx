@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Toasts } from "./components/Toasts";
 import { Shell } from "./components/Shell";
 import { exportJson } from "./lib/backup";
-import { writeToFolder } from "./lib/folders";
+import { hasFolderPermission, writeToFolder } from "./lib/folders";
 import { useDisplayMode, useScrollReveal } from "./lib/motion";
 import { libraryAliasTarget, navigate, useRoute } from "./lib/router";
 import { useStore } from "./lib/store";
@@ -61,6 +61,7 @@ export default function App() {
   const oauthHandled = useRef(false);
   const syncStarted = useRef(false);
   const lastBackupRef = useRef("");
+  const backupPausedRef = useRef(false);
   const hiddenUploadRef = useRef(false);
   const stopEngine = useRef<(() => void) | null>(null);
   const syncSignatureRef = useRef("");
@@ -195,7 +196,8 @@ export default function App() {
     if (!first) markLocalChange();
   }, [data, settings.sync.enabled, settings.sync.provider]);
 
-  // Cadangan otomatis ke folder pilihan dengan jeda 30 detik.
+  // Cadangan otomatis ke folder pilihan dengan jeda 30 detik. Izin folder hanya
+  // dicek lewat queryPermission; prompt izin tidak pernah muncul saat halaman dimuat.
   useEffect(() => {
     if (!settings.autoBackup || !settings.backupFolder) return;
     const key = backupKey(data);
@@ -203,7 +205,20 @@ export default function App() {
     const timer = window.setTimeout(async () => {
       const current = getData();
       if (!current.settings.autoBackup || !current.settings.backupFolder) return;
-      const written = await writeToFolder("backup", "libratamentum-cadangan.json", exportJson(current));
+      if (!(await hasFolderPermission("backup"))) {
+        if (!backupPausedRef.current) {
+          backupPausedRef.current = true;
+          toast(
+            "Cadangan otomatis dijeda: izin folder belum diberikan. Buka Setelan lalu tekan Cadangkan sekarang untuk memberi izin.",
+            "info",
+          );
+        }
+        return;
+      }
+      backupPausedRef.current = false;
+      const written = await writeToFolder("backup", "libratamentum-cadangan.json", exportJson(current), undefined, {
+        prompt: false,
+      });
       if (written) {
         lastBackupRef.current = key;
         updateSettings({ lastBackupAt: Date.now(), backupDocUri: written });
@@ -219,9 +234,18 @@ export default function App() {
       const key = backupKey(current);
       if (key === lastBackupRef.current) return;
       lastBackupRef.current = key;
-      void writeToFolder("backup", "libratamentum-cadangan.json", exportJson(current)).then((written) => {
+      void (async () => {
+        // Saat halaman ditutup cukup cek izin; jangan memunculkan prompt.
+        if (!(await hasFolderPermission("backup"))) return;
+        const written = await writeToFolder(
+          "backup",
+          "libratamentum-cadangan.json",
+          exportJson(current),
+          undefined,
+          { prompt: false },
+        );
         if (written) updateSettings({ lastBackupAt: Date.now(), backupDocUri: written });
-      });
+      })();
     };
     const onVisibility = () => {
       if (document.visibilityState === "hidden") flush();

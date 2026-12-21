@@ -166,6 +166,12 @@ export function ExportSheet({ open, doc, onClose }: ExportSheetProps) {
     }
   };
 
+  const backToFormat = () => {
+    setDone(null);
+    setError("");
+    setStep("format");
+  };
+
   const chooseFormat = (formatKey: ExportFormatKey) => {
     if (!hasContent || busy) return;
     setCurrentFormat(formatKey);
@@ -210,7 +216,7 @@ export function ExportSheet({ open, doc, onClose }: ExportSheetProps) {
             <button
               type="button"
               className="btn btn-ghost btn-sm sheet-back"
-              onClick={() => setStep("format")}
+              onClick={backToFormat}
               aria-label="Kembali ke pilihan format"
             >
               Kembali
@@ -227,7 +233,7 @@ export function ExportSheet({ open, doc, onClose }: ExportSheetProps) {
               <button
                 type="button"
                 className="btn btn-secondary"
-                onClick={() => setStep("format")}
+                onClick={backToFormat}
                 disabled={busy}
               >
                 Kembali
