@@ -175,14 +175,17 @@ object SyncManager {
         migrateLegacyTokens(appContext, store)
         val vault = TokenStore(appContext)
         val clientId = BuildConfig.GOOGLE_CLIENT_ID.trim()
-        val tokenSource = VaultTokenSource(vault) { refreshToken ->
-            OAuth.refresh(
-                provider = OAuthProvider.GOOGLE,
-                clientId = clientId,
-                clientSecret = "",
-                refreshToken = refreshToken,
-            )
-        }
+        val tokenSource = VaultTokenSource(
+            vault = vault,
+            refresh = { refreshToken ->
+                OAuth.refresh(
+                    provider = OAuthProvider.GOOGLE,
+                    clientId = clientId,
+                    clientSecret = "",
+                    refreshToken = refreshToken,
+                )
+            },
+        )
         val drive = DriveFile(NetTransport, tokenSource)
         val host = object : EngineHost {
             override fun exportJson(): String = store.exportJson()
@@ -397,9 +400,12 @@ object SyncManager {
                 val vault = TokenStore(context)
                 if (vault.read() == null) throw SyncException("Akun Google belum tersambung. Tekan Masuk dengan Google.")
                 val clientId = BuildConfig.GOOGLE_CLIENT_ID.trim()
-                val tokenSource = VaultTokenSource(vault) { refreshToken ->
-                    OAuth.refresh(OAuthProvider.GOOGLE, clientId, "", refreshToken)
-                }
+                val tokenSource = VaultTokenSource(
+                    vault = vault,
+                    refresh = { refreshToken ->
+                        OAuth.refresh(OAuthProvider.GOOGLE, clientId, "", refreshToken)
+                    },
+                )
                 val files = DriveFile(NetTransport, tokenSource).readAll()
                 if (files.isEmpty()) {
                     "Sambungan berhasil. Belum ada cadangan di Google Drive."
