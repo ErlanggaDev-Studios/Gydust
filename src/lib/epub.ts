@@ -48,12 +48,20 @@ function blockHtml(block: Block): string {
 
 function style(embedded: boolean): string {
   const family = embedded ? "'LibratamentumFont', Georgia, serif" : "Georgia, \"Times New Roman\", serif";
+  // Font sisipan hanya punya satu bobot normal. Tanpa penjaga ini, pembaca
+  // e-book membuat tebal tiruan pada heading dan <strong> sehingga huruf tampak dobel.
   const face = embedded
-    ? "@font-face{font-family:'LibratamentumFont';src:url('fonts/libratamentum.ttf');font-weight:normal;font-style:normal;}\n"
+    ? "@font-face{font-family:'LibratamentumFont';src:url('fonts/libratamentum.ttf');font-weight:400;font-style:normal;}\n"
+    : "";
+  const guard = embedded
+    ? "font-weight:400;font-synthesis:none;-webkit-font-synthesis:none;"
+    : "";
+  const boldGuard = embedded
+    ? "h1,h2,h3,h4,strong,b{font-weight:400;font-synthesis:none;-webkit-font-synthesis:none;}\n"
     : "";
   return (
     face +
-    `body{font-family:${family};line-height:1.7;margin:0;padding:1.4em;color:#241f18;background:#f4efe4;}
+    `body{font-family:${family};${guard}line-height:1.7;margin:0;padding:1.4em;color:#241f18;background:#f4efe4;}
 h1{font-size:1.7em;line-height:1.25;margin:0 0 .4em;}
 .byline{font-family:system-ui,sans-serif;font-style:italic;color:#5a5142;margin:0 0 1.6em;}
 h2{font-size:1.35em;margin:1.6em 0 .6em;}
@@ -64,7 +72,7 @@ blockquote{margin:1em 0;padding-left:1em;border-left:3px solid #1f6b5a;color:#5a
 code{font-family:monospace;font-size:.92em;background:#e3eee8;padding:.05em .25em;}
 hr{border:0;border-top:1px solid #cfc4b1;margin:1.5em 0;}
 ul{padding-left:1.3em;margin:.4em 0 .85em;}
-.cover{margin:0;padding:0;text-align:center;background:#f4efe4;}
+${boldGuard}.cover{margin:0;padding:0;text-align:center;background:#f4efe4;}
 .cover img{max-width:100%;height:auto;}`
   );
 }
