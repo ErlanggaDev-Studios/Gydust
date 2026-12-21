@@ -27,6 +27,8 @@ import {
   resetEngineForTest,
   setGoogleTokenForTest,
   startEngine,
+  subscribeEngine,
+  syncInBackground,
   syncNow,
 } from "./syncEngine";
 import type { AppData, Chapter, SyncSettings } from "./types";
@@ -615,6 +617,106 @@ describe("sinkronisasi Drive", () => {
     documentStub.dispatch("visibilitychange");
     await vi.advanceTimersByTimeAsync(0);
     expect(fetchMock).toHaveBeenCalled();
+  });
+
+  it("tarik latar tanpa perubahan tidak mengubah label sinkron", async () => {
+    installBrowser();
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    setGoogleTokenForTest("a");
+    const text = exportJson(appData([chapter("sama", 10)]));
+    storage.set("libratamentum.drive.etag", "e1");
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (method === "GET" && url.includes("/drive/v2/files?")) {
+        return json({ items: [{ id: "f1", etag: "e1" }] });
+      }
+      if (method === "GET" && url.includes("alt=media")) {
+        return new Response(text, { status: 200 });
+      }
+      throw new Error(`Tak terduga: ${method} ${url}`);
+    });
+    startEngine(engineDeps(appData([chapter("sama", 10)])).deps);
+    await vi.advanceTimersByTimeAsync(0);
+    await syncNow();
+    const settled = engineState();
+    expect(settled.message).toBe("Tersinkron.");
+    const seen: string[] = [];
+    const unsubscribe = subscribeEngine(() => seen.push(engineState().message));
+    await vi.advanceTimersByTimeAsync(25_000);
+    unsubscribe();
+    expect(seen).not.toContain("Menyinkronkan…");
+    expect(engineState().message).toBe("Tersinkron.");
+    expect(engineState().lastSyncAt).toBe(settled.lastSyncAt);
+    expect(engineState().busy).toBe(false);
+  });
+
+  it("tarik latar yang menemukan perubahan menampilkan proses lalu Tersinkron", async () => {
+    installBrowser();
+    setGoogleTokenForTest("a");
+    const remoteText = exportJson(appData([chapter("dari cloud", 30), chapter2()]));
+    storage.set("libratamentum.drive.etag", "e1");
+    let uploads = 0;
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (method === "GET" && url.includes("/drive/v2/files?")) {
+        return json({ items: [{ id: "f1", etag: "e2" }] });
+      }
+      if (method === "GET" && url.includes("alt=media")) {
+        return new Response(remoteText, { status: 200 });
+      }
+      if (method === "PUT") {
+        uploads += 1;
+        return json({ id: "f1" });
+      }
+      throw new Error(`Tak terduga: ${method} ${url}`);
+    });
+    const local = engineDeps(appData([chapter("lokal", 10)]));
+    startEngine(local.deps);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const seen: string[] = [];
+    const unsubscribe = subscribeEngine(() => seen.push(engineState().message));
+    await syncInBackground();
+    unsubscribe();
+    expect(local.local.chapters.some((item) => item.body === "dari cloud")).toBe(true);
+    expect(seen).toContain("Menyinkronkan…");
+    expect(engineState().message).toBe("Tersinkron.");
+    expect(engineState().busy).toBe(false);
+    expect(engineState().lastSyncAt).toBeGreaterThan(0);
+  });
+
+  it("sinkron yang ditekan pengguna selalu menampilkan Menyinkronkan", async () => {
+    installBrowser();
+    setGoogleTokenForTest("a");
+    const text = exportJson(appData([chapter("sama", 10)]));
+    storage.set("libratamentum.drive.etag", "e1");
+    const pending: { release: (() => void) | null } = { release: null };
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (method === "GET" && url.includes("/drive/v2/files?")) {
+        await new Promise<void>((resolve) => {
+          pending.release = resolve;
+        });
+        return json({ items: [{ id: "f1", etag: "e1" }] });
+      }
+      if (method === "GET" && url.includes("alt=media")) {
+        return new Response(text, { status: 200 });
+      }
+      throw new Error(`Tak terduga: ${method} ${url}`);
+    });
+    startEngine(engineDeps(appData([chapter("sama", 10)])).deps);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const run = syncNow();
+    expect(engineState().busy).toBe(true);
+    expect(engineState().message).toBe("Menyinkronkan…");
+    await vi.waitFor(() => expect(pending.release).not.toBeNull());
+    pending.release?.();
+    await run;
+    expect(engineState().busy).toBe(false);
+    expect(engineState().message).toBe("Tersinkron.");
   });
 });
 

@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
@@ -48,8 +49,8 @@ val LibratamentumEaseSoft = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 val LibratamentumEaseInOut = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
 val LibratamentumBarEase = CubicBezierEasing(0.5f, 0f, 0.9f, 0.55f)
 
-/** Nama lama dipertahankan agar pemanggil lama tetap jelas. */
-val LibratamentumEntranceEase = LibratamentumEaseOut
+/** Kurva lembut yang sama dengan EASE_SOFT di web untuk semua scroll-reveal. */
+val LibratamentumEntranceEase = LibratamentumEaseSoft
 
 /** Batas durasi masuk dan keluar yang dipakai semua animasi Libratamentum. */
 const val LIBRATAMENTUM_ENTER_MIN_MILLIS = 450
@@ -176,7 +177,7 @@ fun Modifier.entrance(
     staggerMillis: Int = LIBRATAMENTUM_STAGGER_MILLIS,
     maxIndex: Int = 5,
     delayMillis: Int = 0,
-    easing: Easing = LibratamentumEaseOut,
+    easing: Easing = LibratamentumEaseSoft,
     springDamping: Float? = null,
     springStiffness: Float = Spring.StiffnessMedium,
     scaleFrom: Float = 1f,
@@ -184,11 +185,13 @@ fun Modifier.entrance(
     val motion = rememberMotionEnabled()
     val duration = durationMillis.coerceIn(LIBRATAMENTUM_ENTER_MIN_MILLIS, LIBRATAMENTUM_ENTER_MAX_MILLIS)
     val stagger = staggerMillis.coerceIn(LIBRATAMENTUM_STAGGER_MIN_MILLIS, LIBRATAMENTUM_STAGGER_MAX_MILLIS)
-    val progress = remember { Animatable(if (motion) 0f else 1f) }
+    // Status "pernah terlihat" disimpan per item LazyColumn supaya item yang
+    // digulir balik tidak dianimasikan ulang walau sempat keluar komposisi.
+    val seen = rememberSaveable { mutableStateOf(false) }
+    val progress = remember { Animatable(if (motion && !seen.value) 0f else 1f) }
     // false = posisi belum diketahui; graphicsLayer menampilkan alpha 1.
     var positionKnown by remember { mutableStateOf(false) }
     var inViewport by remember { mutableStateOf(false) }
-    var started by remember { mutableStateOf(false) }
     val exitAlpha = remember { mutableFloatStateOf(1f) }
     val view = LocalView.current
     val gate by rememberUpdatedState(play)
@@ -199,20 +202,23 @@ fun Modifier.entrance(
         }
         // Jangan pernah memulai atau menahan animasi tanpa bukti item terlihat.
         if (!positionKnown || !inViewport) return@LaunchedEffect
-        if (!started) {
-            started = true
-            // Saat masuk lewat scroll biasa, item sudah terpisah waktunya secara alami.
-            if (gate) {
-                val wait = (delayMillis + index.coerceIn(0, maxIndex) * stagger).toLong()
-                if (wait > 0) delay(wait)
-            }
+        if (seen.value) {
+            // Sudah pernah terlihat: langsung tampil tanpa animasi masuk ulang.
+            if (progress.value != 1f) progress.snapTo(1f)
+            return@LaunchedEffect
         }
-        // Juga melanjutkan animasi yang terputus saat item keluar lalu masuk lagi.
+        seen.value = true
+        // Saat masuk lewat scroll biasa, item sudah terpisah waktunya secara alami.
+        if (gate) {
+            val wait = (delayMillis + index.coerceIn(0, maxIndex) * stagger).toLong()
+            if (wait > 0) delay(wait)
+        }
+        // Easing lembut dikunci sama dengan web (EASE_SOFT), apa pun parameter pemanggil.
         progress.animateTo(
             targetValue = 1f,
             animationSpec = tween(
                 durationMillis = duration,
-                easing = easing,
+                easing = LibratamentumEaseSoft,
             ),
         )
     }

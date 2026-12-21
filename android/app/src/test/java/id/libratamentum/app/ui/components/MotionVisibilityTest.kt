@@ -40,6 +40,15 @@ class MotionVisibilityTest {
     }
 
     @Test
+    fun durasiDanKurvaSamaDenganWeb() {
+        assertTrue(LIBRATAMENTUM_ENTER_MIN_MILLIS == 450)
+        assertTrue(LIBRATAMENTUM_ENTER_MAX_MILLIS == 600)
+        assertTrue(LIBRATAMENTUM_ENTER_MILLIS in 450..600)
+        assertTrue(LIBRATAMENTUM_EXIT_MILLIS in 180..220)
+        assertEquals(LibratamentumEntranceEase, LibratamentumEaseSoft)
+    }
+
+    @Test
     fun daftarPendekTetapTerlihatSemua() {
         val heights = listOf(0f, 80f, 160f, 240f)
         heights.forEach { top ->

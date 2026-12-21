@@ -7,7 +7,8 @@
  * (fade + rise + stagger) dan memudar saat keluar lewat atas layar.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { planRevealEnter, planRevealExit } from "./reveal";
 
 export const EASE_OUT = "cubic-bezier(0.05, 0.7, 0.1, 1)";
 export const EASE_EXIT = "cubic-bezier(0.3, 0, 0.8, 0.15)";
@@ -126,7 +127,8 @@ export function entranceStyle(
   const style: Record<string, string | number> = {
     "--enter-duration": `${clampEnter(spec.duration)}ms`,
     "--enter-delay": `${delay}ms`,
-    "--enter-easing": spec.easing ?? EASE_OUT,
+    // Semua scroll-reveal memakai kurva lembut yang sama dengan Android.
+    "--enter-easing": EASE_SOFT,
     "--enter-x": axis === "X" ? `${sign * distance}px` : "0px",
     "--enter-y": axis === "Y" ? `${sign * distance}px` : "0px",
     "--enter-scale": spec.scale ?? 1,
@@ -154,7 +156,9 @@ export function barEntranceStyle(index: number): React.CSSProperties {
  * Elemen `.enter` yang baru saja dipasang ikut diamati setelah DOM berubah.
  */
 export function useScrollReveal(key?: unknown): void {
-  useEffect(() => {
+  // Layout effect memasang reveal-ready sebelum cat dasar, jadi item belum
+  // sempat terlihat lalu berkedip hilang saat animasi masuk dimulai.
+  useLayoutEffect(() => {
     if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") {
       return;
     }
@@ -162,12 +166,14 @@ export function useScrollReveal(key?: unknown): void {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     const revealed = new Set<Element>();
     const observed = new WeakSet<Element>();
+    let seen = new WeakSet<Element>();
     let observer: IntersectionObserver | null = null;
     let mutation: MutationObserver | null = null;
     let frame = 0;
 
-    const clearElement = (el: Element) => {
+    const clearElement = (el: Element, forget = false) => {
       el.classList.remove("is-in", "is-out", "is-leaving");
+      if (forget) el.classList.remove("is-seen");
       const html = el as HTMLElement;
       html.style.removeProperty("--reveal-delay");
       html.style.removeProperty("--reveal-exit");
@@ -175,8 +181,9 @@ export function useScrollReveal(key?: unknown): void {
 
     const revealAllNow = () => {
       root.classList.remove("reveal-ready");
-      document.querySelectorAll(".enter").forEach(clearElement);
+      document.querySelectorAll(".enter").forEach((el) => clearElement(el, true));
       revealed.clear();
+      seen = new WeakSet<Element>();
     };
 
     const onScroll = () => {
@@ -224,23 +231,39 @@ export function useScrollReveal(key?: unknown): void {
             if (entry.isIntersecting) {
               el.classList.remove("is-out", "is-leaving");
               html.style.removeProperty("--reveal-exit");
-              const delay = Math.min(batch, 6) * STAGGER_MS;
-              batch += 1;
-              html.style.setProperty("--reveal-delay", `${delay}ms`);
-              el.classList.add("is-in");
+              const plan = planRevealEnter(seen.has(el));
+              if (plan.seen) seen.add(el);
+              if (plan.animate) {
+                const delay = Math.min(batch, 6) * STAGGER_MS;
+                batch += 1;
+                html.style.setProperty("--reveal-delay", `${delay}ms`);
+                el.classList.add("is-seen", "is-in");
+              } else {
+                // Sudah pernah terlihat: tampil lagi tanpa animasi masuk ulang.
+                el.classList.remove("is-in");
+                html.style.removeProperty("--reveal-delay");
+                el.classList.add("is-seen");
+              }
               revealed.add(el);
-            } else if (entry.boundingClientRect.top < 0) {
-              revealed.delete(el);
-              el.classList.remove("is-in", "is-leaving");
-              html.style.removeProperty("--reveal-delay");
-              html.style.removeProperty("--reveal-exit");
-              el.classList.add("is-out");
             } else {
-              // Masih di bawah viewport: siap untuk muncul saat digulir.
+              const exit = planRevealExit(seen.has(el), entry.boundingClientRect.top < 0);
               revealed.delete(el);
-              el.classList.remove("is-in", "is-leaving");
-              html.style.removeProperty("--reveal-delay");
-              html.style.removeProperty("--reveal-exit");
+              if (exit === "out") {
+                el.classList.remove("is-in", "is-leaving");
+                html.style.removeProperty("--reveal-delay");
+                html.style.removeProperty("--reveal-exit");
+                el.classList.add("is-out");
+              } else if (exit === "seen") {
+                // Sudah terlihat dan masih di bawah viewport: jangan sembunyikan.
+                el.classList.remove("is-in", "is-leaving", "is-out");
+                html.style.removeProperty("--reveal-delay");
+                html.style.removeProperty("--reveal-exit");
+              } else {
+                // Belum pernah terlihat: siap untuk muncul saat digulir.
+                el.classList.remove("is-in", "is-leaving", "is-out");
+                html.style.removeProperty("--reveal-delay");
+                html.style.removeProperty("--reveal-exit");
+              }
             }
           });
           onScroll();
