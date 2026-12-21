@@ -191,9 +191,11 @@ export default function App() {
       ...data,
       settings: { ...data.settings, lastBackupAt: 0, backupDocUri: "", sync: { ...data.settings.sync, lastSyncAt: 0, lastError: "" } },
     });
-    const first = syncSignatureRef.current === "";
+    const previous = syncSignatureRef.current;
     syncSignatureRef.current = signature;
-    if (!first) markLocalChange();
+    // Hanya perubahan isi yang benar-benar berbeda yang dianggap perubahan lokal;
+    // perubahan waktu sinkron atau pemantulan status tidak boleh memicu unggahan.
+    if (previous !== "" && previous !== signature) markLocalChange();
   }, [data, settings.sync.enabled, settings.sync.provider]);
 
   // Cadangan otomatis ke folder pilihan dengan jeda 30 detik. Izin folder hanya

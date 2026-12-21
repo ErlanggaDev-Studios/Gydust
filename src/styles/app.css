@@ -983,17 +983,26 @@ img {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* Konten terlihat sejak awal; animasi hanya ditambahkan saat JS menandai
-     item masuk viewport. Tanpa IntersectionObserver, konten tetap statis. */
+  /* Item yang belum pernah terlihat disembunyikan sebelum observer memicu
+     animasi, jadi tidak ada kilatan posisi akhir lalu melompat. Tanpa
+     IntersectionObserver atau dengan reduced motion, reveal-ready tidak dipasang. */
   .reveal-ready .enter {
-    transition:
-      opacity var(--enter-duration, 560ms) var(--enter-easing, var(--ease-out)) var(--reveal-delay, 0ms),
-      transform var(--enter-duration, 560ms) var(--enter-easing, var(--ease-out)) var(--reveal-delay, 0ms);
     will-change: opacity, transform;
   }
 
+  .reveal-ready .enter:not(.is-in):not(.is-seen) {
+    opacity: 0;
+    transform: translate3d(var(--enter-x, 0px), var(--enter-y, 18px), 0) scale(var(--enter-scale, 1));
+  }
+
   .reveal-ready .enter.is-in {
-    animation: libratamentumEnter var(--enter-duration, 560ms) var(--enter-easing, var(--ease-out)) var(--reveal-delay, 0ms) both;
+    animation: libratamentumEnter var(--enter-duration, 560ms) var(--ease-soft) var(--reveal-delay, 0ms) both;
+  }
+
+  .reveal-ready .enter.is-seen {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    transition: opacity 200ms var(--ease-exit) 0ms, transform 200ms var(--ease-exit) 0ms;
   }
 
   .reveal-ready .enter.is-leaving {

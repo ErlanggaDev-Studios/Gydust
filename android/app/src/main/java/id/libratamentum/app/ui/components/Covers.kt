@@ -21,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,8 +32,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.libratamentum.app.data.Book
@@ -56,31 +59,43 @@ fun BookCover(book: Book, modifier: Modifier = Modifier) {
                 modifier = Modifier.matchParentSize(),
             )
         } else {
-            Box(
-                Modifier
-                    .fillMaxHeight()
-                    .width(3.dp)
-                    .background(Color.White.copy(alpha = 0.22f)),
-            )
-            Text(
-                text = book.title.trim().take(1).uppercase(),
-                color = Color(0xFFFFFCF5),
-                fontFamily = FontFamily.Serif,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 22.sp,
-                modifier = Modifier.align(Alignment.Center),
-            )
-            Text(
-                text = "libratamentum",
-                color = Color.White.copy(alpha = 0.62f),
-                fontSize = 6.sp,
-                letterSpacing = 0.4.sp,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(4.dp),
-            )
+            // Ukuran tulisan sampul tidak mengikuti skala huruf sistem supaya
+            // huruf awal dan merek tidak bertabrakan atau meluber dari kartu.
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density = density.density, fontScale = 1f),
+            ) {
+                Box(Modifier.matchParentSize()) {
+                    Box(
+                        Modifier
+                            .align(Alignment.CenterStart)
+                            .fillMaxHeight()
+                            .width(3.dp)
+                            .background(Color.White.copy(alpha = 0.22f)),
+                    )
+                    Text(
+                        text = book.title.trim().take(1).uppercase(),
+                        color = Color(0xFFFFFCF5),
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 22.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                    Text(
+                        text = "libratamentum",
+                        color = Color.White.copy(alpha = 0.62f),
+                        fontSize = 6.sp,
+                        letterSpacing = 0.4.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(4.dp),
+                    )
+                }
+            }
         }
     }
 }

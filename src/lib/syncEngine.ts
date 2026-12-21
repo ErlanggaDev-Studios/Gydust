@@ -496,13 +496,27 @@ function contentSignature(data: AppData): string {
   });
 }
 
-/** Tarik bila berubah; bila ada antrean lokal, tulis dengan CAS (412 → ulangi maks 3 kali). */
-export async function syncNow(): Promise<void> {
+/**
+ * Tarik bila berubah; bila ada antrean lokal, tulis dengan CAS (412 → ulangi maks 3 kali).
+ * Sinkron latar tidak menyentuh busy/message sampai benar-benar ada perubahan data;
+ * sinkron yang diminta pengguna selalu menampilkan "Menyinkronkan…" sejak awal.
+ */
+async function runSync(userInitiated: boolean): Promise<void> {
   if (!deps) return;
-  if (running) return running;
+  if (running) {
+    if (userInitiated) setState({ busy: true, message: "Menyinkronkan…", lastError: "" });
+    return running;
+  }
   running = (async () => {
     const current = deps as EngineDeps;
-    setState({ busy: true, message: "Menyinkronkan…", lastError: "" });
+    let announced = false;
+    const announce = () => {
+      if (announced) return;
+      announced = true;
+      setState({ busy: true, message: "Menyinkronkan…", lastError: "" });
+    };
+    // Pengguna menekan sinkron, atau memang ada antrean lokal yang harus diunggah.
+    if (userInitiated || state.pending) announce();
     try {
       if (!state.connected) await refreshConnected();
       const remote = await readRemote();
@@ -518,24 +532,41 @@ export async function syncNow(): Promise<void> {
         }
       }
       const differs = !remoteData || contentSignature(current.getData()) !== contentSignature(remoteData);
-      if (!remote || state.pending || changed || differs) {
+      const hadWork = !remote || state.pending || changed || differs;
+      if (hadWork) {
+        announce();
         await pushWithCas(current);
         writePending(false);
         setState({ pending: false });
       }
-      const stamp = Date.now();
-      current.updateSync({ lastSyncAt: stamp, lastError: "" });
-      setState({ lastSyncAt: stamp, message: "Tersinkron." });
+      if (hadWork || userInitiated) {
+        const stamp = Date.now();
+        current.updateSync({ lastSyncAt: stamp, lastError: "" });
+        setState({ lastSyncAt: stamp, message: "Tersinkron." });
+      }
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Sinkronisasi gagal.";
-      current.updateSync({ lastError: message });
-      setState({ lastError: message, message });
+      // Tarik latar yang tidak mengubah apa pun tidak boleh mengubah label status.
+      if (userInitiated || announced) {
+        const message = error instanceof Error ? error.message : "Sinkronisasi gagal.";
+        current.updateSync({ lastError: message });
+        setState({ lastError: message, message });
+      }
     } finally {
-      setState({ busy: false });
+      if (announced || state.busy) setState({ busy: false });
       running = null;
     }
   })();
   return running;
+}
+
+/** Sinkron yang diminta pengguna (tombol Sinkronkan). */
+export function syncNow(): Promise<void> {
+  return runSync(true);
+}
+
+/** Sinkron latar (polling/pemicu otomatis) yang diam bila tidak ada perubahan. */
+export function syncInBackground(): Promise<void> {
+  return runSync(false);
 }
 
 async function pushWithCas(current: EngineDeps): Promise<void> {
@@ -587,7 +618,7 @@ export function markLocalChange(): void {
   pushTimer = setTimeout(() => {
     pushTimer = null;
     if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-    void syncNow();
+    void syncInBackground();
   }, PUSH_DEBOUNCE_MS);
 }
 
@@ -598,7 +629,7 @@ export function flushPending(): void {
     clearTimeout(pushTimer);
     pushTimer = null;
   }
-  void syncNow();
+  void syncInBackground();
 }
 
 /** Tarik saja (polling): unduh hanya bila etag berubah. */
@@ -612,17 +643,18 @@ export async function pollOnce(): Promise<void> {
     const remote = await readRemote();
     if (!remote) return;
     if (state.pending) {
-      void syncNow();
+      void syncInBackground();
       return;
     }
     if (remote.etag === lastEtag() && lastEtag()) return;
     markEngineWrite();
     const report = current.applySync(remote.text);
     rememberEtag(remote.etag);
-    const stamp = Date.now();
     if (report.changed) {
+      const stamp = Date.now();
+      setState({ busy: true, message: "Menyinkronkan…", lastError: "" });
       current.updateSync({ lastSyncAt: stamp, lastError: "" });
-      setState({ lastSyncAt: stamp, message: "Perubahan baru digabung." });
+      setState({ lastSyncAt: stamp, message: "Tersinkron.", busy: false });
     }
   } catch {
     // Galat jaringan saat polling latar diabaikan; coba lagi di putaran berikutnya.
@@ -644,7 +676,7 @@ const onVisible = () => {
   else void pollOnce();
 };
 const onOnline = () => {
-  void syncNow();
+  void syncInBackground();
 };
 
 /** Mulai mesin sinkronisasi. Mengembalikan fungsi berhenti. */
@@ -654,7 +686,7 @@ export function startEngine(next: EngineDeps): () => void {
   if (readPending()) setState({ pending: true });
   void refreshConnected()
     .then(() => {
-      if (state.pending) return syncNow();
+      if (state.pending) return syncInBackground();
       return undefined;
     })
     .catch(() => undefined);
