@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import id.libratamentum.app.BuildConfig
+import id.libratamentum.app.MainActivity
 import id.libratamentum.app.data.LibratamentumStore
 import id.libratamentum.app.data.SyncSettings
 import kotlinx.coroutines.CoroutineScope
@@ -102,6 +103,9 @@ object SyncManager {
     /** Dipanggil saat aplikasi terlihat: mulai polling 8 detik dan tarik perubahan. */
     fun onForeground(context: Context, store: LibratamentumStore) {
         foreground = true
+        // Pengguna kembali ke aplikasi (misalnya menutup tab atau menekan Batal) tanpa
+        // balasan loopback: hentikan login yang menunggu supaya tombol tidak macet.
+        cancelGoogleLoginIfWaiting()
         val settings = store.state.value.settings.sync
         if (!settings.enabled || SyncProvider.of(settings.provider) != SyncProvider.DRIVE) {
             autoOnOpen(context, store)
@@ -314,6 +318,30 @@ object SyncManager {
     fun hasGoogleAccount(context: Context): Boolean = TokenStore(context).read() != null
 
     private var googleLoginJob: Deferred<Unit>? = null
+    @Volatile private var googleWaitingForBrowser = false
+
+    private const val GOOGLE_LOGIN_TIMEOUT_MS = 300_000
+
+    /** Batalkan login yang masih menunggu balasan peramban (tab ditutup atau Batal). */
+    private fun cancelGoogleLoginIfWaiting() {
+        if (!googleWaitingForBrowser) return
+        val job = synchronized(this) { googleLoginJob } ?: return
+        googleWaitingForBrowser = false
+        if (job.isActive) job.cancel()
+    }
+
+    /** Bawa aplikasi kembali ke depan setelah peramban mengirim balasan loopback. */
+    private fun returnToApp(context: Context) {
+        runCatching {
+            val intent = Intent(context, MainActivity::class.java)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
+                )
+            context.startActivity(intent)
+        }
+    }
 
     /** Login Google (PKCE loopback, client secret Desktop app bila diisi); token disimpan di Android Keystore. */
     suspend fun connectGoogle(context: Context, store: LibratamentumStore) {
@@ -344,25 +372,36 @@ object SyncManager {
                 state = state,
             )
             _status.value = _status.value.copy(message = "Menyiapkan sambungan...", lastError = "")
-            val code = OAuth.waitForCode(
-                authUrl = url,
-                expectedState = state,
-                openBrowser = { address -> openBrowser(context, address) },
-                providerName = "Google",
-                onListening = {
-                    _status.value = _status.value.copy(message = waiting, lastError = "")
-                },
-            )
-            val tokens = OAuth.exchange(
+            val existing = TokenStore(context).read()
+            googleWaitingForBrowser = true
+            val code = try {
+                runInterruptible {
+                    OAuth.waitForCode(
+                        authUrl = url,
+                        expectedState = state,
+                        openBrowser = { address -> openBrowser(context, address) },
+                        timeoutMs = GOOGLE_LOGIN_TIMEOUT_MS,
+                        providerName = "Google",
+                        onListening = {
+                            _status.value = _status.value.copy(message = waiting, lastError = "")
+                        },
+                        onCallback = {
+                            googleWaitingForBrowser = false
+                            returnToApp(context)
+                        },
+                    )
+                }
+            } finally {
+                googleWaitingForBrowser = false
+            }
+            val fresh = OAuth.exchange(
                 provider = OAuthProvider.GOOGLE,
                 clientId = clientId,
                 clientSecret = clientSecret,
                 code = code,
                 verifier = verifier,
             )
-            if (tokens.refreshToken.isBlank()) {
-                throw SyncException("Google tidak mengirim refresh token. Cabut akses aplikasi lalu coba lagi.")
-            }
+            val tokens = OAuth.mergeTokens(fresh, existing)
             TokenStore(context).write(tokens)
             store.updateSettings {
                 it.copy(
@@ -380,8 +419,12 @@ object SyncManager {
             current.markConnected(true)
             _status.value = _status.value.copy(message = "Akun Google tersambung.", lastError = "")
             if (foreground) startPolling(context, store)
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            googleWaitingForBrowser = false
+            _status.value = _status.value.copy(message = "Masuk dibatalkan.", lastError = "")
+            throw error
         } catch (error: Exception) {
-            if (error is kotlinx.coroutines.CancellationException) throw error
+            googleWaitingForBrowser = false
             val message = messageOf(error)
             _status.value = _status.value.copy(message = message, lastError = message)
             throw error

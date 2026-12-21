@@ -39,7 +39,10 @@ enum class OAuthProvider(
         tokenEndpoint = "https://oauth2.googleapis.com/token",
         redirectUri = "http://127.0.0.1:53682/",
         scope = "https://www.googleapis.com/auth/drive.appdata",
-        extraAuth = mapOf("access_type" to "offline", "prompt" to "consent"),
+        // Jangan pakai prompt=consent: Google menampilkan halaman persetujuan ulang
+        // ("sudah memiliki beberapa akses") yang bisa macet. select_account hanya
+        // memilih akun; bila izin sudah ada, Google langsung redirect dengan kode.
+        extraAuth = mapOf("access_type" to "offline", "prompt" to "select_account"),
     ),
     DROPBOX(
         authEndpoint = "https://www.dropbox.com/oauth2/authorize",
@@ -122,9 +125,10 @@ object OAuth {
         authUrl: String,
         expectedState: String,
         openBrowser: (String) -> Unit,
-        timeoutMs: Int = 180_000,
+        timeoutMs: Int = 300_000,
         providerName: String = "Google",
         onListening: () -> Unit = {},
+        onCallback: () -> Unit = {},
     ): String {
         val server = ServerSocket()
         try {
@@ -155,7 +159,15 @@ object OAuth {
                 } catch (error: IOException) {
                     throw SyncException("Sambungan loopback gagal: ${error.message ?: "galat jaringan"}.")
                 }
-                val code = connection.use { answerBrowser(it, expectedState, providerName) }
+                val code = try {
+                    connection.use { answerBrowser(it, expectedState, providerName, onCallback) }
+                } catch (error: SyncException) {
+                    throw error
+                } catch (_: IOException) {
+                    // Koneksi spekulatif peramban bisa putus sebelum mengirim permintaan.
+                    // Abaikan dan tetap tunggu.
+                    null
+                }
                 if (code != null) return code
             }
             throw SyncException("Waktu menunggu izin $providerName habis. Coba lagi.")
@@ -165,7 +177,12 @@ object OAuth {
     }
 
     /** Balas satu permintaan peramban. Mengembalikan kode bila ada, atau `null`. */
-    private fun answerBrowser(connection: Socket, expectedState: String, providerName: String): String? {
+    private fun answerBrowser(
+        connection: Socket,
+        expectedState: String,
+        providerName: String,
+        onCallback: () -> Unit,
+    ): String? {
         connection.soTimeout = 5_000
         val reader = BufferedReader(
             InputStreamReader(connection.getInputStream(), Charsets.UTF_8)
@@ -184,7 +201,7 @@ object OAuth {
         }
         val target = requestLine.split(' ').getOrNull(1).orEmpty()
         if (!target.startsWith("/")) {
-            writePage(connection, "Menunggu…", "Kembali ke Libratamentum.")
+            runCatching { writePage(connection, "Menunggu…", "Kembali ke Libratamentum.") }
             return null
         }
         val params = queryParams(target)
@@ -194,23 +211,32 @@ object OAuth {
         if (error.isNotBlank()) {
             val message = oauthErrorMessage(error, description, providerName)
             val title = if (error == "access_denied") "Sambungan dibatalkan" else "Sambungan gagal"
-            writePage(connection, title, "$message Tutup tab ini dan kembali ke Libratamentum untuk mencoba lagi.")
+            runCatching {
+                writePage(connection, title, "$message Kembali ke Libratamentum untuk mencoba lagi.")
+            }
+            onCallback()
             throw SyncException(message)
         }
         if (code.isBlank()) {
-            writePage(connection, "Menunggu…", "Kembali ke Libratamentum.")
+            runCatching { writePage(connection, "Menunggu…", "Kembali ke Libratamentum.") }
             return null
         }
         if (params["state"].orEmpty() != expectedState) {
-            writePage(connection, "Permintaan tidak cocok", "Coba sambungkan lagi dari Libratamentum.")
+            runCatching {
+                writePage(connection, "Permintaan tidak cocok", "Coba sambungkan lagi dari Libratamentum.")
+            }
+            onCallback()
             throw SyncException("Balasan peramban tidak cocok. Coba sambungkan lagi.")
         }
-        writePage(
-            connection,
-            "Akun tersambung",
-            "Libratamentum sudah bisa memakai akun ini. Tutup tab ini dan kembali ke aplikasi.",
-            autoClose = true,
-        )
+        runCatching {
+            writePage(
+                connection,
+                "Akun tersambung",
+                "Libratamentum sudah bisa memakai akun ini. Kembali ke aplikasi.",
+                autoClose = true,
+            )
+        }
+        onCallback()
         return code
     }
 
@@ -227,7 +253,7 @@ object OAuth {
             <body style="font-family:system-ui,sans-serif;background:#F4EFE4;color:#241F18;padding:40px">
             <h1 style="font-size:22px">$title</h1>
             <p style="font-size:15px">$body</p>
-            <p style="font-size:15px">Kembali ke Libratamentum.</p>
+            <p><a href="libratamentum://oauth/done" style="font-size:15px;color:#2D5A3D;font-weight:600">Kembali ke Libratamentum</a></p>
             $script
             </body></html>
         """.trimIndent()
@@ -242,6 +268,17 @@ object OAuth {
             output.flush()
         }
     }
+
+    /**
+     * Gabungkan token baru dengan token lama. Google bisa tidak mengirim refresh token
+     * saat izin sudah pernah diberikan tanpa `prompt=consent`; pakai refresh token lama
+     * bila ada. Bila keduanya kosong, tetap tersambung dengan access token (sesi 1 jam).
+     */
+    internal fun mergeTokens(fresh: OAuthTokens, existing: OAuthTokens?): OAuthTokens = OAuthTokens(
+        accessToken = fresh.accessToken,
+        refreshToken = fresh.refreshToken.ifBlank { existing?.refreshToken.orEmpty() },
+        expiresAt = fresh.expiresAt,
+    )
 
     /** Parameter kueri dari target permintaan HTTP, misalnya `/?code=abc&state=xyz`. */
     internal fun queryParams(target: String): Map<String, String> {
