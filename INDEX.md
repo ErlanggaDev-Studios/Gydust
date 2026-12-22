@@ -493,3 +493,17 @@ Penyebab: perbaikan EPUB web (`font-weight:400`, `font-synthesis:none`, aturan p
 | `android/.../MainActivity.kt` | Panggil `PDFBoxResourceLoader.init(applicationContext)` sekali saat aktivitas dibuat; batas: inisialisasi sumber daya PdfBox saja. |
 | `android/app/build.gradle.kts` | Tambah `com.tom-roush:pdfbox-android:2.0.27.0` (Apache-2.0); signing tidak diubah. |
 | `android/app/src/test/java/id/libratamentum/app/import/ImportPdfTest.kt` | Baru. Test logika PDF Android: pecah bab, satu bab tanpa penanda, tolak teks kosong, teruskan sampul; batas: ekstraksi PdfBox/PdfRenderer diuji di perangkat. |
+
+## Tahap 4 impor buku 7 format (rilis 1.6.0, web + Android): OCR gambar lokal
+
+| File | Ringkasan dan batas |
+|---|---|
+| `src/lib/import/ocr.ts` | Baru. `readImageBytes` dan `readImageList` (maks. 30 gambar) memakai Tesseract.js (Apache-2.0) yang dimuat dinamis; worker, inti WASM SIMD LSTM, dan data bahasa `ind`/`eng` diambil dari `public/ocr/` aplikasi sendiri (tanpa server); bahasa `ind+eng`/`ind`/`eng`; batalkan lewat `AbortSignal` (worker dihentikan); `buildOcrDraft` memecah bab dari penanda BAB/Chapter/Prosa/Epilog; magic bytes PNG/JPEG/WebP divalidasi; teks kosong/gambar rusak ditolak; batas: hanya teks polos, tanpa tata letak. |
+| `public/ocr/` | Berkas lokal OCR: `worker.min.js`, `tesseract-core-simd-lstm.wasm.js` + `.wasm`, `ind.traineddata`, `eng.traineddata` (lisensi Apache-2.0; data dari `tessdata_fast`). Batas: butuh peramban dengan WebAssembly SIMD; berkas ikut disalin ke `dist/ocr/` saat build. |
+| `src/lib/import/ocr.test.ts` | Baru. Test OCR dengan mesin tiruan: pecah bab, bahasa bawaan `ind+eng` dan pilihan `eng`, tolak gambar rusak tanpa memanggil OCR, tolak teks kosong, pembatalan, banyak gambar jadi satu buku, batas 30 gambar; batas: mesin Tesseract asli diuji manual di peramban. |
+| `src/lib/import/index.ts` | Arahkan `image` ke OCR dan ekspor `readImageList`, `buildOcrDraft`, `OcrLanguage`; `package.json`/lockfile memuat `tesseract.js`. |
+| `android/.../import/ImportOcr.kt` | Baru. `assertImageMagic`, `buildOcrImportDraft` (logika murni), `readImageImport` dan `readImagesImport` (maks. 30 gambar) memakai ML Kit Text Recognition v2 model Latin bundled (lisensi ML Kit, offline, tanpa jaringan); batas: tulisan tangan/non-Latin tidak dikenali, pipeline ML Kit diuji di perangkat. |
+| `android/.../import/ImportReader.kt` | Arahkan `image` ke `readImageImport` dengan konteks aplikasi; batas: orkestrasi format. |
+| `android/app/build.gradle.kts` | Tambah `com.google.mlkit:text-recognition:16.0.1`; signing tidak diubah. |
+| `android/app/src/test/java/id/libratamentum/app/import/ImportOcrTest.kt` | Baru. Test logika OCR Android: pecah bab, satu bab tanpa penanda, teks kosong ditolak, magic bytes PNG/JPG dan penolakan berkas lain; batas: ML Kit diuji di perangkat. |
+| `docs/impor-ocr-android.md` | Baru. Catatan metode, bukti benchmark publik (SIBGRAPI 2025, perbandingan perangkat yang sama Dynamsoft, dokumentasi ML Kit), keterbatasan (tidak diuji di perangkat, benchmark tidak khusus Indonesia, lisensi ML Kit), dan cara ganti ke Tesseract4Android; batas: dokumentasi keputusan. |
