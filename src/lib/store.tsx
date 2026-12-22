@@ -39,6 +39,9 @@ import {
 } from "./backup";
 import { countWords, dayKey, uid } from "./text";
 import { normalizeSpansForText } from "./richtext";
+import type { ImportChapter } from "./import/types";
+import { ImportError } from "./import/types";
+import { cleanBookTitle, normalizeChapters } from "./import/plain";
 import { seedData } from "./seed";
 import { toast } from "./toast";
 
@@ -62,6 +65,14 @@ export interface BookInput {
   coverSource?: string;
 }
 
+export interface ImportInput {
+  title: string;
+  author: string;
+  coverImage?: string;
+  coverSource?: string;
+  chapters: ImportChapter[];
+}
+
 export interface ReplaceInput {
   chapterId: string;
   body: string;
@@ -75,6 +86,7 @@ export interface StoreValue {
   getData: () => AppData;
   saveStatus: "saved" | "saving";
   createBook: (input: BookInput) => string;
+  importBook: (input: ImportInput) => string;
   updateBook: (id: string, input: BookInput) => void;
   setBookCover: (id: string, dataUrl: string, source?: string) => void;
   removeBookCover: (id: string) => void;
@@ -351,6 +363,49 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         updatedAt: now,
       };
       commit({ ...dataRef.current, books: [...dataRef.current.books, book] });
+      return id;
+    },
+    [commit],
+  );
+
+  const importBook = useCallback(
+    (input: ImportInput): string => {
+      const chapters = normalizeChapters(input.chapters);
+      if (chapters.length === 0 || !chapters.some((chapter) => chapter.body.trim().length > 0)) {
+        throw new ImportError("Berkas kosong — tidak ada teks yang bisa diimpor.");
+      }
+      const draft = cloneData(dataRef.current);
+      const now = Date.now();
+      const id = `b-${uid()}`;
+      const book: Book = {
+        id,
+        title: cleanBookTitle(input.title),
+        author: input.author.trim(),
+        tags: [],
+        cover: 0,
+        coverImage: input.coverImage ?? "",
+        coverSource: input.coverSource,
+        volumes: [],
+        createdAt: now,
+        updatedAt: now,
+      };
+      const added: Chapter[] = chapters.map((chapter, index) => ({
+        id: `c-${uid()}`,
+        bookId: id,
+        volumeId: null,
+        title: chapter.title,
+        body: chapter.body,
+        markdown: false,
+        spans: chapter.spans,
+        order: index,
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: null,
+      }));
+      draft.books.push(book);
+      draft.chapters.push(...added);
+      draft.settings.lastDocId = added[0].id;
+      commit(draft);
       return id;
     },
     [commit],
@@ -972,6 +1027,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       getData,
       saveStatus,
       createBook,
+      importBook,
       updateBook,
       setBookCover,
       removeBookCover,
@@ -1015,6 +1071,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       getData,
       saveStatus,
       createBook,
+      importBook,
       updateBook,
       setBookCover,
       removeBookCover,
