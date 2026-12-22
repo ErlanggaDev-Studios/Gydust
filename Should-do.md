@@ -85,3 +85,8 @@ Aturan pelaksanaan:
 - Jangan pakai `assembleDebug`; build release Android memakai keystore yang ada dan jangan ubah konfigurasi signing.
 - Kalau satu perintah gagal dua kali, berhenti dan laporkan errornya.
 - Di akhir lapor: yang selesai, file berubah, hasil test/lint/build, hash commit, link Actions, dan apa yang masih perlu diuji Putra di HP atau browser.
+
+Persetujuan rencana impor buku 7 format dan OCR: Putra menyetujui rencana. Keputusan Putra:
+1. OCR Android: uji dulu ML Kit bundled dan Tesseract4Android dengan gambar contoh berteks Indonesia dan Inggris yang sama, bandingkan hasil pengenalannya, lalu pilih yang lebih akurat. Catat metode dan hasil uji yang dipakai. Kalau tidak bisa diuji di perangkat, gunakan benchmark resmi yang sah, jelaskan keterbatasannya, dan pilih yang bukti akurasinya lebih kuat.
+2. Versi: naikkan sekali di tahap akhir ke 1.6.0 / versionCode berikutnya.
+Mulai kerjakan tahap 0 sekarang dari main terbaru. Jangan mulai fitur lain. Simpan pesan persetujuan ini persis kata per kata ke akhir Should-do.md, commit dan push dulu sebelum mulai. Ikuti rencana yang sudah disetujui, commit dan push tiap tahap ke main, pantau CI sampai hijau. Lapor di akhir: hasil tiap tahap, pilihan OCR dan bukti ujinya, file berubah, hasil test/build/CI, hash commit, link Actions, dan langkah uji untuk Putra.
