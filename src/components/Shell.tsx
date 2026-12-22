@@ -38,8 +38,8 @@ export function Shell({ children }: { children: ReactNode }) {
             <BookOpenText size={18} />
           </span>
           <span className="brand-text">
-            <span className="brand-name">Libratamentum</span>
-            <span className="brand-tag">Menulis tanpa kehilangan</span>
+            <span className="brand-name">Gydust</span>
+            <span className="brand-tag">Tulis tanpa kehilangan</span>
           </span>
         </button>
         <nav className="side-nav">
@@ -68,7 +68,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <p className="side-card-title">Semua terbuka</p>
           <p className="side-card-text">Tidak ada akun, iklan, atau versi Pro. Datamu tinggal di perangkat ini.</p>
         </div>
-        <p className="sidebar-foot">Libratamentum 1.6.1 · lokal-first</p>
+        <p className="sidebar-foot">Gydust 1.6.2 · lokal-first</p>
       </aside>
 
       <main className="shell-main">{children}</main>

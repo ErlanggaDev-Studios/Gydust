@@ -48,8 +48,8 @@ android {
         applicationId = "id.libratamentum.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "1.6.1"
+        versionCode = 18
+        versionName = "1.6.2"
         buildConfigField("String", "GOOGLE_CLIENT_ID", buildConfigString(googleClientId))
         buildConfigField("String", "GOOGLE_CLIENT_SECRET", buildConfigString(googleClientSecret))
         vectorDrawables.useSupportLibrary = true

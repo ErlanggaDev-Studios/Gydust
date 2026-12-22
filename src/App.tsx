@@ -94,8 +94,8 @@ export default function App() {
         ? data.books.find((book) => book.id === route.id)?.title ?? TITLES[route.name]
         : chapter
           ? chapter.title
-          : TITLES[route.name] ?? "Libratamentum";
-    document.title = page === "Pustaka" ? "Libratamentum — menulis tanpa kehilangan" : `${page} — Libratamentum`;
+          : TITLES[route.name] ?? "Gydust";
+    document.title = page === "Pustaka" ? "Gydust — menulis tanpa kehilangan" : `${page} — Gydust`;
   }, [route, data.books, data.chapters]);
 
   // Selesaikan pengalihan OAuth Dropbox (penyedia lama). Google Drive web memakai

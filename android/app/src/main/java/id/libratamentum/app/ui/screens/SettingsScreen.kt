@@ -1,6 +1,6 @@
 package id.libratamentum.app.ui.screens
 
-// Layar setelan Libratamentum: state layar, launcher berkas/font, dan dialog setelan.
+// Layar setelan Gydust: state layar, launcher berkas/font, dan dialog setelan.
 
 import android.content.Intent
 import android.widget.Toast
@@ -29,7 +29,7 @@ import id.libratamentum.app.export.ExportFonts
 import id.libratamentum.app.ui.components.ConfirmDialog
 import id.libratamentum.app.ui.components.DONE_MILLIS
 import id.libratamentum.app.ui.components.ExportSheet
-import id.libratamentum.app.ui.components.LibratamentumTopBar
+import id.libratamentum.app.ui.components.GydustTopBar
 import id.libratamentum.app.ui.components.TypeToConfirmDialog
 import id.libratamentum.app.ui.components.rememberEntranceGate
 import id.libratamentum.app.ui.components.rememberMotionEnabled
@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Versi tampilan aplikasi; samakan dengan build.gradle.kts dan package.json. */
-internal const val LIBRATAMENTUM_VERSION = "1.6.1"
+internal const val LIBRATAMENTUM_VERSION = "1.6.2"
 
 @Composable
 fun SettingsScreen(
