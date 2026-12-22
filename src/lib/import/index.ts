@@ -85,3 +85,4 @@ export async function readImportFile(
 
 export { IMPORT_LIMITS, ImportError } from "./types";
 export { fingerprintBytes, formatFromFilename, makeDraft, titleFromFilename } from "./plain";
+export { readImageList, buildOcrDraft, type OcrLanguage } from "./ocr";
