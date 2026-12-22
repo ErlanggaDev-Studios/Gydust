@@ -73,7 +73,8 @@ private fun collectDocxRuns(node: Element, bold: Boolean, italic: Boolean, code:
                 for (part in child.children()) {
                     when (part.xmlLocalName()) {
                         "t" -> {
-                            val text = part.text()
+                            // wholeText menjaga spasi di tepi potongan kata ("Halo " + tebal).
+                            val text = part.wholeText()
                             if (text.isNotEmpty()) out += InlineRun(text, b, i, c)
                         }
                         "tab" -> out += InlineRun(" ", b, i, c)
