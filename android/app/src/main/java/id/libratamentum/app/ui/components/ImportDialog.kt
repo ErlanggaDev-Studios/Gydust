@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.libratamentum.app.data.LibratamentumStore
 import id.libratamentum.app.import.ImportBookInput
 import id.libratamentum.app.import.ImportDraft
@@ -106,6 +107,7 @@ fun ImportDialog(
     val colors = LocalLibratamentumColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val data by store.state.collectAsStateWithLifecycle()
     var step by remember { mutableStateOf("pick") }
     var error by remember { mutableStateOf("") }
     var progressText by remember { mutableStateOf("Membaca berkas…") }
@@ -317,7 +319,7 @@ fun ImportDialog(
                                 RadioButton(selected = destination == "new", onClick = { destination = "new" })
                                 Text("Buku baru", style = MaterialTheme.typography.bodyMedium, color = colors.ink)
                             }
-                            store.state.value.books.forEach { book ->
+                            data.books.forEach { book ->
                                 Row(
                                     Modifier.fillMaxWidth().clickable { destination = book.id },
                                     verticalAlignment = Alignment.CenterVertically,
