@@ -461,3 +461,21 @@ Penyebab: perbaikan EPUB web (`font-weight:400`, `font-synthesis:none`, aturan p
 | `android/app/build.gradle.kts` | Tambah dependensi `org.jsoup:jsoup:1.18.3` (MIT) untuk pembaca HTML; batas: dependensi saja, signing tidak berubah. |
 | `android/app/src/test/resources/import/sample.*` | Fixture contoh TXT, Markdown, HTML untuk test Android; batas: data uji. |
 | `android/app/src/test/java/id/libratamentum/app/import/ImportReadersTest.kt` | Baru. Test TXT, Markdown, HTML Android setara web, termasuk BOM/Windows-1252, berkas kosong/terlalu besar, ekstensi asing; batas: unit test JVM. |
+
+## Tahap 2 impor buku 7 format (rilis 1.6.0, web + Android): DOCX, EPUB, sampul
+
+| File | Ringkasan dan batas |
+|---|---|
+| `src/lib/import/package.ts` | Baru. `readImportZip` (buka paket + batas 5.000 entri/200 MB isi, tolak ZIP rusak/kosong), `zipEntry` tanpa peduli huruf besar, `coverDataUrl` (data URL JPEG/PNG/WebP/GIF), `mimeFromName`; batas: hanya paket ZIP dan sampul, dipakai DOCX/EPUB web. |
+| `src/lib/import/docx.ts` | Baru. `readDocxBytes`: baca `word/document.xml`, `styles.xml` (heading/outline), `docProps/core.xml` (judul/penulis), paragraf, heading, butir (`w:numPr`), tebal/miring/kode; bab dipecah pada heading teratas; sampul dari `docProps/thumbnail.jpeg/png`; batas: tabel, gambar isi, catatan kaki, dan header/footer tidak diimpor. |
+| `src/lib/import/epub.ts` | Baru. `readEpubBytes`: tolak EPUB ber-DRM (`encryption.xml`), baca `container.xml`, OPF (judul, penulis, manifest, spine, sampul `cover-image`/`meta cover`/nama cover), tiap XHTML spine jadi bab (satu spine dipecah per heading) memakai `parseHtmlDocument`; batas: gambar, CSS, catatan kaki, dan nav dokumen tidak diimpor. |
+| `src/lib/import/html.ts` | Refaktor: ekspor `parseHtmlDocument`, `htmlBlocksToRawChapters`, `htmlBlockToLine` supaya dipakai EPUB; perilaku pembaca HTML tidak berubah. |
+| `src/lib/import/index.ts` | Arahkan `docx` dan `epub` ke pembaca baru; format PDF dan gambar masih ditolak sampai tahapnya. |
+| `src/lib/import/formats.test.ts` | Baru. Test DOCX (metadata, bab, heading, butir, tebal/miring, thumbnail, tanpa isi/rusak) dan EPUB (metadata, bab spine, satu spine, sampul, DRM, rusak) dengan fixture ZIP dibentuk di test; batas: unit test Vitest (jsdom). |
+| `android/.../import/ImportZip.kt` | Baru. `readImportZip` (ZipInputStream, batas 5.000 entri/200 MB isi, tolak paket rusak/kosong), `zipEntryOf`; batas: pembaca paket saja. |
+| `android/.../import/ImportXml.kt` | Baru. Pembantu XML berbasis Jsoup (`parseImportXml`, nama lokal tag/atribut tanpa awalan namespace) supaya DOCX/EPUB bisa diuji di JVM; batas: utilitas XML saja. |
+| `android/.../import/ImportHtml.kt` | Refaktor: ekspor `HtmlBlock`, `ParsedHtml`, `parseHtmlImport`, `htmlBlocksToRawChapters`, `htmlBlockToImportLine` untuk dipakai EPUB; perilaku pembaca HTML tidak berubah. |
+| `android/.../import/ImportDocx.kt` | Baru. `readDocxImport`: aturan sama dengan DOCX web (heading, butir, tebal/miring/kode, judul/penulis core.xml, thumbnail sampul); batas: sama dengan web. |
+| `android/.../import/ImportEpub.kt` | Baru. `readEpubImport`: aturan sama dengan EPUB web (tolak DRM, OFP/manifest/spine/sampul, XHTML per bab atau pecah heading bila satu spine); batas: sama dengan web. |
+| `android/.../import/ImportReader.kt` | Arahkan `docx` dan `epub` ke pembaca baru; PDF dan gambar menyusul. |
+| `android/app/src/test/java/id/libratamentum/app/import/ImportBinaryTest.kt` | Baru. Test DOCX/EPUB Android (ZIP dibentuk dengan ZipOutputStream): metadata, bab, heading, butir, gaya, sampul, EPUB satu spine, DRM, paket rusak; batas: unit test JVM. |

@@ -9,6 +9,8 @@ import { ImportError, type ImportDraft, type ImportFormat } from "./types";
 import { decodeText, readTxtText } from "./text";
 import { readMarkdownText } from "./markdown";
 import { readHtmlText } from "./html";
+import { readDocxBytes } from "./docx";
+import { readEpubBytes } from "./epub";
 
 export interface ReadImportOptions {
   /** Sidik berkas yang sudah dihitung pemanggil; kosong berarti dihitung di sini. */
@@ -56,6 +58,8 @@ export async function readImportFile(
   if (format === "txt" || format === "markdown" || format === "html") {
     return readTextImport(lower, bytes, fingerprint);
   }
+  if (format === "docx") return readDocxBytes(bytes, fileName, fingerprint);
+  if (format === "epub") return readEpubBytes(bytes, fileName, fingerprint);
   throw new ImportError(`Format ${format.toUpperCase()} belum didukung di tahap ini.`);
 }
 

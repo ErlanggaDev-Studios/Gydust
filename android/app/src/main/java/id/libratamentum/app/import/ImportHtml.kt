@@ -1,7 +1,8 @@
 package id.libratamentum.app.import
 
 // Pembaca HTML Android memakai Jsoup (lisensi MIT): heading, paragraf, kutipan,
-// daftar, blok kode, garis, dan gaya sebaris (tebal, miring, kode).
+// daftar, blok kode, garis, dan gaya sebaris (tebal, miring, kode). Fungsi urai
+// juga dipakai pembaca EPUB untuk tiap XHTML di dalam paket.
 
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
@@ -18,7 +19,9 @@ private val HTML_CONTAINERS = setOf(
 )
 private val HTML_HEADING = Regex("^h([1-6])$")
 
-private data class HtmlBlock(val kind: String, val level: Int, val runs: List<InlineRun>)
+data class HtmlBlock(val kind: String, val level: Int, val runs: List<InlineRun>)
+
+data class ParsedHtml(val title: String, val author: String, val blocks: List<HtmlBlock>)
 
 private fun mergeInlineRuns(runs: List<InlineRun>): List<InlineRun> {
     val out = mutableListOf<InlineRun>()
@@ -147,7 +150,7 @@ private fun collectHtmlBlocks(nodes: List<Node>, out: MutableList<HtmlBlock>) {
     }
 }
 
-private fun htmlBlockToLine(block: HtmlBlock): ImportLine = when (block.kind) {
+fun htmlBlockToImportLine(block: HtmlBlock): ImportLine = when (block.kind) {
     "rule" -> plainImportLine("* * *")
     "heading" -> ImportLine(LINE_HEADING, block.runs)
     "quote" -> ImportLine(LINE_QUOTE, block.runs)
@@ -155,7 +158,8 @@ private fun htmlBlockToLine(block: HtmlBlock): ImportLine = when (block.kind) {
     else -> ImportLine(runs = block.runs)
 }
 
-fun readHtmlImport(html: String, fileName: String, fileBytes: Int, fingerprint: String): ImportDraft {
+/** Uraikan dokumen HTML menjadi judul, penulis, dan blok teks. */
+fun parseHtmlImport(html: String): ParsedHtml {
     val doc = Jsoup.parse(html)
     val headTitle = doc.title().replace(Regex("\\s+"), " ").trim()
     var author = ""
@@ -167,14 +171,13 @@ fun readHtmlImport(html: String, fileName: String, fileBytes: Int, fingerprint: 
     }
     val blocks = mutableListOf<HtmlBlock>()
     doc.body()?.let { collectHtmlBlocks(it.childNodes(), blocks) }
+    return ParsedHtml(headTitle, author, blocks)
+}
+
+/** Pecah blok HTML menjadi bab pada heading teratas. */
+fun htmlBlocksToRawChapters(blocks: List<HtmlBlock>, fallbackTitle: String): List<RawImportChapter> {
     val levels = blocks.filter { it.kind == "heading" }.map { it.level }
     val splitLevel = levels.minOrNull() ?: 0
-    val firstHeading = blocks.firstOrNull { it.kind == "heading" }
-    val fallbackTitle = importTitleFromFilename(fileName)
-    val title = headTitle.ifEmpty {
-        firstHeading?.let { plainImportText(it.runs).replace(Regex("\\s+"), " ").trim() }.orEmpty()
-    }.ifEmpty { fallbackTitle }
-
     val rawChapters = mutableListOf<RawImportChapter>()
     var current: RawImportChapter? = null
     for (block in blocks) {
@@ -186,17 +189,25 @@ fun readHtmlImport(html: String, fileName: String, fileBytes: Int, fingerprint: 
             )
             continue
         }
-        val active = current ?: RawImportChapter(if (splitLevel > 0) "Pembuka" else title, mutableListOf())
+        val active = current ?: RawImportChapter(if (splitLevel > 0) "Pembuka" else fallbackTitle, mutableListOf())
             .also { current = it }
-        active.lines += htmlBlockToLine(block)
+        active.lines += htmlBlockToImportLine(block)
     }
     current?.let { rawChapters += it }
+    return rawChapters
+}
 
+fun readHtmlImport(html: String, fileName: String, fileBytes: Int, fingerprint: String): ImportDraft {
+    val parsed = parseHtmlImport(html)
+    val firstHeading = parsed.blocks.firstOrNull { it.kind == "heading" }
+    val fallbackTitle = importTitleFromFilename(fileName)
+    val firstHeadingText = firstHeading?.let { plainImportText(it.runs).replace(Regex("\\s+"), " ").trim() }.orEmpty()
+    val title = parsed.title.ifEmpty { firstHeadingText }.ifEmpty { fallbackTitle }
     return makeImportDraft(
         format = "html",
         title = title,
-        author = author,
-        chapters = chaptersFromImportLines(rawChapters),
+        author = parsed.author,
+        chapters = chaptersFromImportLines(htmlBlocksToRawChapters(parsed.blocks, title)),
         fileName = fileName,
         fileBytes = fileBytes,
         fingerprint = fingerprint,
