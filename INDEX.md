@@ -527,3 +527,12 @@ Penyebab: perbaikan EPUB web (`font-weight:400`, `font-synthesis:none`, aturan p
 | `package.json`, `package-lock.json` | Versi 1.5.0 → 1.6.0 (dependensi `pdfjs-dist` dan `tesseract.js` sudah masuk di tahap 3/4). |
 | `src/screens/Settings.tsx`, `src/components/Shell.tsx`, `android/.../SettingsScreen.kt` | Teks versi tampilan menjadi 1.6.0; batas: teks tampilan saja. |
 | `INDEX.md` | Tambah bagian tahap 6 (versi) dan catatan rilis 1.6.0; riwayat lama tidak dihapus. |
+
+## Perbaikan web Setelan bug #19 dan #20 (rilis 1.6.1)
+
+| File | Ringkasan dan batas |
+|---|---|
+| `src/lib/reveal.ts`, `src/lib/motion.ts`, `src/lib/motion.test.ts` | `planRevealExit` menerima opsi `stayFull`: elemen `.enter--stay` tidak pernah memudar/bergeser sendiri saat keluar layar (`is-leaving`/`is-out` dilewati), tetap penuh selama terbaca; scroll-reveal layar lain tidak berubah. Tambah 1 test untuk opsi ini. Batas: logika reveal web. |
+| `src/screens/Settings.tsx`, `src/styles/app.css` | Kartu dan label Setelan memakai `enter enter--stay` (#20). Tambah lapisan pudar tepi tetap `.settings-edge-fade` atas dan bawah dengan tinggi 20px, warna latar tema `--bg`, tanpa menangkap sentuhan; pudar atas baru tampil setelah halaman digulir, transisi dimatikan saat reduced motion (#19). Batas: hanya layar Setelan web. |
+| `package.json`, `package-lock.json`, `android/app/build.gradle.kts`, `src/screens/Settings.tsx`, `src/components/Shell.tsx`, `android/.../SettingsScreen.kt` | Versi 1.6.1 dan `versionCode` 17; signing tidak berubah. |
+| `INDEX.md` | Tambah bagian perbaikan bug #19 dan #20. |

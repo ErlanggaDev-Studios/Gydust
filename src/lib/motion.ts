@@ -192,6 +192,7 @@ export function useScrollReveal(key?: unknown): void {
         frame = 0;
         const viewport = window.innerHeight || 1;
         revealed.forEach((el) => {
+          if (el.classList.contains("enter--stay")) return;
           const rect = el.getBoundingClientRect();
           const html = el as HTMLElement;
           if (rect.top < 0 && rect.bottom > 0) {
@@ -246,7 +247,11 @@ export function useScrollReveal(key?: unknown): void {
               }
               revealed.add(el);
             } else {
-              const exit = planRevealExit(seen.has(el), entry.boundingClientRect.top < 0);
+              const exit = planRevealExit(
+                seen.has(el),
+                entry.boundingClientRect.top < 0,
+                el.classList.contains("enter--stay"),
+              );
               revealed.delete(el);
               if (exit === "out") {
                 el.classList.remove("is-in", "is-leaving");

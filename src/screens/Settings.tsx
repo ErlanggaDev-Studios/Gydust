@@ -70,7 +70,7 @@ function SettingsSection({
   return (
     <>
       <h2
-        className="section-label enter"
+        className="section-label enter enter--stay"
         style={
           reduced
             ? undefined
@@ -88,7 +88,7 @@ function SettingsSection({
         {label}
       </h2>
       <section
-        className="card card--pad settings-card enter"
+        className="card card--pad settings-card enter enter--stay"
         style={
           reduced
             ? undefined
@@ -204,6 +204,7 @@ export function SettingsScreen() {
   const importBackupRef = useRef<HTMLInputElement>(null);
   const importFontRef = useRef<HTMLInputElement>(null);
   const backupDoneTimer = useRef(0);
+  const topFadeRef = useRef<HTMLDivElement>(null);
 
   const refreshFonts = async () => {
     try {
@@ -218,6 +219,19 @@ export function SettingsScreen() {
 
   useEffect(() => {
     void refreshFonts();
+  }, []);
+
+  // Pudar tepi atas hanya tampil setelah halaman mulai digulir, supaya bilah
+  // judul di posisi paling atas tidak ikut memudar saat belum digulir.
+  useEffect(() => {
+    const el = topFadeRef.current;
+    if (!el) return;
+    const update = () => {
+      el.dataset.visible = window.scrollY > 4 ? "true" : "false";
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
   }, []);
 
   useEffect(() => {
@@ -408,12 +422,14 @@ export function SettingsScreen() {
   const sectionProps = { play, reduced };
 
   return (
-    <div className="page page--medium">
+    <div className="page page--medium settings-page">
+      <div ref={topFadeRef} className="settings-edge-fade settings-edge-fade--top" aria-hidden="true" />
+      <div className="settings-edge-fade settings-edge-fade--bottom" aria-hidden="true" />
       <TopBar title="Setelan" subtitle="Semua terbuka" onBack={() => navigate("pustaka")} />
 
       <div className="page-body settings-layout">
         <section
-          className="card card--pad settings-banner enter"
+          className="card card--pad settings-banner enter enter--stay"
           style={
             reduced
               ? undefined
@@ -840,7 +856,7 @@ export function SettingsScreen() {
         </SettingsSection>
 
         <SettingsSection label="TENTANG" labelIndex={15} cardIndex={16} {...sectionProps}>
-          <h3 className="card-title">Libratamentum 1.6.0</h3>
+          <h3 className="card-title">Libratamentum 1.6.1</h3>
           <p className="card-text">
             Editor menulis untuk naskah panjang. Tulis buku, cerpen, puisi, atau catatan harian tanpa gangguan.
           </p>
