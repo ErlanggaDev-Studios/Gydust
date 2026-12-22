@@ -518,3 +518,12 @@ Penyebab: perbaikan EPUB web (`font-weight:400`, `font-synthesis:none`, aturan p
 | `android/.../data/StoreImport.kt`, `LibratamentumStore.kt` | Tambah `appendImportedChapters` / `StoreImport.appendToBook`: menambah bab hasil impor di akhir buku yang ada (gaya dinormalisasi, urutan lanjut, statistik harian tidak berubah); batas: penyimpanan saja. |
 | `android/.../ui/components/ImportDialog.kt` | Baru. Dialog impor Android: pemilih berkas (OpenMultipleDocuments, baca lewat contentResolver + nama berkas), validasi ekstensi/ukuran/jumlah, baca pakai coroutine IO dengan progres dan tombol Batal (job.cancel), OCR multi-gambar berurutan, pratinjau (sampul ByteArray, peringatan, jumlah kata, judul/penulis, tujuan Buku baru/tambah ke buku, daftar bab), pencegahan impor ganda lewat SharedPreferences `libratamentum_impor`, selesai + Buka buku; batas: UI impor Android, logika baca di package import. |
 | `android/.../ui/screens/LibraryScreen.kt` | Tambah tombol Impor buku (Icons.Default.FileUpload) di bilah atas Pustaka dan tampilkan `ImportDialog`; batas: UI pustaka, fitur lain tidak berubah. |
+
+## Tahap 6 impor buku 7 format (rilis 1.6.0): versi dan penutup
+
+| File | Ringkasan dan batas |
+|---|---|
+| `android/app/build.gradle.kts` | `versionCode` 15 → 16, `versionName` "1.5.0" → "1.6.0"; signing dan konfigurasi lain tidak berubah. |
+| `package.json`, `package-lock.json` | Versi 1.5.0 → 1.6.0 (dependensi `pdfjs-dist` dan `tesseract.js` sudah masuk di tahap 3/4). |
+| `src/screens/Settings.tsx`, `src/components/Shell.tsx`, `android/.../SettingsScreen.kt` | Teks versi tampilan menjadi 1.6.0; batas: teks tampilan saja. |
+| `INDEX.md` | Tambah bagian tahap 6 (versi) dan catatan rilis 1.6.0; riwayat lama tidak dihapus. |
