@@ -60,3 +60,28 @@ Status terakhir: Tahap 1 dan Tahap 4 plus sebagian Tahap 5 sudah selesai di main
 Requirements dari Putra: Client ID OAuth Google dan alamat web produksi belum diberikan, jadi pakai konfigurasi kosong yang gampang diisi (BuildConfig / variabel build) dan nilai palsu untuk test. Jangan mengarang nilai asli, jangan menaruh client secret. Untuk Android pakai OAuth client tipe Desktop app dengan loopback `http://127.0.0.1:53682/`.
 
 Commit bertahap dan push ke `origin/main` saja, tanpa force push dan tanpa branch baru di remote. Jangan mengubah fitur lain. Kalau satu perintah gagal dua kali, berhenti dan lapor. Di akhir lapor: yang selesai, file berubah, hasil test/lint/build, hash commit, link Actions, dan apa yang masih perlu diisi atau diuji Putra di HP, browser, dan Google Cloud Console.
+
+Rencana fitur impor buku dan naskah (7 format): Buat rencana dulu, JANGAN tulis kode dulu. Tunggu persetujuan Putra.
+
+Tujuan: Libratamentum bisa mengimpor buku/naskah dari 7 jenis berkas yang sama dengan format ekspornya: PDF, DOCX, EPUB, HTML, Markdown, TXT, dan gambar (PNG/JPG/WebP). Hasil impor menjadi buku biasa dengan bab-bab yang bisa diedit dengan editor Libratamentum, lalu ikut sinkronisasi dan bisa diekspor ulang. Berlaku untuk web dan Android.
+
+Putra juga mau gambar diproses dengan OCR supaya teks di dalam gambar bisa diedit. Pilih OCR lokal yang jalan tanpa server berbayar dan tanpa mengirim isi buku ke layanan luar, misalnya pustaka lokal di browser untuk web dan pustaka lokal/ML Kit di Android. Pastikan bahasa Indonesia dan Inggris didukung serta jelaskan batasannya. Putra melihat Libratamentum sebagai aplikasi offline tanpa server yang menghargai privasi penulis, jadi jangan menambah backend baru.
+
+Rencana harus mencakup:
+1. Cara membaca tiap format di web dan Android, termasuk pustaka yang dipakai dan lisensinya, serta cara menjaga agar isi tidak hilang.
+2. Pemetaan ke format internal: judul buku, penulis, daftar bab (pecah berdasarkan heading atau daftar isi), judul bab, paragraf, heading, tebal, miring, kutipan, daftar, dan pemisah. Jelaskan format apa yang bisa mempertahankan gaya dan apa yang jatuh ke teks biasa.
+3. OCR gambar: alur unggah, deteksi bahasa atau pilihan bahasa, pemecahan halaman menjadi bab, progres, batal, dan penanganan berkas besar.
+4. Alur UI di web dan Android: tombol Impor di Pustaka, pemilih berkas, layar pratinjau sebelum disimpan, pilihan membuat buku baru, progres, galat per format, dan pencegahan impor ganda.
+5. Penanganan berkas besar dan memori, batas ukuran yang wajar, validasi berkas rusak atau bukan format yang didukung, serta nama berkas dari pengguna.
+6. Sampul dan metadata: ambil sampul dari EPUB/PDF/DOCX bila ada, dan cara menyimpan sampul hasil impor agar cocok dengan sampul buku yang ada.
+7. Integrasi: buku hasil impor harus menjadi buku normal dengan ID unik, ikut sinkronisasi per bab, cadangan, sampah, riwayat, pencarian, dan ekspor. Jangan ubah perilaku sinkronisasi dan ekspor yang sudah berjalan.
+8. Tidak boleh merusak fitur yang sudah ada. Jangan menambah backend atau layanan berbayar. Jaga privasi: isi buku tidak dikirim ke server mana pun.
+9. Pengujian: unit test web dan Android, fixture contoh untuk tiap format, kasus gagal, OCR gambar sederhana, build web, CI Android, dan langkah uji manual di HP dan browser.
+10. Pembagian tahap kerja yang masuk akal dan bisa disetujui Putra lebih dulu. Sebut file yang kemungkinan disentuh dan risiko utamanya. Perbarui INDEX.md dan naikkan versionName/versionCode di android/app/build.gradle.kts saat implementasi.
+
+Aturan pelaksanaan:
+- Mulai dari `main` terbaru. Jangan mulai menulis kode sebelum rencana disetujui Putra. Kirim rencana lewat `/plan` dan tunggu jawaban.
+- Setelah rencana disetujui, kerjakan bertahap di web dan Android, commit dan push ke `main` saja tanpa force push dan tanpa branch baru di remote, lalu pantau GitHub Actions sampai sukses.
+- Jangan pakai `assembleDebug`; build release Android memakai keystore yang ada dan jangan ubah konfigurasi signing.
+- Kalau satu perintah gagal dua kali, berhenti dan laporkan errornya.
+- Di akhir lapor: yang selesai, file berubah, hasil test/lint/build, hash commit, link Actions, dan apa yang masih perlu diuji Putra di HP atau browser.
