@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Scaffold
@@ -32,6 +33,7 @@ import id.libratamentum.app.ui.components.ConfirmDialog
 import id.libratamentum.app.ui.components.CoverCropDialog
 import id.libratamentum.app.ui.components.ExportSheet
 import id.libratamentum.app.ui.components.IconAction
+import id.libratamentum.app.ui.components.ImportDialog
 import id.libratamentum.app.ui.components.LibratamentumTopBar
 import id.libratamentum.app.ui.components.UndoSnackbar
 import id.libratamentum.app.ui.components.rememberEntranceGate
@@ -52,6 +54,7 @@ fun LibraryScreen(
     val motion = rememberMotionEnabled()
     val entrance = rememberEntranceGate(motion, maxIndex = 5, durationMillis = 320, staggerMillis = 16, tailMillis = 60)
     var showCreate by remember { mutableStateOf(false) }
+    var importing by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Book?>(null) }
     var deleting by remember { mutableStateOf<Book?>(null) }
     // Urungkan hapus buku: pesan + aksi yang dijalankan bila tombolnya diketuk.
@@ -151,6 +154,7 @@ fun LibraryScreen(
                 title = "Libratamentum",
                 subtitle = "Pustaka",
                 actions = {
+                    IconAction(Icons.Default.FileUpload, "Impor buku") { importing = true }
                     IconAction(Icons.Default.Search, "Cari", onClick = onSearch)
                     IconAction(Icons.Default.BarChart, "Statistik", onClick = onStats)
                     IconAction(Icons.Default.Settings, "Setelan", onClick = onSettings)
@@ -227,6 +231,14 @@ fun LibraryScreen(
                 exporting = null
                 ExportCoverStore.clear()
             },
+        )
+    }
+
+    if (importing) {
+        ImportDialog(
+            store = store,
+            onDismiss = { importing = false },
+            onOpenBook = onOpenBook,
         )
     }
 

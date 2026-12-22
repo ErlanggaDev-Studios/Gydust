@@ -6,6 +6,7 @@ package id.libratamentum.app.data
 import android.content.Context
 import android.util.AtomicFile
 import id.libratamentum.app.import.ImportBookInput
+import id.libratamentum.app.import.ImportChapter
 import id.libratamentum.app.ui.editor.markdownToRich
 import id.libratamentum.app.sync.MergeReport
 import kotlinx.coroutines.CoroutineScope
@@ -181,6 +182,10 @@ class LibratamentumStore(context: Context) {
 
     /** Simpan buku hasil impor sebagai buku biasa; mengembalikan ID buku baru. */
     fun importBook(input: ImportBookInput): String = imports.importBook(input)
+
+    /** Tambahkan bab hasil impor ke akhir buku yang ada; mengembalikan jumlah bab. */
+    fun appendImportedChapters(bookId: String, chapters: List<ImportChapter>): Int =
+        imports.appendToBook(bookId, chapters)
 
     fun setBookCover(id: String, image: ByteArray, source: ByteArray? = null): Boolean =
         books.setBookCover(id, image, source)
