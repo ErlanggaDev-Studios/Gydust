@@ -5,6 +5,7 @@ package id.libratamentum.app.data
 
 import android.content.Context
 import android.util.AtomicFile
+import id.libratamentum.app.import.ImportBookInput
 import id.libratamentum.app.ui.editor.markdownToRich
 import id.libratamentum.app.sync.MergeReport
 import kotlinx.coroutines.CoroutineScope
@@ -83,6 +84,7 @@ class LibratamentumStore(context: Context) {
     private val settingsStore = StoreSettings(this)
     private val stats = StoreStats(this)
     private val backup = StoreBackup(this)
+    private val imports = StoreImport(this)
 
     private val _state = MutableStateFlow(load())
     val state: StateFlow<AppData> = _state.asStateFlow()
@@ -176,6 +178,9 @@ class LibratamentumStore(context: Context) {
 
     fun updateBook(id: String, title: String, tags: List<String>, cover: Int, author: String = "") =
         books.updateBook(id, title, tags, cover, author)
+
+    /** Simpan buku hasil impor sebagai buku biasa; mengembalikan ID buku baru. */
+    fun importBook(input: ImportBookInput): String = imports.importBook(input)
 
     fun setBookCover(id: String, image: ByteArray, source: ByteArray? = null): Boolean =
         books.setBookCover(id, image, source)
