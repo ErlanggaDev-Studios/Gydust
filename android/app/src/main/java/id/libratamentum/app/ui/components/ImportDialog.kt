@@ -48,7 +48,7 @@ import id.libratamentum.app.data.LibratamentumStore
 import id.libratamentum.app.import.ImportBookInput
 import id.libratamentum.app.import.ImportDraft
 import id.libratamentum.app.import.ImportException
-import id.libratamentum.app.import.IMPORT_LIMITS
+import id.libratamentum.app.import.ImportLimits
 import id.libratamentum.app.import.buildOcrImportDraft
 import id.libratamentum.app.import.importBaseName
 import id.libratamentum.app.import.importFingerprint
@@ -153,8 +153,8 @@ fun ImportDialog(
                     if (files.size > 1 && !allImages) {
                         throw ImportException("Pilih satu berkas untuk format dokumen, atau beberapa gambar sekaligus untuk OCR.")
                     }
-                    if (allImages && files.size > IMPORT_LIMITS.OCR_PAGES) {
-                        throw ImportException("Terlalu banyak gambar (maksimal ${IMPORT_LIMITS.OCR_PAGES} gambar per impor).")
+                    if (allImages && files.size > ImportLimits.OCR_PAGES) {
+                        throw ImportException("Terlalu banyak gambar (maksimal ${ImportLimits.OCR_PAGES} gambar per impor).")
                     }
                     coroutineContext.ensureActive()
                     if (allImages && files.size > 1) {
@@ -233,7 +233,7 @@ fun ImportDialog(
                         Text(
                             "PDF, DOCX, EPUB, HTML, Markdown, TXT, atau gambar PNG/JPG/WebP dengan OCR lokal " +
                                 "(Indonesia + Inggris). Batas: teks 10 MB, paket 50 MB, gambar 20 MB, maksimal " +
-                                "${IMPORT_LIMITS.OCR_PAGES} gambar. Semua diproses di perangkat ini.",
+                                "${ImportLimits.OCR_PAGES} gambar. Semua diproses di perangkat ini.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.muted,
                         )
