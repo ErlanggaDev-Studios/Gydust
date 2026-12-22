@@ -441,3 +441,23 @@ Penyebab: perbaikan EPUB web (`font-weight:400`, `font-synthesis:none`, aturan p
 | `android/.../data/StoreImport.kt` | Baru. `StoreImport.importBook`: satu `store.update` menyimpan buku dan semua bab, lalu sampul opsional lewat `setBookCover`; kegagalan sampul tidak membatalkan buku; batas: penyimpanan saja. |
 | `android/.../data/LibratamentumStore.kt` | Tambah `importBook(input: ImportBookInput): String` lewat `StoreImport`; batas: facade store, operasi lain tidak berubah. |
 | `android/app/src/test/java/id/libratamentum/app/import/ImportContractTest.kt` | Baru. Test kerangka Android: deteksi format, batas ukuran, judul, normalisasi gaya bab, penolakan naskah kosong/terlalu panjang, `buildImportedData` menghasilkan buku biasa dengan bab berurutan dan `lastDocId`; batas: unit test JVM. |
+
+## Tahap 1 impor buku 7 format (rilis 1.6.0, web + Android): TXT, Markdown, HTML
+
+| File | Ringkasan dan batas |
+|---|---|
+| `src/lib/import/lines.ts` | Baru. `InlineRun`, `ImportLine`, `assembleLines` (baris bergaya → teks bab + `StyleSpan`, baris = paragraf dipisah `\n`), `chaptersFromLines`; batas: penyusun bersama, tanpa pembaca berkas. |
+| `src/lib/import/text.ts` | Baru. `decodeText` (UTF-16/UTF-8 BOM, fallback windows-1252), `readTxtText`: pecah bab dari baris `BAB/Chapter/Bagian/Part/Prolog/Epilog`, rapatkan baris kosong, teks polos tanpa gaya; batas: TXT saja. |
+| `src/lib/import/markdown.ts` | Baru. `parseMarkdownInline`, `readMarkdownText`: front matter `title/author/indic`, bab dari heading teratas, subheading → `HEADING`, kutipan, daftar (termasuk bernomor → `BULLET`), kode inline/blok, pemisah → `* * *`, tautan/gambar diambil teksnya; batas: tanpa tabel dan gambar. |
+| `src/lib/import/html.ts` | Baru. `readHtmlText` memakai `DOMParser`: judul `<title>`/h1, penulis `<meta name=author>`, bab dari heading teratas, `p/blockquote/ul/ol/pre/hr`, tebal/miring/kode, `script/style` dibuang; batas: tanpa gambar, tautan, dan warna. |
+| `src/lib/import/index.ts` | Baru. `readImportFile(fileName, bytes, options)`: deteksi format, tolak 0 byte/ekstensi asing/terlalu besar, hitung sidik SHA-256, arahkan ke pembaca TXT/Markdown/HTML; format lain ditolak sebagai belum didukung sampai tahapnya; batas: orkestrasi pembaca web. |
+| `src/lib/import/__fixtures__/sample.txt`, `sample.md`, `sample.html` | Fixture contoh tiga format teks; batas: data uji saja. |
+| `src/lib/import/readers.test.ts` | Baru. Test TXT, Markdown, HTML: pecah bab, judul/penulis, gaya (tebal, miring, kutipan, butir, heading, kode), pemisah, script dibuang, BOM/Windows-1252, berkas kosong/terlalu besar/ekstensi asing; batas: unit test Vitest. |
+| `android/.../import/ImportLines.kt` | Baru. Cermin `lines.ts`: `InlineRun`, `ImportLine`, `assembleImportLines`, `chaptersFromImportLines`; batas: penyusun bersama. |
+| `android/.../import/ImportText.kt` | Baru. `decodeImportText`, `readTxtImport` dengan aturan penanda bab yang sama dengan web; batas: TXT saja. |
+| `android/.../import/ImportMarkdown.kt` | Baru. `parseMarkdownInline`, `readMarkdownImport` dengan aturan sama dengan web; batas: tanpa tabel dan gambar. |
+| `android/.../import/ImportHtml.kt` | Baru. `readHtmlImport` memakai Jsoup (MIT): aturan blok dan gaya sama dengan web; batas: tanpa gambar, tautan, warna. |
+| `android/.../import/ImportReader.kt` | Baru. `importFingerprint` (SHA-256), `readImport(fileName, bytes, fingerprint)`: validasi format/ukuran/0 byte lalu arahkan ke pembaca TXT/Markdown/HTML; format lain menyusul; batas: orkestrasi pembaca Android. |
+| `android/app/build.gradle.kts` | Tambah dependensi `org.jsoup:jsoup:1.18.3` (MIT) untuk pembaca HTML; batas: dependensi saja, signing tidak berubah. |
+| `android/app/src/test/resources/import/sample.*` | Fixture contoh TXT, Markdown, HTML untuk test Android; batas: data uji. |
+| `android/app/src/test/java/id/libratamentum/app/import/ImportReadersTest.kt` | Baru. Test TXT, Markdown, HTML Android setara web, termasuk BOM/Windows-1252, berkas kosong/terlalu besar, ekstensi asing; batas: unit test JVM. |
