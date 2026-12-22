@@ -1018,6 +1018,15 @@ img {
     transform: translate3d(0, -12px, 0) scale(1);
     transition: opacity 200ms var(--ease-exit) 0ms, transform 200ms var(--ease-exit) 0ms;
   }
+
+  /* Kartu Setelan tidak memudar sendiri saat keluar layar; pudarnya diatur
+     mask tepi (.settings-edge-fade) supaya tetap penuh selama masih terbaca. */
+  .reveal-ready .enter--stay.is-leaving,
+  .reveal-ready .enter--stay.is-out {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    transition: none;
+  }
 }
 
 @keyframes growFromBottom {
@@ -2999,6 +3008,44 @@ img {
   display: flex;
   flex-direction: column;
   gap: var(--stack-gap);
+}
+
+/* Pudar tepi area gulir Setelan (atas dan bawah). Lapisan tetap yang tidak
+   menangkap sentuhan dan tidak memakan ruang konten. Warna mengikuti latar
+   tema aktif lewat --bg. */
+.settings-edge-fade {
+  position: fixed;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 35;
+  height: 20px;
+}
+
+[data-display="desktop"] .settings-edge-fade {
+  left: var(--sidebar-w);
+}
+
+.settings-edge-fade--top {
+  top: 0;
+  background: linear-gradient(to bottom, var(--bg), transparent);
+  opacity: 0;
+  transition: opacity 160ms var(--ease-standard);
+}
+
+.settings-edge-fade--top[data-visible="true"] {
+  opacity: 1;
+}
+
+.settings-edge-fade--bottom {
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to top, var(--bg), transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-edge-fade--top {
+    transition: none;
+  }
 }
 
 .settings-banner {

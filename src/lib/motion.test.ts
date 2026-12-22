@@ -41,4 +41,10 @@ describe("scroll-reveal", () => {
     expect(planRevealExit(true, false)).toBe("seen");
     expect(planRevealExit(false, true)).toBe("hidden");
   });
+
+  it("kartu Setelan (enter--stay) tetap penuh saat keluar layar dan tidak memudar sendiri", () => {
+    expect(planRevealExit(true, true, true)).toBe("seen");
+    expect(planRevealExit(true, false, true)).toBe("seen");
+    expect(planRevealExit(false, true, true)).toBe("hidden");
+  });
 });
