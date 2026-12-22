@@ -90,3 +90,34 @@ Persetujuan rencana impor buku 7 format dan OCR: Putra menyetujui rencana. Keput
 1. OCR Android: uji dulu ML Kit bundled dan Tesseract4Android dengan gambar contoh berteks Indonesia dan Inggris yang sama, bandingkan hasil pengenalannya, lalu pilih yang lebih akurat. Catat metode dan hasil uji yang dipakai. Kalau tidak bisa diuji di perangkat, gunakan benchmark resmi yang sah, jelaskan keterbatasannya, dan pilih yang bukti akurasinya lebih kuat.
 2. Versi: naikkan sekali di tahap akhir ke 1.6.0 / versionCode berikutnya.
 Mulai kerjakan tahap 0 sekarang dari main terbaru. Jangan mulai fitur lain. Simpan pesan persetujuan ini persis kata per kata ke akhir Should-do.md, commit dan push dulu sebelum mulai. Ikuti rencana yang sudah disetujui, commit dan push tiap tahap ke main, pantau CI sampai hijau. Lapor di akhir: hasil tiap tahap, pilihan OCR dan bukti ujinya, file berubah, hasil test/build/CI, hash commit, link Actions, dan langkah uji untuk Putra.
+
+Perbaikan batch baru: dua bug Web di Setelan, bug #19 dan #20 dari daftar bug. Kerjakan berdua sekaligus sekarang dari `main` terbaru (commit `f49c47c`, versi 1.6.0 / versionCode 16). Jangan ubah fitur lain di luar dua bug ini.
+
+LATAR BELAKANG:
+Di layar Setelan web, konten yang mendekati batas atas atau bawah area gulir sekarang terpotong tajam oleh bilah atas/bawah. Kartu "Hapus semua data" juga memudar sampai hampir hilang padahal masih terlihat di layar, lalu muncul mendadak lagi dengan warna merah penuh saat digulir balik. Putra melihat ini di HP lewat rekaman layar. Perbaikan scroll-reveal sebelumnya (bug #2) sudah ada di kode, jadi jangan sampai rusak lagi.
+
+BUG #19: Web: konten Setelan terpotong tajam di atas dan bawah area gulir
+- Gejala: saat menggulir halaman Setelan, konten di bagian bawah terlihat terpotong mendadak oleh bilah navigasi bawah, dan konten di atas juga terpotong tajam di batas atas area gulir.
+- Seharusnya: beri efek pudar (fade out) pada konten yang sudah mendekati batas atas dan bawah area gulir, jadi konten menghilang halus sebelum menyentuh batas, tidak terpotong tajam. Berlaku untuk bilah atas dan bawah.
+
+BUG #20: Web: kartu "Hapus semua data" muncul dan hilang mendadak saat digulir
+- Gejala: saat halaman Setelan digulir, kartu "Hapus semua data" di atas bagian Tentang memudar sampai hampir hilang padahal kartunya masih terlihat di layar. Saat digulir balik, kartu muncul mendadak dengan warna merah penuh.
+- Seharusnya: kartu tetap terlihat penuh selama masih di dalam area baca, lalu memudar halus hanya saat benar-benar melewati batas atas atau bawah layar, mengikuti aturan fade tepi di bug #19.
+
+ARAHAN TEKNIS:
+- Pakai efek mask/gradient fade di tepi area gulir (atas dan bawah) untuk #19, dengan tinggi pudar yang wajar dan tidak memakan konten. Pastikan konten di tengah area baca tetap 100% jelas.
+- Untuk #20, cari penyebab kartu memudar terlalu awal (kemungkinan logika reveal/opacity yang memakai posisi atau threshold yang salah, misalnya opacity dihitung dari posisi relatif dengan margin terlalu besar, atau kartu kena efek exit yang sama dengan item lain). Perbaiki supaya kartu penuh selama berada di dalam area baca dan hanya pudar di tepi mengikuti aturan #19.
+- Hormati reduced motion. Jangan mengganggu scroll-reveal yang sudah benar di bagian lain.
+- Bug ini berlabel Web. Jangan ubah kode Android kecuali memang terbukti perlu; kalau ternyata logika bersama dipakai Android dan ikut berubah, jelaskan dan jalankan test Android juga.
+- Perbarui `INDEX.md` bila ada file berubah.
+
+VERSI:
+Naikkan versi bersamaan ke 1.6.1 / versionCode 17 di semua tempat yang biasa dinaikkan (termasuk `android/app/build.gradle.kts`, `package.json`, `package-lock.json`, teks versi di `Settings.tsx`, `Shell.tsx`). Jangan ubah konfigurasi signing dan jangan pakai `assembleDebug`. Build release Android memakai keystore yang ada.
+
+VERIFIKASI:
+Jalankan `npm run build` dan `npm test` di web. Kalau ada test baru untuk logika fade/opacity ini, tambahkan. Push ke `origin/main` saja, tanpa force push dan tanpa branch baru di remote. Pantau GitHub Actions sampai sukses. Kalau satu perintah gagal dua kali, berhenti dan laporkan errornya.
+
+LANGKAH PERTAMA WAJIB:
+Tambahkan seluruh isi pesan ini persis kata per kata, 100% sama, dari baris pertama sampai terakhir, ke akhir `Should-do.md` (jangan ubah isi lama), lalu commit file itu saja dan push ke `origin/main` dulu. Baru kerjakan sisanya.
+
+Di akhir lapor: yang selesai untuk #19 dan #20, penyebab masing-masing, file berubah, hasil test/build/CI, hash commit, link Actions, dan langkah uji untuk Putra di browser HP.
