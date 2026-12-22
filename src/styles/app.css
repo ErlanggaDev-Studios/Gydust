@@ -3815,3 +3815,42 @@ img {
     transition: none !important;
   }
 }
+
+/* Impor buku: pemilih berkas dan pratinjau bab */
+.import-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+}
+.import-preview-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.import-cover {
+  width: 64px;
+  height: 92px;
+  object-fit: cover;
+  border-radius: 6px;
+  flex: none;
+}
+.import-chapters {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+  margin-top: 4px;
+}
+.import-chapter {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-2, rgba(127, 127, 127, 0.08));
+}
+.import-chapter-title {
+  font-weight: 600;
+  font-size: 0.92rem;
+}

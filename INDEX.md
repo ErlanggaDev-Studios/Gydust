@@ -507,3 +507,14 @@ Penyebab: perbaikan EPUB web (`font-weight:400`, `font-synthesis:none`, aturan p
 | `android/app/build.gradle.kts` | Tambah `com.google.mlkit:text-recognition:16.0.1`; signing tidak diubah. |
 | `android/app/src/test/java/id/libratamentum/app/import/ImportOcrTest.kt` | Baru. Test logika OCR Android: pecah bab, satu bab tanpa penanda, teks kosong ditolak, magic bytes PNG/JPG dan penolakan berkas lain; batas: ML Kit diuji di perangkat. |
 | `docs/impor-ocr-android.md` | Baru. Catatan metode, bukti benchmark publik (SIBGRAPI 2025, perbandingan perangkat yang sama Dynamsoft, dokumentasi ML Kit), keterbatasan (tidak diuji di perangkat, benchmark tidak khusus Indonesia, lisensi ML Kit), dan cara ganti ke Tesseract4Android; batas: dokumentasi keputusan. |
+
+## Tahap 5 impor buku 7 format (rilis 1.6.0, web + Android): UI impor
+
+| File | Ringkasan dan batas |
+|---|---|
+| `src/components/ImportSheet.tsx` | Baru. Lembar impor web: tombol Pilih berkas (satu dokumen atau beberapa gambar PNG/JPG/WebP), pilihan bahasa OCR, validasi ekstensi/ukuran/jumlah (30 gambar), progres halaman, tombol Batal (AbortController), pratinjau sebelum simpan (sampul ekstraksi, peringatan format, daftar bab + jumlah kata, judul & penulis bisa diubah), tujuan Buku baru atau tambah ke buku yang ada, peringatan impor ganda dari sidik SHA-256 di kunci lokal `libratamentum.impor` (tidak ikut sinkron) dengan centang "Tetap impor", selesai + Buka buku; batas: UI impor web, logika baca di lib/import. |
+| `src/lib/store.tsx` | Tambah `appendImportedChapters(bookId, chapters)`: menambah bab hasil impor berurutan di akhir buku yang ada tanpa mengubah bab lama; batas: aksi store, skema data tidak berubah. |
+| `src/screens/Library.tsx`, `src/styles/app.css` | Tambah tombol Impor buku (ikon FileUp) di bilah atas Pustaka dan pasang `ImportSheet`; tambah gaya kecil pratinjau impor; batas: UI pustaka, fitur lain tidak berubah. |
+| `android/.../data/StoreImport.kt`, `LibratamentumStore.kt` | Tambah `appendImportedChapters` / `StoreImport.appendToBook`: menambah bab hasil impor di akhir buku yang ada (gaya dinormalisasi, urutan lanjut, statistik harian tidak berubah); batas: penyimpanan saja. |
+| `android/.../ui/components/ImportDialog.kt` | Baru. Dialog impor Android: pemilih berkas (OpenMultipleDocuments, baca lewat contentResolver + nama berkas), validasi ekstensi/ukuran/jumlah, baca pakai coroutine IO dengan progres dan tombol Batal (job.cancel), OCR multi-gambar berurutan, pratinjau (sampul ByteArray, peringatan, jumlah kata, judul/penulis, tujuan Buku baru/tambah ke buku, daftar bab), pencegahan impor ganda lewat SharedPreferences `libratamentum_impor`, selesai + Buka buku; batas: UI impor Android, logika baca di package import. |
+| `android/.../ui/screens/LibraryScreen.kt` | Tambah tombol Impor buku (Icons.Default.FileUpload) di bilah atas Pustaka dan tampilkan `ImportDialog`; batas: UI pustaka, fitur lain tidak berubah. |

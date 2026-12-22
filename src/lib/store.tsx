@@ -87,6 +87,7 @@ export interface StoreValue {
   saveStatus: "saved" | "saving";
   createBook: (input: BookInput) => string;
   importBook: (input: ImportInput) => string;
+  appendImportedChapters: (bookId: string, chapters: ImportChapter[]) => number;
   updateBook: (id: string, input: BookInput) => void;
   setBookCover: (id: string, dataUrl: string, source?: string) => void;
   removeBookCover: (id: string) => void;
@@ -407,6 +408,38 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       draft.settings.lastDocId = added[0].id;
       commit(draft);
       return id;
+    },
+    [commit],
+  );
+
+  const appendImportedChapters = useCallback(
+    (bookId: string, chapters: ImportChapter[]): number => {
+      const draft = cloneData(dataRef.current);
+      const book = draft.books.find((item) => item.id === bookId);
+      if (!book) throw new ImportError("Buku tujuan tidak ditemukan.");
+      const normalized = normalizeChapters(chapters);
+      if (normalized.length === 0 || !normalized.some((chapter) => chapter.body.trim().length > 0)) {
+        throw new ImportError("Berkas kosong — tidak ada teks yang bisa diimpor.");
+      }
+      const now = Date.now();
+      let order = nextOrder(draft, bookId);
+      const added: Chapter[] = normalized.map((chapter) => ({
+        id: `c-${uid()}`,
+        bookId,
+        volumeId: null,
+        title: chapter.title,
+        body: chapter.body,
+        markdown: false,
+        spans: chapter.spans,
+        order: order++,
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: null,
+      }));
+      draft.chapters.push(...added);
+      touchBook(draft, bookId);
+      commit(draft);
+      return added.length;
     },
     [commit],
   );
@@ -1028,6 +1061,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       saveStatus,
       createBook,
       importBook,
+      appendImportedChapters,
       updateBook,
       setBookCover,
       removeBookCover,
@@ -1072,6 +1106,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       saveStatus,
       createBook,
       importBook,
+      appendImportedChapters,
       updateBook,
       setBookCover,
       removeBookCover,

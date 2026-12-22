@@ -3,6 +3,7 @@ import {
   BarChart3,
   Clock3,
   CloudUpload,
+  FileUp,
   LibraryBig,
   MoreVertical,
   Plus,
@@ -14,6 +15,7 @@ import { CoverCropDialog } from "../components/CoverCropDialog";
 import { BookDialog, readFileAsDataUrl } from "../components/BookDialog";
 import { EmptyState } from "../components/EmptyState";
 import { ExportSheet } from "../components/ExportSheet";
+import { ImportSheet } from "../components/ImportSheet";
 import { ConfirmDialog } from "../components/Modal";
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
 import { IconAction, TopBar } from "../components/TopBar";
@@ -55,6 +57,7 @@ export function LibraryScreen() {
   const [dialog, setDialog] = useState<{ open: boolean; bookId?: string }>({ open: false });
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [exportDoc, setExportDoc] = useState<ExportDocument | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [crop, setCrop] = useState<{ bookId: string; source: string } | null>(null);
   const [backupBusy, setBackupBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -140,6 +143,9 @@ export function LibraryScreen() {
         subtitle={mode === "desktop" ? `${data.books.length} buku · ${formatNumber(activeChapters.length)} naskah` : "Pustaka"}
         actions={
           <>
+            <IconAction label="Impor buku" onClick={() => setImportOpen(true)}>
+              <FileUp size={19} />
+            </IconAction>
             <IconAction label="Cari & ganti" onClick={() => navigate("cari")}>
               <Search size={19} />
             </IconAction>
@@ -407,6 +413,12 @@ export function LibraryScreen() {
       />
 
       <ExportSheet open={exportDoc !== null} doc={exportDoc} onClose={() => setExportDoc(null)} />
+
+      <ImportSheet
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onOpenBook={(bookId) => navigate(`buku/${bookId}`)}
+      />
 
       <CoverCropDialog
         open={crop !== null}
