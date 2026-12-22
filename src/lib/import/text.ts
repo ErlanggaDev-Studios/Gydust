@@ -26,7 +26,7 @@ export function decodeText(bytes: Uint8Array): string {
   }
 }
 
-function txtHeading(line: string): string | null {
+export function looksLikeHeading(line: string): string | null {
   const text = line.trim();
   if (!text || text.length > 80) return null;
   if (/^(BAB|BAGIAN|CHAPTER|PART)\s+([0-9]+|[IVXLCDM]+|[A-Za-z]+)\b/i.test(text)) return text;
@@ -46,7 +46,7 @@ export function readTxtText(
   let current: { title: string; lines: string[] } | null = null;
 
   for (const line of lines) {
-    const heading = txtHeading(line);
+    const heading = looksLikeHeading(line);
     if (heading) {
       if (current) sections.push(current);
       current = { title: heading, lines: [] };

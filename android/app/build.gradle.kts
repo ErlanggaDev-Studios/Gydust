@@ -113,6 +113,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     // Pembaca HTML untuk impor (lisensi MIT).
     implementation("org.jsoup:jsoup:1.18.3")
+    // Pembaca teks PDF untuk impor (Apache-2.0). Sampul memakai PdfRenderer bawaan Android.
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    // OCR lokal gambar: ML Kit Text Recognition v2 model Latin dibundel (lisensi ML Kit, offline).
+    implementation("com.google.mlkit:text-recognition:16.0.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
 }

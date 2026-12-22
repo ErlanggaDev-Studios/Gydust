@@ -11,10 +11,19 @@ import { readMarkdownText } from "./markdown";
 import { readHtmlText } from "./html";
 import { readDocxBytes } from "./docx";
 import { readEpubBytes } from "./epub";
+import { readPdfBytes } from "./pdf";
+import { readImageBytes, type OcrLanguage, type OcrRecognizer } from "./ocr";
 
 export interface ReadImportOptions {
   /** Sidik berkas yang sudah dihitung pemanggil; kosong berarti dihitung di sini. */
   fingerprint?: string;
+  /** Kemajuan baca halaman PDF atau OCR: halaman selesai dari total halaman. */
+  onProgress?: (page: number, total: number) => void;
+  /** Bahasa OCR gambar, bawaan Indonesia + Inggris. */
+  language?: OcrLanguage;
+  signal?: AbortSignal;
+  /** Untuk test: mesin OCR tiruan. */
+  recognize?: OcrRecognizer;
 }
 
 function checkSize(format: ImportFormat, bytes: Uint8Array): void {
@@ -60,7 +69,18 @@ export async function readImportFile(
   }
   if (format === "docx") return readDocxBytes(bytes, fileName, fingerprint);
   if (format === "epub") return readEpubBytes(bytes, fileName, fingerprint);
-  throw new ImportError(`Format ${format.toUpperCase()} belum didukung di tahap ini.`);
+  if (format === "pdf") {
+    return readPdfBytes(bytes, fileName, { fingerprint, onProgress: options.onProgress });
+  }
+  if (format === "image") {
+    return readImageBytes(bytes, fileName, fingerprint, {
+      language: options.language,
+      signal: options.signal,
+      onProgress: options.onProgress,
+      recognize: options.recognize,
+    });
+  }
+  throw new ImportError("Format berkas belum didukung.");
 }
 
 export { IMPORT_LIMITS, ImportError } from "./types";

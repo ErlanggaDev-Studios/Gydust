@@ -479,3 +479,17 @@ Penyebab: perbaikan EPUB web (`font-weight:400`, `font-synthesis:none`, aturan p
 | `android/.../import/ImportEpub.kt` | Baru. `readEpubImport`: aturan sama dengan EPUB web (tolak DRM, OFP/manifest/spine/sampul, XHTML per bab atau pecah heading bila satu spine); batas: sama dengan web. |
 | `android/.../import/ImportReader.kt` | Arahkan `docx` dan `epub` ke pembaca baru; PDF dan gambar menyusul. |
 | `android/app/src/test/java/id/libratamentum/app/import/ImportBinaryTest.kt` | Baru. Test DOCX/EPUB Android (ZIP dibentuk dengan ZipOutputStream): metadata, bab, heading, butir, gaya, sampul, EPUB satu spine, DRM, paket rusak; batas: unit test JVM. |
+
+## Tahap 3 impor buku 7 format (rilis 1.6.0, web + Android): PDF + sampul
+
+| File | Ringkasan dan batas |
+|---|---|
+| `src/lib/import/pdf.ts` | Baru. `readPdfBytes` memakai pdf.js legacy (Apache-2.0, worker dibundel dari teks `?raw` lewat Blob URL), `pdfItemsToLines` menyusun baris dari posisi potongan teks, `buildPdfDraft` memecah bab dari penanda BAB/Chapter/Bagian/Prolog/Epilog; metadata judul/penulis dari Info PDF; halaman 1 dirender jadi sampul JPEG ≤ 600 px (opsional, gagal = tanpa sampul); PDF pindai dan berkata sandi ditolak; batas: hanya teks & paragraf, tanpa gambar/kolom. |
+| `src/lib/import/pdf.test.ts` | Baru. Test pdf.js: penggabungan potongan sebaris, baca PDF berteks + metadata + bab, tolak PDF pindaian, PDF rusak, dan draf satu bab; batas: unit test Vitest (node). |
+| `src/lib/import/text.ts` | Ekspor `looksLikeHeading` agar dipakai pembaca PDF; perilaku TXT tidak berubah. |
+| `src/lib/import/index.ts` | Arahkan `pdf` ke `readPdfBytes` dengan progres per halaman; tambah opsi `onProgress`; paket `pdfjs-dist` ditambah di `package.json`/lockfile (dependensi `tesseract.js` ikut tercatat untuk tahap 4). |
+| `android/.../import/ImportPdf.kt` | Baru. `buildPdfImportDraft` (logika murni: teks per halaman → bab, tolak PDF tanpa lapisan teks), `readPdfImport` memakai PdfBox-Android (Apache-2.0) untuk teks + metadata dan `PdfRenderer` untuk sampul JPEG ≤ 600 px (butuh konteks; gagal = tanpa sampul); PDF berkata sandi/rusak ditolak. |
+| `android/.../import/ImportReader.kt` | Tambah parameter `context` opsional dan arahkan `pdf` ke `readPdfImport`; pemanggil JVM tetap bisa memakai default null. |
+| `android/.../MainActivity.kt` | Panggil `PDFBoxResourceLoader.init(applicationContext)` sekali saat aktivitas dibuat; batas: inisialisasi sumber daya PdfBox saja. |
+| `android/app/build.gradle.kts` | Tambah `com.tom-roush:pdfbox-android:2.0.27.0` (Apache-2.0); signing tidak diubah. |
+| `android/app/src/test/java/id/libratamentum/app/import/ImportPdfTest.kt` | Baru. Test logika PDF Android: pecah bab, satu bab tanpa penanda, tolak teks kosong, teruskan sampul; batas: ekstraksi PdfBox/PdfRenderer diuji di perangkat. |

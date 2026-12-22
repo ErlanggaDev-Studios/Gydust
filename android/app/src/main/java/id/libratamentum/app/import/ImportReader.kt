@@ -3,6 +3,7 @@ package id.libratamentum.app.import
 // Titik masuk pembaca impor Android: pilih pembaca sesuai format berkas.
 // Tahap 1 mendukung TXT, Markdown, dan HTML; format lain menyusul.
 
+import android.content.Context
 import java.security.MessageDigest
 
 /** SHA-256 heksadesimal dari isi berkas, untuk mencegah impor ganda. */
@@ -20,7 +21,12 @@ private fun checkImportSize(format: String, bytes: ByteArray) {
 }
 
 /** Baca satu berkas menjadi draf impor. Melempar [ImportException] bila gagal. */
-fun readImport(fileName: String, bytes: ByteArray, fingerprint: String = ""): ImportDraft {
+fun readImport(
+    fileName: String,
+    bytes: ByteArray,
+    fingerprint: String = "",
+    context: Context? = null,
+): ImportDraft {
     val format = importFormatFromFilename(fileName)
         ?: throw ImportException("Format berkas tidak didukung. Pakai PDF, DOCX, EPUB, HTML, Markdown, TXT, atau gambar PNG/JPG/WebP.")
     if (bytes.isEmpty()) throw ImportException("Berkas kosong (0 byte).")
@@ -39,6 +45,11 @@ fun readImport(fileName: String, bytes: ByteArray, fingerprint: String = ""): Im
         }
         "docx" -> readDocxImport(bytes, fileName, print)
         "epub" -> readEpubImport(bytes, fileName, print)
-        else -> throw ImportException("Format ${format.uppercase()} belum didukung di tahap ini.")
+        "pdf" -> readPdfImport(bytes, fileName, print, context)
+        "image" -> {
+            val appContext = context ?: throw ImportException("OCR gambar membutuhkan konteks aplikasi.")
+            readImageImport(appContext, bytes, fileName, print)
+        }
+        else -> throw ImportException("Format ${format.uppercase()} belum didukung.")
     }
 }

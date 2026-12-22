@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import id.libratamentum.app.data.LibratamentumStore
 import id.libratamentum.app.sync.SyncManager
 import id.libratamentum.app.ui.LibratamentumApp
@@ -20,6 +21,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Sumber daya PdfBox untuk impor PDF; tanpa ini ekstraksi teks bisa gagal.
+        runCatching { PDFBoxResourceLoader.init(applicationContext) }
         store = LibratamentumStore(applicationContext)
         store.onLocalChange = { SyncManager.notifyLocalChange(applicationContext, store) }
         val initialTheme = store.state.value.settings.theme
