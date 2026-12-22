@@ -2,6 +2,7 @@
  * Pembaca HTML web: DOMParser browser, lalu ubah elemen blok (heading, paragraf,
  * kutipan, daftar, blok kode, garis) dan gaya sebaris (tebal, miring, kode) ke
  * baris bergaya. Bab dipecah pada heading teratas (h1, atau h2 bila tanpa h1).
+ * Fungsi parse juga dipakai pembaca EPUB untuk tiap XHTML di dalam paket.
  */
 
 import { makeDraft, titleFromFilename } from "./plain";
@@ -21,7 +22,7 @@ const CONTAINERS = new Set([
   "figure", "figcaption", "center", "details", "summary", "table", "thead", "tbody", "tfoot", "tr", "td", "th", "dl", "dt", "dd",
 ]);
 
-interface HtmlBlock {
+export interface HtmlBlock {
   kind: "heading" | "para" | "quote" | "bullet" | "code" | "rule";
   level: number;
   runs: InlineRun[];
@@ -163,7 +164,7 @@ function collectBlocks(root: ParentNode | Element, out: HtmlBlock[]): void {
   }
 }
 
-function blockToLine(block: HtmlBlock): ImportLine {
+export function htmlBlockToLine(block: HtmlBlock): ImportLine {
   if (block.kind === "rule") return plainLine("* * *");
   if (block.kind === "heading") return { style: "HEADING", runs: block.runs };
   if (block.kind === "quote") return { style: "QUOTE", runs: block.runs };
@@ -171,14 +172,16 @@ function blockToLine(block: HtmlBlock): ImportLine {
   return { runs: block.runs };
 }
 
-export function readHtmlText(
-  html: string,
-  fileName: string,
-  fileBytes: number,
-  fingerprint: string,
-): ImportDraft {
+export interface ParsedHtml {
+  title: string;
+  author: string;
+  blocks: HtmlBlock[];
+}
+
+/** Uraikan dokumen HTML menjadi judul, penulis, dan blok teks. */
+export function parseHtmlDocument(html: string): ParsedHtml {
   const doc = new DOMParser().parseFromString(html, "text/html");
-  const headTitle = (doc.querySelector("title")?.textContent ?? "").replace(/\s+/g, " ").trim();
+  const title = (doc.querySelector("title")?.textContent ?? "").replace(/\s+/g, " ").trim();
   let author = "";
   for (const meta of Array.from(doc.querySelectorAll("meta"))) {
     if ((meta.getAttribute("name") ?? "").toLowerCase() === "author") {
@@ -188,12 +191,13 @@ export function readHtmlText(
   }
   const blocks: HtmlBlock[] = [];
   if (doc.body) collectBlocks(doc.body, blocks);
+  return { title, author, blocks };
+}
+
+/** Pecah blok HTML menjadi bab pada heading teratas. */
+export function htmlBlocksToRawChapters(blocks: HtmlBlock[], fallbackTitle: string): RawChapter[] {
   const headingLevels = blocks.filter((block) => block.kind === "heading").map((block) => block.level);
   const splitLevel = headingLevels.length > 0 ? Math.min(...headingLevels) : 0;
-  const firstHeading = blocks.find((block) => block.kind === "heading");
-  const fallbackTitle = titleFromFilename(fileName);
-  const title = headTitle || (firstHeading ? plainText(firstHeading.runs).replace(/\s+/g, " ").trim() : "") || fallbackTitle;
-
   const rawChapters: RawChapter[] = [];
   let current: RawChapter | null = null;
   for (const block of blocks) {
@@ -202,16 +206,29 @@ export function readHtmlText(
       current = { title: plainText(block.runs).replace(/\s+/g, " ").trim(), lines: [] };
       continue;
     }
-    if (!current) current = { title: splitLevel ? "Pembuka" : title, lines: [] };
-    current.lines.push(blockToLine(block));
+    if (!current) current = { title: splitLevel ? "Pembuka" : fallbackTitle, lines: [] };
+    current.lines.push(htmlBlockToLine(block));
   }
   if (current) rawChapters.push(current);
+  return rawChapters;
+}
 
+export function readHtmlText(
+  html: string,
+  fileName: string,
+  fileBytes: number,
+  fingerprint: string,
+): ImportDraft {
+  const parsed = parseHtmlDocument(html);
+  const firstHeading = parsed.blocks.find((block) => block.kind === "heading");
+  const fallbackTitle = titleFromFilename(fileName);
+  const firstHeadingText = firstHeading ? plainText(firstHeading.runs).replace(/\s+/g, " ").trim() : "";
+  const title = parsed.title || firstHeadingText || fallbackTitle;
   return makeDraft({
     format: "html",
     title,
-    author,
-    chapters: chaptersFromLines(rawChapters),
+    author: parsed.author,
+    chapters: chaptersFromLines(htmlBlocksToRawChapters(parsed.blocks, title)),
     fileName,
     fileBytes,
     fingerprint,

@@ -37,6 +37,8 @@ fun readImport(fileName: String, bytes: ByteArray, fingerprint: String = ""): Im
                 else -> readTxtImport(text, fileName, bytes.size, print)
             }
         }
+        "docx" -> readDocxImport(bytes, fileName, print)
+        "epub" -> readEpubImport(bytes, fileName, print)
         else -> throw ImportException("Format ${format.uppercase()} belum didukung di tahap ini.")
     }
 }
