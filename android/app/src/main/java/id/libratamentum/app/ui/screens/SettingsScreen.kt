@@ -29,7 +29,7 @@ import id.libratamentum.app.export.ExportFonts
 import id.libratamentum.app.ui.components.ConfirmDialog
 import id.libratamentum.app.ui.components.DONE_MILLIS
 import id.libratamentum.app.ui.components.ExportSheet
-import id.libratamentum.app.ui.components.GydustTopBar
+import id.libratamentum.app.ui.components.LibratamentumTopBar
 import id.libratamentum.app.ui.components.TypeToConfirmDialog
 import id.libratamentum.app.ui.components.rememberEntranceGate
 import id.libratamentum.app.ui.components.rememberMotionEnabled
