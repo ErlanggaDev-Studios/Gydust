@@ -189,7 +189,7 @@ export function BookDialog({ open, book, onClose, onSaved }: BookDialogProps) {
                   <>
                     <span className="cover-title">{title.trim() || "Tanpa judul"}</span>
                     <span className="cover-mark" style={{ background: COVERS[cover].accent }} />
-                    <span className="cover-brand">{previewAuthor.trim() || "libratamentum"}</span>
+                    <span className="cover-brand">{previewAuthor.trim() || "Gydust"}</span>
                   </>
                 )}
               </div>

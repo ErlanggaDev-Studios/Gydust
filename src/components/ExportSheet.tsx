@@ -420,7 +420,7 @@ export function ExportSheet({ open, doc, onClose }: ExportSheetProps) {
         }
       >
         <p className="dialog-message">
-          Mulai sekarang Libratamentum bertanya huruf setiap kali kamu mengekspor. Pilihan itu hanya berlaku untuk berkas
+          Mulai sekarang Gydust bertanya huruf setiap kali kamu mengekspor. Pilihan itu hanya berlaku untuk berkas
           ekspor — naskah dan tampilan editor tidak berubah. Kamu bisa mematikannya di Setelan → Huruf ekspor.
         </p>
       </Modal>

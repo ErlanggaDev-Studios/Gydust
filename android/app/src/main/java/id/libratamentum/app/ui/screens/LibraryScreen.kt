@@ -151,7 +151,7 @@ fun LibraryScreen(
         },
         topBar = {
             LibratamentumTopBar(
-                title = "Libratamentum",
+                title = "Gydust",
                 subtitle = "Pustaka",
                 actions = {
                     IconAction(Icons.Default.FileUpload, "Impor buku") { importing = true }
