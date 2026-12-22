@@ -202,9 +202,14 @@ jobs:
           LOG="$RUNNER_TEMP/gradle.log"
           if ! ./gradlew :app:assembleRelease :app:testReleaseUnitTest :app:lintDebug --no-daemon --stacktrace 2>&1 | tee "$LOG"; then
             # Tampilkan galat penting sebagai anotasi supaya mudah dibaca dari halaman Actions.
-            grep -E "^e: |FAILED|AssertionError|Expected|What went wrong|Execution failed|Unresolved reference|error:" "$LOG" | head -n 15 | while IFS= read -r line; do
+            grep -E "^e: |FAILED|AssertionError|Expected|What went wrong|Execution failed|Unresolved reference|error:|Error:" "$LOG" | head -n 15 | while IFS= read -r line; do
               echo "::error::${line}"
             done
+            if [ -f app/build/reports/lint-results-debug.txt ]; then
+              grep -E "Error:" app/build/reports/lint-results-debug.txt | head -n 15 | while IFS= read -r line; do
+                echo "::error::lint: ${line}"
+              done
+            fi
             exit 1
           fi
 
