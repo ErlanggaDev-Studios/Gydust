@@ -121,3 +121,25 @@ LANGKAH PERTAMA WAJIB:
 Tambahkan seluruh isi pesan ini persis kata per kata, 100% sama, dari baris pertama sampai terakhir, ke akhir `Should-do.md` (jangan ubah isi lama), lalu commit file itu saja dan push ke `origin/main` dulu. Baru kerjakan sisanya.
 
 Di akhir lapor: yang selesai untuk #19 dan #20, penyebab masing-masing, file berubah, hasil test/build/CI, hash commit, link Actions, dan langkah uji untuk Putra di browser HP.
+
+
+Ganti nama tampilan aplikasi dari "Libratamentum" menjadi "Gydust". Kerjakan dari `main` terbaru (commit `fbac5e0`, versi 1.6.1 / versionCode 17).
+BATASAN KERAS, JANGAN DILANGGAR:
+- Jangan sentuh apa pun yang berhubungan dengan build dan workflow. Artinya: konfigurasi signing di `android/app/build.gradle.kts` (keystore, secret, password, keyAlias, storeFile, pemanggilan keystore), file keystore, `.github/workflows/`, variabel secret, `applicationId`, namespace dan nama package Kotlin/Java, nama folder repo, nama project Vercel, serta URL `libratamentum.vercel.app` dan `drive.appdata`. Semua itu dibiarkan persis seperti sekarang. Pengecualiannya hanya `versionCode` dan `versionName` untuk naik versi, dan nama tampilan aplikasi Android (`android:label` / app_name), itu bagian UI.
+- Jangan mengubah logika sync, fitur, atau tampilan lain di luar teks nama aplikasi.
+YANG DIGANTI (hanya teks yang terlihat pengguna):
+- Semua tulisan "Libratamentum" yang tampil di UI web dan Android menjadi "Gydust": judul halaman/tab web, nama di manifest/PWA, header dan pojok kiri atas, teks nama aplikasi di Android, halaman About/Setelan, dialog, empty state, onboarding, teks deskripsi aplikasi, dan sebagainya.
+- Tulisan "LIBRATAMENTUM" atau variasi huruf besar/kecilnya di sampul default buku menjadi "GYDUST" atau "Gydust" sesuai gaya tampilan masing-masing.
+- Teks pada file legal/README/dokumentasi internal yang bukan tampilan aplikasi boleh tetap, kecuali nama aplikasi yang tampil ke pengguna. Jangan ganti nama di komentar kode atau nama file/identifier.
+- Kalau ada teks semacam "Tentang Libratamentum", "Libratamentum tidak mengirim data", "© Libratamentum", ganti juga jadi "Gydust".
+SEKALIAN PERBAIKI BUG #21 di web (masih terbuka di daftar bug):
+- Judul "Gydust" di header harus tampil utuh dan rapi di layar HP sempit, tidak pecah jadi dua baris canggung dan tidak terpotong di samping tombol atas.
+- Tulisan "Gydust" di sampul default buku harus tampil utuh, tidak terpotong kiri dan kanan di semua ukuran kartu buku.
+- Pastikan nama baru yang lebih pendek ini muat di header dan sampul default Android juga, dan cek layar lain yang memakai header/sampul default yang sama.
+VERSI:
+Naikkan versi bersamaan ke 1.6.2 / versionCode 18 di tempat yang biasa dinaikkan (termasuk `android/app/build.gradle.kts`, `package.json`, `package-lock.json`, teks versi di UI Setelan web dan Android). Jangan pakai `assembleDebug`. Build release memakai keystore yang ada.
+VERIFIKASI:
+Cari sisa kata "Libratamentum" dan pastikan yang tersisa hanya di identifier, komentar, dokumentasi internal, atau bagian yang memang tidak tampil ke pengguna. Jalankan `npm run build` dan `npm test`, push ke `origin/main` saja, tanpa force push dan tanpa branch baru di remote. Pantau GitHub Actions sampai sukses. Kalau satu perintah gagal dua kali, berhenti dan laporkan errornya.
+LANGKAH PERTAMA WAJIB:
+Tambahkan seluruh isi pesan ini persis kata per kata, 100% sama, dari baris pertama sampai terakhir, ke akhir `Should-do.md` (jangan ubah isi lama), lalu commit file itu saja dan push ke `origin/main` dulu. Baru kerjakan sisanya.
+Di akhir lapor: daftar tempat yang diganti, daftar sisa kata "Libratamentum" yang sengaja dibiarkan beserta alasannya, perbaikan #21, file berubah, hasil test/build/CI, hash commit, link Actions, dan langkah uji untuk Putra di browser HP dan APK.
