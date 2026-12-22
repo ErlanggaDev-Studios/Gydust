@@ -146,6 +146,32 @@ class ExportFormatsTest {
     }
 
     @Test
+    fun epubEmbeddedFontDisablesSyntheticBold() {
+        val font = ByteArray(2048) { 1 }
+        val css = entries(EpubExport.bytes(document, font))["OEBPS/style.css"].orEmpty()
+        assertTrue(css.contains("@font-face{font-family:'LibratamentumFont';src:url('fonts/libratamentum.ttf');font-weight:400;font-style:normal;}"))
+        assertTrue(
+            css.contains(
+                "body{font-family:'LibratamentumFont',Georgia,serif;font-weight:400;font-synthesis:none;-webkit-font-synthesis:none;",
+            ),
+        )
+        assertTrue(
+            css.contains(
+                "h1,h2,h3,h4,strong,b{font-weight:400;font-synthesis:none;-webkit-font-synthesis:none;}",
+            ),
+        )
+    }
+
+    @Test
+    fun epubWithoutFontKeepsDefaultBoldWeights() {
+        val css = entries(EpubExport.bytes(document))["OEBPS/style.css"].orEmpty()
+        assertFalse(css.contains("@font-face"))
+        assertFalse(css.contains("font-synthesis"))
+        assertFalse(css.contains("font-weight:400"))
+        assertTrue(css.contains("body{font-family:Georgia,\"Times New Roman\",serif;line-height:1.7;"))
+    }
+
+    @Test
     fun epubManifestMatchesSections() {
         val two = document.copy(
             sections = document.sections + ExportSection("Bab Dua", "Isi kedua."),

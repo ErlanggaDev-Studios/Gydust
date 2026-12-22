@@ -419,3 +419,12 @@ Penyebab: (1) web menampilkan `.enter` sebelum observer menandai `is-in` sehingg
 | `src/lib/syncEngine.ts`, `src/App.tsx` | `runSync(userInitiated)`: `syncNow()` (pengguna) selalu menampilkan "Menyinkronkan…", `syncInBackground()` hanya menampilkan "Menyinkronkan…" bila ada antrean/unggahan atau tarikan yang mengubah data, tarik tanpa perubahan tidak menyentuh `busy`/`message`/waktu; `pollOnce` yang berubah berakhir "Tersinkron." + waktu; efek signature `App.tsx` hanya memanggil `markLocalChange()` saat signature benar-benar berbeda; batas: mesin sinkron web. |
 | `src/lib/syncEngine.test.ts` | 3 test regresi baru: tarik latar tanpa perubahan label tetap, tarik latar berubah menampilkan proses lalu "Tersinkron.", tombol sinkron pengguna menampilkan "Menyinkronkan…"; total 19 test; batas: unit test. |
 | `INDEX.md` | Peta dan catatan revisi diperbarui; batas: dokumentasi. |
+
+### Revisi rilis 1.5.0: tebal tiruan EPUB Android
+
+Penyebab: perbaikan EPUB web (`font-weight:400`, `font-synthesis:none`, aturan penjaga heading/`strong`) belum disalin ke `EpubExport.kt`; CSS Android masih memakai `font-weight:normal` tanpa `font-synthesis:none` sehingga e-reader membuat tebal tiruan pada font sisipan.
+
+| File | Ringkasan dan batas |
+|---|---|
+| `android/.../export/EpubExport.kt` | `style(embedded)` kini sama dengan web: saat font disipan, `@font-face` memakai `font-weight:400`, `body` mendapat `font-weight:400;font-synthesis:none;-webkit-font-synthesis:none;`, dan ada aturan `h1,h2,h3,h4,strong,b{font-weight:400;font-synthesis:none;-webkit-font-synthesis:none;}`; tanpa font sisipan CSS tidak berubah; markup XHTML/OPF tidak diubah; batas: gaya EPUB Android. |
+| `android/app/src/test/java/id/libratamentum/app/export/ExportFormatsTest.kt` | 2 test regresi baru: CSS dengan font sisipan memuat `@font-face` `font-weight:400`, penjaga `body`, dan penjaga heading/`strong`; CSS tanpa font tidak memuat `@font-face`/`font-synthesis`/`font-weight:400` dan tetap memakai tumpukan Georgia; batas: unit test JVM. |

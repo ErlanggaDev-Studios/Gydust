@@ -166,13 +166,21 @@ object EpubExport {
 
     private fun style(embedded: Boolean): String {
         val family = if (embedded) "'LibratamentumFont',Georgia,serif" else "Georgia,\"Times New Roman\",serif"
+        // Font sisipan hanya punya satu bobot normal. Tanpa penjaga ini, pembaca
+        // e-book membuat tebal tiruan pada heading dan <strong> sehingga huruf tampak dobel.
         val face = if (embedded) {
-            "@font-face{font-family:'LibratamentumFont';src:url('fonts/libratamentum.ttf');font-weight:normal;font-style:normal;}\n"
+            "@font-face{font-family:'LibratamentumFont';src:url('fonts/libratamentum.ttf');font-weight:400;font-style:normal;}\n"
+        } else {
+            ""
+        }
+        val guard = if (embedded) "font-weight:400;font-synthesis:none;-webkit-font-synthesis:none;" else ""
+        val boldGuard = if (embedded) {
+            "h1,h2,h3,h4,strong,b{font-weight:400;font-synthesis:none;-webkit-font-synthesis:none;}\n"
         } else {
             ""
         }
         return face + """
-        body{font-family:$family;line-height:1.7;margin:0;padding:1.4em;color:#241f18;}
+        body{font-family:$family;${guard}line-height:1.7;margin:0;padding:1.4em;color:#241f18;}
         h1{font-size:1.7em;line-height:1.25;margin:0 0 .4em;}
         .byline{font-style:italic;color:#5a5142;margin:0 0 1.6em;}
         h2{font-size:1.35em;margin:1.6em 0 .6em;}
@@ -182,7 +190,7 @@ object EpubExport {
         code{font-family:monospace;font-size:.92em;background:#e3eee8;padding:.05em .25em;}
         hr{border:0;border-top:1px solid #cfc4b1;margin:1.5em 0;}
         ul,ol{padding-left:1.3em;}
-    """.trimIndent()
+    """.trimIndent() + boldGuard
     }
 
     private fun modified(): String {
