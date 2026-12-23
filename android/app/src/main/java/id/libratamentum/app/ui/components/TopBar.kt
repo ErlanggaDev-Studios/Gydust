@@ -1,6 +1,6 @@
 package id.libratamentum.app.ui.components
 
-// Bilah atas dan tombol ikon Libratamentum.
+// Bilah atas dan tombol ikon Gydust.
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
@@ -21,17 +21,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibratamentumTopBar(
+fun GydustTopBar(
     title: String,
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     TopAppBar(
         title = {
             Column {
@@ -73,7 +73,7 @@ fun LibratamentumTopBar(
 fun IconAction(
     icon: ImageVector,
     label: String,
-    tint: Color = LocalLibratamentumColors.current.ink,
+    tint: Color = LocalGydustColors.current.ink,
     onClick: () -> Unit,
 ) {
     IconButton(onClick = onClick) {

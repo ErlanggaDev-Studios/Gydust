@@ -43,32 +43,32 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.libratamentum.app.data.Snapshot
-import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.GydustStore
 import id.libratamentum.app.ui.components.ConfirmDialog
 import id.libratamentum.app.ui.components.EmptyPanel
 import id.libratamentum.app.ui.components.EntranceFrom
 import id.libratamentum.app.ui.components.IconAction
-import id.libratamentum.app.ui.components.LibratamentumEaseOut
-import id.libratamentum.app.ui.components.LibratamentumEaseSoft
-import id.libratamentum.app.ui.components.LibratamentumEaseStandard
-import id.libratamentum.app.ui.components.LibratamentumTopBar
+import id.libratamentum.app.ui.components.GydustEaseOut
+import id.libratamentum.app.ui.components.GydustEaseSoft
+import id.libratamentum.app.ui.components.GydustEaseStandard
+import id.libratamentum.app.ui.components.GydustTopBar
 import id.libratamentum.app.ui.components.dialogEntrance
 import id.libratamentum.app.ui.components.entrance
 import id.libratamentum.app.ui.components.rememberEntranceGate
 import id.libratamentum.app.ui.components.rememberMotionEnabled
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 import id.libratamentum.app.util.Diff
 import id.libratamentum.app.util.DiffKind
 import id.libratamentum.app.util.Text
 
 @Composable
 fun HistoryScreen(
-    store: LibratamentumStore,
+    store: GydustStore,
     chapterId: String,
     onBack: () -> Unit,
 ) {
     val data by store.state.collectAsStateWithLifecycle()
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     val motion = rememberMotionEnabled()
     val entrance = rememberEntranceGate(motion, maxIndex = 5, durationMillis = 260, staggerMillis = 12, tailMillis = 60)
     val chapter = data.chapters.firstOrNull { it.id == chapterId && it.deletedAt == null }
@@ -78,7 +78,7 @@ fun HistoryScreen(
     if (chapter == null) {
         Scaffold(
             containerColor = colors.bg,
-            topBar = { LibratamentumTopBar("Riwayat", onBack = onBack) },
+            topBar = { GydustTopBar("Riwayat", onBack = onBack) },
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
                 EmptyPanel(
@@ -99,7 +99,7 @@ fun HistoryScreen(
     Scaffold(
         containerColor = colors.bg,
         topBar = {
-            LibratamentumTopBar(
+            GydustTopBar(
                 title = "Riwayat",
                 subtitle = chapter.title,
                 onBack = onBack,
@@ -126,7 +126,7 @@ fun HistoryScreen(
                         durationMillis = 260,
                         staggerMillis = 12,
                         maxIndex = 5,
-                        easing = LibratamentumEaseOut,
+                        easing = GydustEaseOut,
                     ),
                 ) {
                     VersionCard(
@@ -143,7 +143,7 @@ fun HistoryScreen(
             item {
                 Row(
                     Modifier
-                        .entrance(play = entrance, index = 1, from = EntranceFrom.START, distance = 8.dp, durationMillis = 200, staggerMillis = 12, maxIndex = 5, easing = LibratamentumEaseStandard)
+                        .entrance(play = entrance, index = 1, from = EntranceFrom.START, distance = 8.dp, durationMillis = 200, staggerMillis = 12, maxIndex = 5, easing = GydustEaseStandard)
                         .fillMaxWidth()
                         .padding(top = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -164,7 +164,7 @@ fun HistoryScreen(
 
             if (snapshots.isEmpty()) {
                 item {
-                    Box(Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.START, distance = 10.dp, durationMillis = 220, staggerMillis = 12, maxIndex = 5, easing = LibratamentumEaseSoft)) {
+                    Box(Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.START, distance = 10.dp, durationMillis = 220, staggerMillis = 12, maxIndex = 5, easing = GydustEaseSoft)) {
                         EmptyPanel(
                             title = "Belum ada versi lain",
                             body = "Versi dibuat saat naskah dibuka, setiap dua menit saat menulis, dan saat kamu menekan +.",
@@ -184,7 +184,7 @@ fun HistoryScreen(
                             durationMillis = 210,
                             staggerMillis = 12,
                             maxIndex = 5,
-                            easing = LibratamentumEaseSoft,
+                            easing = GydustEaseSoft,
                         ),
                     ) {
                         VersionCard(
@@ -243,7 +243,7 @@ private fun VersionCard(
     accent: Boolean,
     onClick: (() -> Unit)?,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -282,7 +282,7 @@ private fun SnapshotDialog(
     onDismiss: () -> Unit,
     onRestore: () -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     val diff = remember(snapshot.id, current) { Diff.lines(snapshot.body, current) }
     val added = diff.count { it.kind == DiffKind.ADD }
     val removed = diff.count { it.kind == DiffKind.REMOVE }

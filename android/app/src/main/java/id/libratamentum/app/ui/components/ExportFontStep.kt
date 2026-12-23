@@ -1,6 +1,6 @@
 package id.libratamentum.app.ui.components
 
-// Langkah pilih huruf ekspor Libratamentum: daftar huruf, peringatan karakter, dan tombol ekspor.
+// Langkah pilih huruf ekspor Gydust: daftar huruf, peringatan karakter, dan tombol ekspor.
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import id.libratamentum.app.export.ExportFont
 import id.libratamentum.app.export.ExportFonts
 import id.libratamentum.app.export.ExportFormat
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 
 @Composable
 internal fun FontStep(
@@ -48,7 +48,7 @@ internal fun FontStep(
     onBack: () -> Unit,
     onExport: () -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack, enabled = !busy) {
             Icon(
@@ -198,7 +198,7 @@ private fun FontRow(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()

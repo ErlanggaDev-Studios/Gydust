@@ -73,17 +73,17 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.libratamentum.app.data.RichStyle
-import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.GydustStore
 import id.libratamentum.app.export.BookExport
 import id.libratamentum.app.export.ExportFonts
 import id.libratamentum.app.ui.components.ConfirmDialog
 import id.libratamentum.app.ui.components.ExportSheet
 import id.libratamentum.app.ui.components.IconAction
 import id.libratamentum.app.ui.components.RichPreview
-import id.libratamentum.app.ui.components.LibratamentumTextField
+import id.libratamentum.app.ui.components.GydustTextField
 import id.libratamentum.app.ui.components.AnimatedCount
 import id.libratamentum.app.ui.components.SwapText
-import id.libratamentum.app.ui.components.LibratamentumTopBar
+import id.libratamentum.app.ui.components.GydustTopBar
 import id.libratamentum.app.ui.editor.RichVisualTransformation
 import id.libratamentum.app.ui.editor.activeLineStyle
 import id.libratamentum.app.ui.editor.editorTextStyle
@@ -92,7 +92,7 @@ import id.libratamentum.app.ui.editor.normalizeSpans
 import id.libratamentum.app.ui.editor.spansAfterEdit
 import id.libratamentum.app.ui.editor.toggleInlineStyle
 import id.libratamentum.app.ui.editor.toggleLineStyle
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 import id.libratamentum.app.util.Text
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -104,13 +104,13 @@ import kotlin.math.min
 
 @Composable
 fun EditorScreen(
-    store: LibratamentumStore,
+    store: GydustStore,
     chapterId: String,
     onBack: () -> Unit,
     onHistory: () -> Unit,
 ) {
     val data by store.state.collectAsStateWithLifecycle()
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     val chapter = data.chapters.firstOrNull { it.id == chapterId && it.deletedAt == null }
     val book = chapter?.let { current -> data.books.firstOrNull { it.id == current.bookId } }
     val context = LocalContext.current
@@ -118,7 +118,7 @@ fun EditorScreen(
     if (chapter == null) {
         Scaffold(
             containerColor = colors.bg,
-            topBar = { LibratamentumTopBar("Naskah", onBack = onBack) },
+            topBar = { GydustTopBar("Naskah", onBack = onBack) },
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
                 Text(
@@ -250,7 +250,7 @@ fun EditorScreen(
     Scaffold(
         containerColor = colors.editor,
         topBar = {
-            LibratamentumTopBar(
+            GydustTopBar(
                 title = book?.title ?: "Menulis",
                 subtitle = status,
                 onBack = {
@@ -628,7 +628,7 @@ fun EditorScreen(
                         color = colors.muted,
                     )
                     Spacer(Modifier.height(12.dp))
-                    LibratamentumTextField(
+                    GydustTextField(
                         value = phrase,
                         onValueChange = { phrase = it },
                         label = "Frasa baru",
@@ -658,7 +658,7 @@ fun EditorScreen(
 
 @Composable
 private fun EditorFontChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -688,7 +688,7 @@ private fun EditorBottomBar(
     words: Int,
     chars: Int,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Column(
         Modifier
             .fillMaxWidth()
@@ -746,7 +746,7 @@ private fun FormatBar(
     onToggleQuote: () -> Unit,
     onInsert: (String) -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -778,7 +778,7 @@ private fun FormatChip(
     serif: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     val shape = RoundedCornerShape(8.dp)
     Text(
         label,
@@ -807,7 +807,7 @@ private fun QuickPhraseBar(
     onInsert: (String) -> Unit,
     onAdd: () -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()

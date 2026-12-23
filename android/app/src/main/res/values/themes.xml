@@ -1,10 +1,10 @@
 <resources>
-    <style name="Theme.Libratamentum" parent="android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/libratamentum_paper</item>
+    <style name="Theme.Gydust" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/gydust_paper</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@color/libratamentum_paper</item>
+        <item name="android:navigationBarColor">@color/gydust_paper</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:colorAccent">@color/libratamentum_accent</item>
+        <item name="android:colorAccent">@color/gydust_accent</item>
     </style>
 </resources>

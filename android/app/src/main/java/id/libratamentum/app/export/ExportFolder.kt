@@ -71,7 +71,7 @@ object ExportFolder {
     /** Folder tujuan untuk ekspor berikutnya, atau null bila belum dipilih. */
     fun tree(uri: String): Uri? = if (uri.isBlank()) null else runCatching { Uri.parse(uri) }.getOrNull()
 
-    /** Nama folder yang bisa dibaca, misalnya "Documents/Libratamentum". */
+    /** Nama folder yang bisa dibaca, misalnya "Documents/Gydust". */
     fun label(uri: String): String {
         val path = runCatching { Uri.parse(uri).lastPathSegment.orEmpty() }.getOrDefault("")
         return path.substringAfterLast(':').ifBlank { path.ifBlank { uri } }

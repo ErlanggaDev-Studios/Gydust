@@ -8,7 +8,7 @@ export interface CoverPalette {
 }
 
 export const COVERS: CoverPalette[] = [
-  { name: "Hijau libratamentum", top: "#1F6B5A", bottom: "#0F3F35", ink: "#F7F2E8", accent: "#F2C879" },
+  { name: "Hijau Gydust", top: "#1F6B5A", bottom: "#0F3F35", ink: "#F7F2E8", accent: "#F2C879" },
   { name: "Arang", top: "#2B3038", bottom: "#14171C", ink: "#F7F2E8", accent: "#9CC7BB" },
   { name: "Lumut", top: "#4F6040", bottom: "#2A3622", ink: "#F7F2E8", accent: "#E7D9A8" },
   { name: "Prem", top: "#5E3A5F", bottom: "#33203A", ink: "#F9F1F4", accent: "#F0C2C8" },

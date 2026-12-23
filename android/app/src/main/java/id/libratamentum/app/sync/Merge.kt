@@ -317,7 +317,7 @@ object Merge {
             .sortedByDescending { it.createdAt }
     }
 
-    /** Sama dengan aturan LibratamentumStore: versi manual tidak ikut terpotong. */
+    /** Sama dengan aturan GydustStore: versi manual tidak ikut terpotong. */
     private fun capSnapshots(snapshots: List<Snapshot>): List<Snapshot> {
         val sorted = snapshots.sortedByDescending { it.createdAt }
         val manual = sorted.filter { it.kind == "manual" }

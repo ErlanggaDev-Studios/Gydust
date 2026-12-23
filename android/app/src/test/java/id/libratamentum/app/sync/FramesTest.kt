@@ -10,7 +10,7 @@ import java.nio.ByteBuffer
 class FramesTest {
     @Test
     fun `frame round trip keeps bytes`() {
-        val payload = "halo Libratamentum — é".toByteArray(Charsets.UTF_8)
+        val payload = "halo Gydust — é".toByteArray(Charsets.UTF_8)
         val out = ByteArrayOutputStream()
         Frames.write(out, payload)
         val decoded = Frames.read(ByteArrayInputStream(out.toByteArray()))

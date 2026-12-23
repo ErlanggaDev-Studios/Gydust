@@ -1,6 +1,6 @@
 package id.libratamentum.app.data
 
-// Inti penyimpanan Libratamentum: state aplikasi, muat/simpan berkas, dan jembatan
+// Inti penyimpanan Gydust: state aplikasi, muat/simpan berkas, dan jembatan
 // ke file operasi buku, naskah, snapshot, setelan, statistik, serta cadangan.
 
 import android.content.Context
@@ -64,7 +64,7 @@ internal fun List<Tombstone>.remove(id: String): List<Tombstone> =
 internal fun Tombstone.matches(bookId: String, chapterBookId: (String) -> String?): Boolean =
     (kind == "book" && id == bookId) || (kind == "chapter" && chapterBookId(id) == bookId)
 
-class LibratamentumStore(context: Context) {
+class GydustStore(context: Context) {
     internal val appContext = context.applicationContext
     internal val file = File(context.filesDir, "libratamentum.json")
     internal val json = Json {

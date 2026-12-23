@@ -5,7 +5,7 @@ import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.util.zip.ZipInputStream
 
-/** Nama penulis harus tertulis di berkas ekspor, bukan "Libratamentum". */
+/** Nama penulis harus tertulis di berkas ekspor, bukan "Gydust". */
 class ExportAuthorTest {
     private fun authorDocument() = ExportDocument(
         title = "Buku Uji",

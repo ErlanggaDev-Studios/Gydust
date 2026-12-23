@@ -139,7 +139,7 @@ export function LibraryScreen() {
   return (
     <div className="page page--wide">
       <TopBar
-        title={mode === "desktop" ? "Pustaka" : "Libratamentum"}
+        title={mode === "desktop" ? "Pustaka" : "Gydust"}
         subtitle={mode === "desktop" ? `${data.books.length} buku · ${formatNumber(activeChapters.length)} naskah` : "Pustaka"}
         actions={
           <>

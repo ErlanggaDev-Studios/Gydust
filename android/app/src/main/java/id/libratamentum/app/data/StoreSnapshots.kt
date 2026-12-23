@@ -1,13 +1,13 @@
 package id.libratamentum.app.data
 
-// Riwayat Libratamentum: snapshot otomatis/manual, pemulihan versi, dan ganti teks massal.
+// Riwayat Gydust: snapshot otomatis/manual, pemulihan versi, dan ganti teks massal.
 
 import id.libratamentum.app.ui.editor.ReplaceEdit
 import id.libratamentum.app.ui.editor.normalizeSpans
 import id.libratamentum.app.ui.editor.spansAfterReplace
 import java.util.UUID
 
-internal class StoreSnapshots(private val store: LibratamentumStore) {
+internal class StoreSnapshots(private val store: GydustStore) {
     /**
      * Versi pengaman sebelum pemulihan atau penggantian massal.
      *

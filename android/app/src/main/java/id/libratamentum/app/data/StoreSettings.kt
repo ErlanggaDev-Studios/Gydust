@@ -1,8 +1,8 @@
 package id.libratamentum.app.data
 
-// Setelan Libratamentum: profil penulis, pengaturan aplikasi, frasa cepat, dan nama penulis.
+// Setelan Gydust: profil penulis, pengaturan aplikasi, frasa cepat, dan nama penulis.
 
-internal class StoreSettings(private val store: LibratamentumStore) {
+internal class StoreSettings(private val store: GydustStore) {
     fun updateProfile(transform: (AuthorProfile) -> AuthorProfile) {
         updateSettings { settings ->
             settings.copy(

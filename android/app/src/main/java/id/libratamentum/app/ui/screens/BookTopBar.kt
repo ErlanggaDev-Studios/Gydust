@@ -23,9 +23,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import id.libratamentum.app.data.Book
 import id.libratamentum.app.ui.components.IconAction
-import id.libratamentum.app.ui.components.LibratamentumTopBar
+import id.libratamentum.app.ui.components.GydustTopBar
 import id.libratamentum.app.ui.components.coverMenuLabel
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 
 @Composable
 internal fun BookTopBar(
@@ -42,9 +42,9 @@ internal fun BookTopBar(
     onExport: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     var showMenu by remember { mutableStateOf(false) }
-    LibratamentumTopBar(
+    GydustTopBar(
         title = book.title,
         subtitle = "$chapterCount bab · $wordCount kata",
         onBack = onBack,

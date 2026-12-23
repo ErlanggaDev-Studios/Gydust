@@ -35,7 +35,7 @@ export function providerLabel(key: SyncProviderKey): string {
 }
 
 export const FILE_NAME = "libratamentum.json";
-export const GITHUB_MESSAGE = "Libratamentum: sinkronkan pustaka";
+export const GITHUB_MESSAGE = "Gydust: sinkronkan pustaka";
 
 export class SyncError extends Error {}
 

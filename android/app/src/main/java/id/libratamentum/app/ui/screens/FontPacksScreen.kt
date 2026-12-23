@@ -34,20 +34,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.GydustStore
 import id.libratamentum.app.export.ExportFonts
 import id.libratamentum.app.export.FontPack
 import id.libratamentum.app.export.FontPacks
 import id.libratamentum.app.ui.components.EntranceFrom
 import id.libratamentum.app.ui.components.PrimaryButton
 import id.libratamentum.app.ui.components.SecondaryButton
-import id.libratamentum.app.ui.components.LibratamentumEaseSoft
-import id.libratamentum.app.ui.components.LibratamentumEaseStandard
-import id.libratamentum.app.ui.components.LibratamentumTopBar
+import id.libratamentum.app.ui.components.GydustEaseSoft
+import id.libratamentum.app.ui.components.GydustEaseStandard
+import id.libratamentum.app.ui.components.GydustTopBar
 import id.libratamentum.app.ui.components.entrance
 import id.libratamentum.app.ui.components.rememberEntranceGate
 import id.libratamentum.app.ui.components.rememberMotionEnabled
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -58,10 +58,10 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun FontPacksScreen(
-    store: LibratamentumStore,
+    store: GydustStore,
     onBack: () -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val data by store.state.collectAsStateWithLifecycle()
@@ -139,7 +139,7 @@ fun FontPacksScreen(
     Scaffold(
         containerColor = colors.bg,
         topBar = {
-            LibratamentumTopBar("Paket font", subtitle = "Unduhan, sekali pasang", onBack = onBack)
+            GydustTopBar("Paket font", subtitle = "Unduhan, sekali pasang", onBack = onBack)
         },
     ) { padding ->
         LazyColumn(
@@ -149,7 +149,7 @@ fun FontPacksScreen(
         ) {
             item {
                 Text(
-                    "Libratamentum tetap offline. Internet hanya dipakai saat kamu menekan Unduh. " +
+                    "Gydust tetap offline. Internet hanya dipakai saat kamu menekan Unduh. " +
                         "Setelah terpasang, font langsung bisa dipakai di editor dan ekspor.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.muted,
@@ -161,7 +161,7 @@ fun FontPacksScreen(
                         durationMillis = 200,
                         staggerMillis = 12,
                         maxIndex = 1,
-                        easing = LibratamentumEaseStandard,
+                        easing = GydustEaseStandard,
                     ),
                 )
             }
@@ -199,7 +199,7 @@ fun FontPacksScreen(
                         "Memuat katalog…",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.muted,
-                        modifier = Modifier.entrance(play = screenEntrance, index = 1, from = EntranceFrom.BOTTOM, distance = 8.dp, durationMillis = 200, staggerMillis = 12, maxIndex = 1, easing = LibratamentumEaseSoft),
+                        modifier = Modifier.entrance(play = screenEntrance, index = 1, from = EntranceFrom.BOTTOM, distance = 8.dp, durationMillis = 200, staggerMillis = 12, maxIndex = 1, easing = GydustEaseSoft),
                     )
                 }
             } else if (packs.isNotEmpty()) {
@@ -215,7 +215,7 @@ fun FontPacksScreen(
                                 durationMillis = 250,
                                 staggerMillis = 14,
                                 maxIndex = 4,
-                                easing = LibratamentumEaseSoft,
+                                easing = GydustEaseSoft,
                             ),
                         ) {
                             Text(pack.label, style = MaterialTheme.typography.titleMedium, color = colors.ink)
@@ -242,7 +242,7 @@ fun FontPacksScreen(
                                 )
                             }
                             Text(
-                                "Menulis adalah cara berpikir. Libratamentum menemanimu.",
+                                "Menulis adalah cara berpikir. Gydust menemanimu.",
                                 style = MaterialTheme.typography.bodyLarge.copy(
                                     fontSize = 19.sp,
                                     fontFamily = sample,
@@ -301,7 +301,7 @@ fun FontPacksScreen(
                             durationMillis = 250,
                             staggerMillis = 14,
                             maxIndex = 4,
-                            easing = LibratamentumEaseSoft,
+                            easing = GydustEaseSoft,
                         ),
                     ) {
                         Text("Gagal memuat", style = MaterialTheme.typography.titleMedium, color = colors.ink)
@@ -317,7 +317,7 @@ fun FontPacksScreen(
                 item {
                     SectionTitle(
                         "Font terpasang",
-                        Modifier.entrance(play = installedEntrance, index = 0, from = EntranceFrom.START, distance = 8.dp, durationMillis = 200, staggerMillis = 12, maxIndex = 1, easing = LibratamentumEaseStandard),
+                        Modifier.entrance(play = installedEntrance, index = 0, from = EntranceFrom.START, distance = 8.dp, durationMillis = 200, staggerMillis = 12, maxIndex = 1, easing = GydustEaseStandard),
                     )
                 }
                 item {
@@ -330,7 +330,7 @@ fun FontPacksScreen(
                             durationMillis = 220,
                             staggerMillis = 12,
                             maxIndex = 1,
-                            easing = LibratamentumEaseSoft,
+                            easing = GydustEaseSoft,
                         ),
                     ) {
                         installed.values.sortedBy { it.label.lowercase() }.forEach { font ->
@@ -369,7 +369,7 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text.uppercase(),
         style = MaterialTheme.typography.labelSmall,
-        color = LocalLibratamentumColors.current.muted,
+        color = LocalGydustColors.current.muted,
         modifier = modifier.padding(top = 8.dp, start = 2.dp),
     )
 }
@@ -379,7 +379,7 @@ private fun PackCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Column(
         modifier
             .fillMaxWidth()

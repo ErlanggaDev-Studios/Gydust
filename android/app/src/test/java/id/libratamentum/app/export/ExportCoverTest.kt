@@ -12,7 +12,7 @@ class ExportCoverTest {
 
     private val cover = ExportCover(
         title = "Buku Uji",
-        author = "Libratamentum",
+        author = "Gydust",
         colorTop = 0xFFB96A45.toInt(),
         colorBottom = 0xFF8F4A30.toInt(),
         ink = 0xFFFFFFFF.toInt(),

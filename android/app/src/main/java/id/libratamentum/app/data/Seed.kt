@@ -40,7 +40,7 @@ object Seed {
                 id = "d-selamat",
                 bookId = catatan,
                 title = "Mulai dari sini",
-                body = """Selamat datang di Libratamentum.
+                body = """Selamat datang di Gydust.
 
 Ini ruang menulis yang menganggap tulisanmu lebih penting daripada aplikasinya. Tidak ada tombol simpan, karena menyimpan seharusnya tidak perlu kamu ingat.
 

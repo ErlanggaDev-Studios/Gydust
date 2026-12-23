@@ -9,8 +9,8 @@ class ProvidersTest {
     @Test
     fun `parent url keeps the folder`() {
         assertEquals(
-            "https://cloud.example.com/a/Libratamentum/",
-            Providers.parentUrl("https://cloud.example.com/a/Libratamentum/libratamentum.json"),
+            "https://cloud.example.com/a/Gydust/",
+            Providers.parentUrl("https://cloud.example.com/a/Gydust/libratamentum.json"),
         )
         assertEquals(
             "https://cloud.example.com/",

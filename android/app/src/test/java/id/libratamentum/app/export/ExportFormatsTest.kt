@@ -131,17 +131,17 @@ class ExportFormatsTest {
     fun epubEmbedsFontWhenChosen() {
         val font = ByteArray(2048) { 1 }
         val parts = entries(EpubExport.bytes(document, font))
-        assertTrue(parts.containsKey("OEBPS/fonts/libratamentum.ttf"))
-        assertTrue(parts["OEBPS/content.opf"].orEmpty().contains("fonts/libratamentum.ttf"))
+        assertTrue(parts.containsKey("OEBPS/fonts/gydust.ttf"))
+        assertTrue(parts["OEBPS/content.opf"].orEmpty().contains("fonts/gydust.ttf"))
         val css = parts["OEBPS/style.css"].orEmpty()
         assertTrue(css.contains("@font-face"))
-        assertTrue(css.contains("LibratamentumFont"))
+        assertTrue(css.contains("GydustFont"))
     }
 
     @Test
     fun epubWithoutFontKeepsDefaultStack() {
         val parts = entries(EpubExport.bytes(document))
-        assertFalse(parts.containsKey("OEBPS/fonts/libratamentum.ttf"))
+        assertFalse(parts.containsKey("OEBPS/fonts/gydust.ttf"))
         assertFalse(parts["OEBPS/style.css"].orEmpty().contains("@font-face"))
     }
 
@@ -149,10 +149,10 @@ class ExportFormatsTest {
     fun epubEmbeddedFontDisablesSyntheticBold() {
         val font = ByteArray(2048) { 1 }
         val css = entries(EpubExport.bytes(document, font))["OEBPS/style.css"].orEmpty()
-        assertTrue(css.contains("@font-face{font-family:'LibratamentumFont';src:url('fonts/libratamentum.ttf');font-weight:400;font-style:normal;}"))
+        assertTrue(css.contains("@font-face{font-family:'GydustFont';src:url('fonts/gydust.ttf');font-weight:400;font-style:normal;}"))
         assertTrue(
             css.contains(
-                "body{font-family:'LibratamentumFont',Georgia,serif;font-weight:400;font-synthesis:none;-webkit-font-synthesis:none;",
+                "body{font-family:'GydustFont',Georgia,serif;font-weight:400;font-synthesis:none;-webkit-font-synthesis:none;",
             ),
         )
         assertTrue(

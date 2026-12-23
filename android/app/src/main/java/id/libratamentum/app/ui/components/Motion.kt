@@ -35,31 +35,31 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
 /**
- * Token kurva Libratamentum. Dipilih dari panduan publik:
+ * Token kurva Gydust. Dipilih dari panduan publik:
  * - Masuk layar / scroll-reveal: Material 3 emphasized decelerate, 450-600 ms.
  * - Keluar layar: Material 3 emphasized accelerate, 180-220 ms.
  * - Ease-in-out: Material 3 emphasized / Fluent easy ease untuk perubahan dua arah.
  * - Soft-out: easeOutCubic untuk elemen kecil yang ingin terasa ringan.
  * - Ease-in: hanya untuk batang grafik 7 hari yang diminta melambat lalu mempercepat.
  */
-val LibratamentumEaseOut = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
-val LibratamentumEaseExit = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
-val LibratamentumEaseStandard = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-val LibratamentumEaseSoft = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
-val LibratamentumEaseInOut = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
-val LibratamentumBarEase = CubicBezierEasing(0.5f, 0f, 0.9f, 0.55f)
+val GydustEaseOut = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+val GydustEaseExit = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
+val GydustEaseStandard = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+val GydustEaseSoft = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+val GydustEaseInOut = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
+val GydustBarEase = CubicBezierEasing(0.5f, 0f, 0.9f, 0.55f)
 
 /** Kurva lembut yang sama dengan EASE_SOFT di web untuk semua scroll-reveal. */
-val LibratamentumEntranceEase = LibratamentumEaseSoft
+val GydustEntranceEase = GydustEaseSoft
 
-/** Batas durasi masuk dan keluar yang dipakai semua animasi Libratamentum. */
-const val LIBRATAMENTUM_ENTER_MIN_MILLIS = 450
-const val LIBRATAMENTUM_ENTER_MAX_MILLIS = 600
-const val LIBRATAMENTUM_ENTER_MILLIS = 560
-const val LIBRATAMENTUM_EXIT_MILLIS = 200
-const val LIBRATAMENTUM_STAGGER_MIN_MILLIS = 24
-const val LIBRATAMENTUM_STAGGER_MAX_MILLIS = 40
-const val LIBRATAMENTUM_STAGGER_MILLIS = 28
+/** Batas durasi masuk dan keluar yang dipakai semua animasi Gydust. */
+const val GYDUST_ENTER_MIN_MILLIS = 450
+const val GYDUST_ENTER_MAX_MILLIS = 600
+const val GYDUST_ENTER_MILLIS = 560
+const val GYDUST_EXIT_MILLIS = 200
+const val GYDUST_STAGGER_MIN_MILLIS = 24
+const val GYDUST_STAGGER_MAX_MILLIS = 40
+const val GYDUST_STAGGER_MILLIS = 28
 
 enum class EntranceFrom {
     TOP,
@@ -139,8 +139,8 @@ fun rememberEntranceGate(
     animate: Boolean,
     key: Any? = Unit,
     maxIndex: Int = 5,
-    durationMillis: Int = LIBRATAMENTUM_ENTER_MILLIS,
-    staggerMillis: Int = LIBRATAMENTUM_STAGGER_MILLIS,
+    durationMillis: Int = GYDUST_ENTER_MILLIS,
+    staggerMillis: Int = GYDUST_STAGGER_MILLIS,
     delayMillis: Int = 0,
     tailMillis: Int = 100,
 ): Boolean {
@@ -173,18 +173,18 @@ fun Modifier.entrance(
     index: Int = 0,
     from: EntranceFrom = EntranceFrom.TOP,
     distance: Dp = 18.dp,
-    durationMillis: Int = LIBRATAMENTUM_ENTER_MILLIS,
-    staggerMillis: Int = LIBRATAMENTUM_STAGGER_MILLIS,
+    durationMillis: Int = GYDUST_ENTER_MILLIS,
+    staggerMillis: Int = GYDUST_STAGGER_MILLIS,
     maxIndex: Int = 5,
     delayMillis: Int = 0,
-    easing: Easing = LibratamentumEaseSoft,
+    easing: Easing = GydustEaseSoft,
     springDamping: Float? = null,
     springStiffness: Float = Spring.StiffnessMedium,
     scaleFrom: Float = 1f,
 ): Modifier {
     val motion = rememberMotionEnabled()
-    val duration = durationMillis.coerceIn(LIBRATAMENTUM_ENTER_MIN_MILLIS, LIBRATAMENTUM_ENTER_MAX_MILLIS)
-    val stagger = staggerMillis.coerceIn(LIBRATAMENTUM_STAGGER_MIN_MILLIS, LIBRATAMENTUM_STAGGER_MAX_MILLIS)
+    val duration = durationMillis.coerceIn(GYDUST_ENTER_MIN_MILLIS, GYDUST_ENTER_MAX_MILLIS)
+    val stagger = staggerMillis.coerceIn(GYDUST_STAGGER_MIN_MILLIS, GYDUST_STAGGER_MAX_MILLIS)
     // Status "pernah terlihat" disimpan per item LazyColumn supaya item yang
     // digulir balik tidak dianimasikan ulang walau sempat keluar komposisi.
     val seen = rememberSaveable { mutableStateOf(false) }
@@ -218,7 +218,7 @@ fun Modifier.entrance(
             targetValue = 1f,
             animationSpec = tween(
                 durationMillis = duration,
-                easing = LibratamentumEaseSoft,
+                easing = GydustEaseSoft,
             ),
         )
     }
@@ -288,7 +288,7 @@ fun Modifier.dialogEntrance(): Modifier = entrance(
     from = EntranceFrom.BOTTOM,
     distance = 16.dp,
     durationMillis = 520,
-    easing = LibratamentumEaseSoft,
+    easing = GydustEaseSoft,
     scaleFrom = 0.98f,
 )
 
@@ -298,17 +298,17 @@ fun GrowFromBottom(
     play: Boolean,
     index: Int = 0,
     durationMillis: Int = 520,
-    staggerMillis: Int = LIBRATAMENTUM_STAGGER_MILLIS,
+    staggerMillis: Int = GYDUST_STAGGER_MILLIS,
     delayMillis: Int = 150,
-    easing: Easing = LibratamentumBarEase,
+    easing: Easing = GydustBarEase,
     maxIndex: Int = 6,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     val motion = rememberMotionEnabled()
     val active = play && motion
-    val duration = durationMillis.coerceIn(LIBRATAMENTUM_ENTER_MIN_MILLIS, LIBRATAMENTUM_ENTER_MAX_MILLIS)
-    val stagger = staggerMillis.coerceIn(LIBRATAMENTUM_STAGGER_MIN_MILLIS, LIBRATAMENTUM_STAGGER_MAX_MILLIS)
+    val duration = durationMillis.coerceIn(GYDUST_ENTER_MIN_MILLIS, GYDUST_ENTER_MAX_MILLIS)
+    val stagger = staggerMillis.coerceIn(GYDUST_STAGGER_MIN_MILLIS, GYDUST_STAGGER_MAX_MILLIS)
     val progress = remember { Animatable(if (active) 0f else 1f) }
     LaunchedEffect(active) {
         if (active) {

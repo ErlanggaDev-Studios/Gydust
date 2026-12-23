@@ -228,8 +228,8 @@ export function SyncScreen() {
         >
           <h2 className="banner-title">Cadanganmu, tempatmu sendiri.</h2>
           <p className="banner-text">
-            Libratamentum mengunggah satu berkas JSON ke Google Drive, Dropbox, WebDAV, repo GitHub privat, atau perangkat
-            lain di Wi-Fi yang sama. Tidak ada server Libratamentum dan tidak ada akun Libratamentum.
+            Gydust mengunggah satu berkas JSON ke Google Drive, Dropbox, WebDAV, repo GitHub privat, atau perangkat
+            lain di Wi-Fi yang sama. Tidak ada server Gydust dan tidak ada akun Gydust.
           </p>
         </section>
 
@@ -378,7 +378,7 @@ export function SyncScreen() {
                 label="Alamat berkas"
                 value={settings.webdavUrl}
                 onChange={(value) => update({ webdavUrl: value.trim() })}
-                placeholder="https://cloud.example.com/remote.php/dav/files/nama/Libratamentum/libratamentum.json"
+                placeholder="https://cloud.example.com/remote.php/dav/files/nama/Gydust/libratamentum.json"
               />
               <Field
                 label="Nama pengguna"
@@ -564,7 +564,7 @@ export function SyncScreen() {
                     ? `Sinkron terakhir: ${relative(settings.lastSyncAt)}`
                     : "Belum pernah sinkron"}
                 </span>
-                <span className="sync-free">Gratis, tanpa server Libratamentum</span>
+                <span className="sync-free">Gratis, tanpa server Gydust</span>
               </div>
               <div className="button-row button-row--2">
                 <button

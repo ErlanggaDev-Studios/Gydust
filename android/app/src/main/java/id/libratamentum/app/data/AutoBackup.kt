@@ -28,7 +28,7 @@ object AutoBackup {
     /**
      * Tulis [json] ke folder [treeUri], lalu sisakan satu berkas cadangan saja.
      * [source] dipakai bila isi kembaran lebih baru dan lebih lengkap; lihat
-     * [LibratamentumStore.backupNow].
+     * [GydustStore.backupNow].
      */
     fun write(
         context: Context,

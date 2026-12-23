@@ -1,6 +1,6 @@
 package id.libratamentum.app.ui.components
 
-// Dialog bantuan dan tip huruf ekspor Libratamentum.
+// Dialog bantuan dan tip huruf ekspor Gydust.
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -12,14 +12,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 
 @Composable
 internal fun ExportTipDialog(
     onDismiss: () -> Unit,
     onHelp: () -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.dialogEntrance(),
@@ -50,7 +50,7 @@ internal fun ExportTipDialog(
 
 @Composable
 internal fun HelpDialog(onDismiss: () -> Unit) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.dialogEntrance(),
@@ -79,7 +79,7 @@ internal fun HelpDialog(onDismiss: () -> Unit) {
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "4. Kalau sebuah karakter tidak ada di huruf itu, Libratamentum memberi tahu sebelum " +
+                    "4. Kalau sebuah karakter tidak ada di huruf itu, Gydust memberi tahu sebelum " +
                         "menyimpan. Kamu tetap bisa melanjutkan.",
                     style = MaterialTheme.typography.bodyMedium,
                 )

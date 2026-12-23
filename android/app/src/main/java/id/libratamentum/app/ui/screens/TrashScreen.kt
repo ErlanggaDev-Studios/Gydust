@@ -33,26 +33,26 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.libratamentum.app.data.Chapter
-import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.GydustStore
 import id.libratamentum.app.ui.components.ConfirmDialog
 import id.libratamentum.app.ui.components.EmptyPanel
 import id.libratamentum.app.ui.components.EntranceFrom
 import id.libratamentum.app.ui.components.IconAction
-import id.libratamentum.app.ui.components.LibratamentumEaseSoft
-import id.libratamentum.app.ui.components.LibratamentumTopBar
+import id.libratamentum.app.ui.components.GydustEaseSoft
+import id.libratamentum.app.ui.components.GydustTopBar
 import id.libratamentum.app.ui.components.entrance
 import id.libratamentum.app.ui.components.rememberEntranceGate
 import id.libratamentum.app.ui.components.rememberMotionEnabled
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 import id.libratamentum.app.util.Text
 
 @Composable
 fun TrashScreen(
-    store: LibratamentumStore,
+    store: GydustStore,
     onBack: () -> Unit,
 ) {
     val data by store.state.collectAsStateWithLifecycle()
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     val motion = rememberMotionEnabled()
     val entrance = rememberEntranceGate(motion, maxIndex = 3, durationMillis = 300, staggerMillis = 12, tailMillis = 70)
     val deleted = data.chapters
@@ -64,7 +64,7 @@ fun TrashScreen(
     Scaffold(
         containerColor = colors.bg,
         topBar = {
-            LibratamentumTopBar(
+            GydustTopBar(
                 title = "Sampah",
                 subtitle = "Naskah yang dipindahkan",
                 onBack = onBack,
@@ -117,7 +117,7 @@ fun TrashScreen(
                             durationMillis = 220,
                             staggerMillis = 12,
                             maxIndex = 3,
-                            easing = LibratamentumEaseSoft,
+                            easing = GydustEaseSoft,
                         ),
                     )
                 }

@@ -1,12 +1,12 @@
 package id.libratamentum.app.data
 
-// Operasi naskah Libratamentum: bab, bagian, urutan, duplikat, pindah, sampah, dan buka naskah.
+// Operasi naskah Gydust: bab, bagian, urutan, duplikat, pindah, sampah, dan buka naskah.
 
 import id.libratamentum.app.ui.editor.normalizeSpans
 import id.libratamentum.app.util.Text
 import java.util.UUID
 
-internal class StoreChapters(private val store: LibratamentumStore) {
+internal class StoreChapters(private val store: GydustStore) {
     fun createChapter(bookId: String, volumeId: String?, title: String): String {
         val stamp = store.now()
         val id = UUID.randomUUID().toString()

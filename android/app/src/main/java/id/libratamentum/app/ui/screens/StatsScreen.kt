@@ -41,27 +41,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import id.libratamentum.app.data.LibratamentumStore
-import id.libratamentum.app.ui.components.LibratamentumTextField
-import id.libratamentum.app.ui.components.LibratamentumTopBar
+import id.libratamentum.app.data.GydustStore
+import id.libratamentum.app.ui.components.GydustTextField
+import id.libratamentum.app.ui.components.GydustTopBar
 import id.libratamentum.app.ui.components.AnimatedCount
 import id.libratamentum.app.ui.components.EntranceFrom
 import id.libratamentum.app.ui.components.GrowFromBottom
-import id.libratamentum.app.ui.components.LibratamentumEaseOut
-import id.libratamentum.app.ui.components.LibratamentumEaseSoft
-import id.libratamentum.app.ui.components.LibratamentumEaseStandard
+import id.libratamentum.app.ui.components.GydustEaseOut
+import id.libratamentum.app.ui.components.GydustEaseSoft
+import id.libratamentum.app.ui.components.GydustEaseStandard
 import id.libratamentum.app.ui.components.dialogEntrance
 import id.libratamentum.app.ui.components.entrance
 import id.libratamentum.app.ui.components.rememberEntranceGate
 import id.libratamentum.app.ui.components.rememberMotionEnabled
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 import id.libratamentum.app.util.Text
 import java.time.LocalDate
 
 @Composable
-fun StatsScreen(store: LibratamentumStore, onBack: () -> Unit) {
+fun StatsScreen(store: GydustStore, onBack: () -> Unit) {
     val data by store.state.collectAsStateWithLifecycle()
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     val motion = rememberMotionEnabled()
     val entrance = rememberEntranceGate(motion, maxIndex = 6, durationMillis = 320, staggerMillis = 16, tailMillis = 80)
     val alive = data.chapters.filter { it.deletedAt == null }
@@ -86,7 +86,7 @@ fun StatsScreen(store: LibratamentumStore, onBack: () -> Unit) {
 
     Scaffold(
         containerColor = colors.bg,
-        topBar = { LibratamentumTopBar("Statistik", subtitle = "Ritme menulismu", onBack = onBack) },
+        topBar = { GydustTopBar("Statistik", subtitle = "Ritme menulismu", onBack = onBack) },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
@@ -104,7 +104,7 @@ fun StatsScreen(store: LibratamentumStore, onBack: () -> Unit) {
                             durationMillis = 300,
                             staggerMillis = 16,
                             maxIndex = 6,
-                            easing = LibratamentumEaseOut,
+                            easing = GydustEaseOut,
                         )
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
@@ -167,7 +167,7 @@ fun StatsScreen(store: LibratamentumStore, onBack: () -> Unit) {
                         durationMillis = 240,
                         staggerMillis = 14,
                         maxIndex = 4,
-                        easing = LibratamentumEaseSoft,
+                        easing = GydustEaseSoft,
                     ),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -185,7 +185,7 @@ fun StatsScreen(store: LibratamentumStore, onBack: () -> Unit) {
                         durationMillis = 240,
                         staggerMillis = 14,
                         maxIndex = 4,
-                        easing = LibratamentumEaseSoft,
+                        easing = GydustEaseSoft,
                     ),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -206,7 +206,7 @@ fun StatsScreen(store: LibratamentumStore, onBack: () -> Unit) {
                             durationMillis = 240,
                             staggerMillis = 16,
                             maxIndex = 6,
-                            easing = LibratamentumEaseStandard,
+                            easing = GydustEaseStandard,
                         )
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
@@ -287,7 +287,7 @@ fun StatsScreen(store: LibratamentumStore, onBack: () -> Unit) {
                             durationMillis = 260,
                             staggerMillis = 16,
                             maxIndex = 6,
-                            easing = LibratamentumEaseOut,
+                            easing = GydustEaseOut,
                             scaleFrom = 0.985f,
                         )
                         .fillMaxWidth()
@@ -358,7 +358,7 @@ fun StatsScreen(store: LibratamentumStore, onBack: () -> Unit) {
                             durationMillis = 200,
                             staggerMillis = 16,
                             maxIndex = 6,
-                            easing = LibratamentumEaseStandard,
+                            easing = GydustEaseStandard,
                         )
                         .padding(top = 5.dp),
                 )
@@ -375,7 +375,7 @@ fun StatsScreen(store: LibratamentumStore, onBack: () -> Unit) {
                             durationMillis = 220,
                             staggerMillis = 12,
                             maxIndex = 5,
-                            easing = LibratamentumEaseSoft,
+                            easing = GydustEaseSoft,
                         )
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
@@ -425,7 +425,7 @@ private fun GoalDialog(
     onDismiss: () -> Unit,
     onSave: (Int) -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     var draft by remember { mutableStateOf(current.toString()) }
     val parsed = draft.trim().toIntOrNull()
     val valid = parsed != null && parsed in 50..10_000
@@ -444,7 +444,7 @@ private fun GoalDialog(
                     color = colors.muted,
                 )
                 Spacer(Modifier.height(12.dp))
-                LibratamentumTextField(
+                GydustTextField(
                     value = draft,
                     onValueChange = { draft = it.filter { char -> char.isDigit() }.take(5) },
                     label = "Kata per hari",
@@ -477,7 +477,7 @@ private fun dayLabel(day: LocalDate): String =
 
 @Composable
 private fun StatCard(label: String, value: String, sub: String, modifier: Modifier = Modifier) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Column(
         modifier
             .clip(RoundedCornerShape(15.dp))

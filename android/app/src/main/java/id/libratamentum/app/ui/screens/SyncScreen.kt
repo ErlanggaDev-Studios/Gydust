@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.libratamentum.app.BuildConfig
 import id.libratamentum.app.data.ConflictItem
-import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.GydustStore
 import id.libratamentum.app.data.SyncSettings
 import id.libratamentum.app.sync.LanDevice
 import id.libratamentum.app.sync.LanSync
@@ -53,17 +53,17 @@ import id.libratamentum.app.sync.SyncManager
 import id.libratamentum.app.sync.SyncProvider
 import id.libratamentum.app.ui.components.DangerButton
 import id.libratamentum.app.ui.components.EntranceFrom
-import id.libratamentum.app.ui.components.LibratamentumEaseOut
-import id.libratamentum.app.ui.components.LibratamentumEaseSoft
-import id.libratamentum.app.ui.components.LibratamentumEaseStandard
-import id.libratamentum.app.ui.components.LibratamentumTextField
-import id.libratamentum.app.ui.components.LibratamentumTopBar
+import id.libratamentum.app.ui.components.GydustEaseOut
+import id.libratamentum.app.ui.components.GydustEaseSoft
+import id.libratamentum.app.ui.components.GydustEaseStandard
+import id.libratamentum.app.ui.components.GydustTextField
+import id.libratamentum.app.ui.components.GydustTopBar
 import id.libratamentum.app.ui.components.PrimaryButton
 import id.libratamentum.app.ui.components.SecondaryButton
 import id.libratamentum.app.ui.components.entrance
 import id.libratamentum.app.ui.components.rememberEntranceGate
 import id.libratamentum.app.ui.components.rememberMotionEnabled
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 import id.libratamentum.app.util.Text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -75,12 +75,12 @@ import kotlinx.coroutines.withContext
  * "Pilihan lain (lanjutan)".
  */
 @Composable
-fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
+fun SyncScreen(store: GydustStore, onBack: () -> Unit) {
     val data by store.state.collectAsStateWithLifecycle()
     val settings = data.settings.sync
     val status by SyncManager.status.collectAsStateWithLifecycle()
     val lan by LanSync.state.collectAsStateWithLifecycle()
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val motion = rememberMotionEnabled()
@@ -151,7 +151,7 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
     Scaffold(
         containerColor = colors.bg,
         topBar = {
-            LibratamentumTopBar(
+            GydustTopBar(
                 "Sinkronisasi",
                 subtitle = when {
                     !settings.enabled -> "Nonaktif"
@@ -170,7 +170,7 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
             item {
                 Column(
                     Modifier
-                        .entrance(play = entrance, index = 0, from = EntranceFrom.END, distance = 12.dp, durationMillis = 280, staggerMillis = 12, maxIndex = 4, easing = LibratamentumEaseOut)
+                        .entrance(play = entrance, index = 0, from = EntranceFrom.END, distance = 12.dp, durationMillis = 280, staggerMillis = 12, maxIndex = 4, easing = GydustEaseOut)
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(colors.accentSoft)
@@ -183,8 +183,8 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
                     )
                     Spacer(Modifier.height(5.dp))
                     Text(
-                        "Libratamentum menyimpan satu berkas JSON di folder aplikasi Google Drive milikmu. " +
-                            "Tidak ada server Libratamentum dan tidak ada akun Libratamentum.",
+                        "Gydust menyimpan satu berkas JSON di folder aplikasi Google Drive milikmu. " +
+                            "Tidak ada server Gydust dan tidak ada akun Gydust.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.muted,
                     )
@@ -194,11 +194,11 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
             item {
                 SectionLabel(
                     "Google Drive",
-                    Modifier.entrance(play = entrance, index = 1, from = EntranceFrom.END, distance = 6.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 4, easing = LibratamentumEaseStandard),
+                    Modifier.entrance(play = entrance, index = 1, from = EntranceFrom.END, distance = 6.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 4, easing = GydustEaseStandard),
                 )
             }
             item {
-                Card(Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.END, distance = 10.dp, durationMillis = 240, staggerMillis = 12, maxIndex = 4, easing = LibratamentumEaseSoft)) {
+                Card(Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.END, distance = 10.dp, durationMillis = 240, staggerMillis = 12, maxIndex = 4, easing = GydustEaseSoft)) {
                     if (googleConnected) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -287,7 +287,7 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
                         }
                         Hint(
                             if (googleClientId.isNotBlank()) {
-                                "Setelah masuk, sinkronisasi aktif otomatis. Libratamentum hanya meminta folder aplikasi Drive."
+                                "Setelah masuk, sinkronisasi aktif otomatis. Gydust hanya meminta folder aplikasi Drive."
                             } else {
                                 "Client ID Google belum diisi di konfigurasi build (GOOGLE_CLIENT_ID)."
                             },
@@ -301,7 +301,7 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
             }
 
             if (conflicts.isNotEmpty()) {
-                item { SectionLabel("Konflik (${conflicts.size})", Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.END, distance = 6.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 4, easing = LibratamentumEaseStandard)) }
+                item { SectionLabel("Konflik (${conflicts.size})", Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.END, distance = 6.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 4, easing = GydustEaseStandard)) }
                 item {
                     Card {
                         Text(
@@ -360,9 +360,9 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
             }
 
             if (legacyOpen) {
-                item { SectionLabel("Penyedia", Modifier.entrance(play = entrance, index = 1, from = EntranceFrom.END, distance = 6.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 4, easing = LibratamentumEaseStandard)) }
+                item { SectionLabel("Penyedia", Modifier.entrance(play = entrance, index = 1, from = EntranceFrom.END, distance = 6.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 4, easing = GydustEaseStandard)) }
                 item {
-                    Card(Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.END, distance = 10.dp, durationMillis = 240, staggerMillis = 12, maxIndex = 4, easing = LibratamentumEaseSoft)) {
+                    Card(Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.END, distance = 10.dp, durationMillis = 240, staggerMillis = 12, maxIndex = 4, easing = GydustEaseSoft)) {
                         Row(
                             Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -416,23 +416,23 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
                 }
 
                 if (provider == SyncProvider.WEBDAV) {
-                    item { SectionLabel("WebDAV", Modifier.entrance(play = entrance, index = 3, from = EntranceFrom.END, distance = 6.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 4, easing = LibratamentumEaseStandard)) }
+                    item { SectionLabel("WebDAV", Modifier.entrance(play = entrance, index = 3, from = EntranceFrom.END, distance = 6.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 4, easing = GydustEaseStandard)) }
                     item {
-                        Card(Modifier.entrance(play = entrance, index = 4, from = EntranceFrom.END, distance = 10.dp, durationMillis = 240, staggerMillis = 12, maxIndex = 4, easing = LibratamentumEaseSoft)) {
-                            LibratamentumTextField(
+                        Card(Modifier.entrance(play = entrance, index = 4, from = EntranceFrom.END, distance = 10.dp, durationMillis = 240, staggerMillis = 12, maxIndex = 4, easing = GydustEaseSoft)) {
+                            GydustTextField(
                                 value = settings.webdavUrl,
                                 onValueChange = { value -> update { it.copy(webdavUrl = value.trim()) } },
                                 label = "Alamat berkas",
-                                placeholder = "https://cloud.example.com/remote.php/dav/files/nama/Libratamentum/libratamentum.json",
+                                placeholder = "https://cloud.example.com/remote.php/dav/files/nama/Gydust/libratamentum.json",
                             )
                             Spacer(Modifier.height(8.dp))
-                            LibratamentumTextField(
+                            GydustTextField(
                                 value = settings.webdavUser,
                                 onValueChange = { value -> update { it.copy(webdavUser = value.trim()) } },
                                 label = "Nama pengguna",
                             )
                             Spacer(Modifier.height(8.dp))
-                            LibratamentumTextField(
+                            GydustTextField(
                                 value = settings.webdavPassword,
                                 onValueChange = { value -> update { it.copy(webdavPassword = value) } },
                                 label = "Kata sandi aplikasi",
@@ -446,10 +446,10 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
                 }
 
                 if (provider == SyncProvider.GITHUB) {
-                    item { SectionLabel("GitHub", Modifier.entrance(play = entrance, index = 3, from = EntranceFrom.END, distance = 6.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 4, easing = LibratamentumEaseStandard)) }
+                    item { SectionLabel("GitHub", Modifier.entrance(play = entrance, index = 3, from = EntranceFrom.END, distance = 6.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 4, easing = GydustEaseStandard)) }
                     item {
-                        Card(Modifier.entrance(play = entrance, index = 4, from = EntranceFrom.END, distance = 10.dp, durationMillis = 240, staggerMillis = 12, maxIndex = 4, easing = LibratamentumEaseSoft)) {
-                            LibratamentumTextField(
+                        Card(Modifier.entrance(play = entrance, index = 4, from = EntranceFrom.END, distance = 10.dp, durationMillis = 240, staggerMillis = 12, maxIndex = 4, easing = GydustEaseSoft)) {
+                            GydustTextField(
                                 value = settings.githubRepo,
                                 onValueChange = { value -> update { it.copy(githubRepo = value.trim()) } },
                                 label = "Repo (pemilik/nama)",
@@ -457,13 +457,13 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
                             )
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                LibratamentumTextField(
+                                GydustTextField(
                                     value = settings.githubPath,
                                     onValueChange = { value -> update { it.copy(githubPath = value.trim()) } },
                                     label = "Berkas",
                                     modifier = Modifier.weight(1f),
                                 )
-                                LibratamentumTextField(
+                                GydustTextField(
                                     value = settings.githubBranch,
                                     onValueChange = { value -> update { it.copy(githubBranch = value.trim()) } },
                                     label = "Cabang",
@@ -471,7 +471,7 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
                                 )
                             }
                             Spacer(Modifier.height(8.dp))
-                            LibratamentumTextField(
+                            GydustTextField(
                                 value = settings.githubToken,
                                 onValueChange = { value -> update { it.copy(githubToken = value.trim()) } },
                                 label = "Token akses",
@@ -485,16 +485,16 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
                 }
 
                 if (provider == SyncProvider.DROPBOX) {
-                    item { SectionLabel("Dropbox", Modifier.entrance(play = entrance, index = 3, from = EntranceFrom.END, distance = 6.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 4, easing = LibratamentumEaseStandard)) }
+                    item { SectionLabel("Dropbox", Modifier.entrance(play = entrance, index = 3, from = EntranceFrom.END, distance = 6.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 4, easing = GydustEaseStandard)) }
                     item {
-                        Card(Modifier.entrance(play = entrance, index = 4, from = EntranceFrom.END, distance = 10.dp, durationMillis = 240, staggerMillis = 12, maxIndex = 4, easing = LibratamentumEaseSoft)) {
-                            LibratamentumTextField(
+                        Card(Modifier.entrance(play = entrance, index = 4, from = EntranceFrom.END, distance = 10.dp, durationMillis = 240, staggerMillis = 12, maxIndex = 4, easing = GydustEaseSoft)) {
+                            GydustTextField(
                                 value = settings.clientId,
                                 onValueChange = { value -> update { it.copy(clientId = value.trim()) } },
                                 label = "App key",
                             )
                             Spacer(Modifier.height(8.dp))
-                            LibratamentumTextField(
+                            GydustTextField(
                                 value = settings.clientSecret,
                                 onValueChange = { value -> update { it.copy(clientSecret = value.trim()) } },
                                 label = "App secret (opsional)",
@@ -543,9 +543,9 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
                 }
 
                 if (provider == SyncProvider.LAN) {
-                    item { SectionLabel("Jaringan lokal", Modifier.entrance(play = entrance, index = 3, from = EntranceFrom.END, distance = 6.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 4, easing = LibratamentumEaseStandard)) }
+                    item { SectionLabel("Jaringan lokal", Modifier.entrance(play = entrance, index = 3, from = EntranceFrom.END, distance = 6.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 4, easing = GydustEaseStandard)) }
                     item {
-                        Card(Modifier.entrance(play = entrance, index = 4, from = EntranceFrom.END, distance = 10.dp, durationMillis = 240, staggerMillis = 12, maxIndex = 4, easing = LibratamentumEaseSoft)) {
+                        Card(Modifier.entrance(play = entrance, index = 4, from = EntranceFrom.END, distance = 10.dp, durationMillis = 240, staggerMillis = 12, maxIndex = 4, easing = GydustEaseSoft)) {
                             Text(
                                 "Tuan rumah",
                                 style = MaterialTheme.typography.titleMedium,
@@ -603,7 +603,7 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "Cari perangkat Libratamentum di Wi-Fi ini, masukkan kode dari perangkat itu, " +
+                                "Cari perangkat Gydust di Wi-Fi ini, masukkan kode dari perangkat itu, " +
                                     "lalu pilih arah sinkronisasi.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.muted,
@@ -667,7 +667,7 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
-                            LibratamentumTextField(
+                            GydustTextField(
                                 value = lanCode,
                                 onValueChange = { value -> lanCode = value.filter { it.isDigit() }.take(6) },
                                 label = "Kode pasangan",
@@ -720,9 +720,9 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
                 }
 
                 if (provider != SyncProvider.OFF && provider != SyncProvider.LAN && provider != SyncProvider.DRIVE) {
-                    item { SectionLabel("Jadwal", Modifier.entrance(play = entrance, index = 5, from = EntranceFrom.END, distance = 6.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 4, easing = LibratamentumEaseStandard)) }
+                    item { SectionLabel("Jadwal", Modifier.entrance(play = entrance, index = 5, from = EntranceFrom.END, distance = 6.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 4, easing = GydustEaseStandard)) }
                     item {
-                        Card(Modifier.entrance(play = entrance, index = 6, from = EntranceFrom.END, distance = 10.dp, durationMillis = 240, staggerMillis = 12, maxIndex = 4, easing = LibratamentumEaseSoft)) {
+                        Card(Modifier.entrance(play = entrance, index = 6, from = EntranceFrom.END, distance = 10.dp, durationMillis = 240, staggerMillis = 12, maxIndex = 4, easing = GydustEaseSoft)) {
                             SwitchRow(
                                 title = "Unggah saat aplikasi ditutup",
                                 detail = "Cadangan JSON dikirim diam-diam ke ${provider.label}.",
@@ -749,7 +749,7 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
                                     modifier = Modifier.weight(1f),
                                 )
                                 Text(
-                                    "Gratis, tanpa server Libratamentum",
+                                    "Gratis, tanpa server Gydust",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.accent,
                                 )
@@ -792,7 +792,7 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
                             val error = status.message.ifBlank { settings.lastError }
                             Column(
                                 Modifier
-                                    .entrance(play = entrance, index = 7, from = EntranceFrom.END, distance = 8.dp, durationMillis = 220, staggerMillis = 12, maxIndex = 4, easing = LibratamentumEaseStandard)
+                                    .entrance(play = entrance, index = 7, from = EntranceFrom.END, distance = 8.dp, durationMillis = 220, staggerMillis = 12, maxIndex = 4, easing = GydustEaseStandard)
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(colors.surface)
@@ -811,7 +811,7 @@ fun SyncScreen(store: LibratamentumStore, onBack: () -> Unit) {
                         DangerButton(
                             "Matikan sinkronisasi",
                             modifier = Modifier
-                                .entrance(play = entrance, index = 8, from = EntranceFrom.END, distance = 8.dp, durationMillis = 220, staggerMillis = 12, maxIndex = 4, easing = LibratamentumEaseStandard)
+                                .entrance(play = entrance, index = 8, from = EntranceFrom.END, distance = 8.dp, durationMillis = 220, staggerMillis = 12, maxIndex = 4, easing = GydustEaseStandard)
                                 .fillMaxWidth(),
                             onClick = {
                                 update { it.copy(enabled = false, provider = "off") }
@@ -837,7 +837,7 @@ private fun Card(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Column(
         modifier
             .fillMaxWidth()
@@ -853,14 +853,14 @@ private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text.uppercase(),
         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-        color = LocalLibratamentumColors.current.muted,
+        color = LocalGydustColors.current.muted,
         modifier = modifier.padding(start = 2.dp, top = 6.dp),
     )
 }
 
 @Composable
 private fun Hint(text: String) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Spacer(Modifier.height(6.dp))
     Text(text, style = MaterialTheme.typography.labelSmall, color = colors.muted)
 }
@@ -872,7 +872,7 @@ private fun SwitchRow(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = colors.ink)

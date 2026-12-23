@@ -50,7 +50,7 @@ describe("buildEpub", () => {
     const opf = parts.get("OEBPS/content.opf") ?? "";
     const hrefs = [...opf.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
     expect(hrefs.length).toBeGreaterThan(0);
-    expect(hrefs).toContain("fonts/libratamentum.ttf");
+    expect(hrefs).toContain("fonts/gydust.ttf");
     expect(hrefs).toContain("style.css");
     for (const href of hrefs) {
       expect(parts.has(`OEBPS/${href}`)).toBe(true);

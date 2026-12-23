@@ -22,36 +22,36 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.GydustStore
 import id.libratamentum.app.export.BookExport
 import id.libratamentum.app.export.ExportFolder
 import id.libratamentum.app.export.ExportFonts
 import id.libratamentum.app.ui.components.ConfirmDialog
 import id.libratamentum.app.ui.components.DONE_MILLIS
 import id.libratamentum.app.ui.components.ExportSheet
-import id.libratamentum.app.ui.components.LibratamentumTopBar
+import id.libratamentum.app.ui.components.GydustTopBar
 import id.libratamentum.app.ui.components.TypeToConfirmDialog
 import id.libratamentum.app.ui.components.rememberEntranceGate
 import id.libratamentum.app.ui.components.rememberMotionEnabled
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Versi tampilan aplikasi; samakan dengan build.gradle.kts dan package.json. */
-internal const val LIBRATAMENTUM_VERSION = "1.6.2"
+internal const val GYDUST_VERSION = "1.6.3"
 
 @Composable
 fun SettingsScreen(
-    store: LibratamentumStore,
+    store: GydustStore,
     onBack: () -> Unit,
     onTrash: () -> Unit,
     onFontPacks: () -> Unit,
     onSync: () -> Unit,
 ) {
     val data by store.state.collectAsStateWithLifecycle()
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     val context = LocalContext.current
     val motion = rememberMotionEnabled()
     val entrance = rememberEntranceGate(motion, maxIndex = 6, durationMillis = 240, staggerMillis = 10, tailMillis = 50)
@@ -203,7 +203,7 @@ fun SettingsScreen(
 
     Scaffold(
         containerColor = colors.bg,
-        topBar = { LibratamentumTopBar("Setelan", subtitle = "Semua terbuka", onBack = onBack) },
+        topBar = { GydustTopBar("Setelan", subtitle = "Semua terbuka", onBack = onBack) },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),

@@ -201,7 +201,7 @@ object OAuth {
         }
         val target = requestLine.split(' ').getOrNull(1).orEmpty()
         if (!target.startsWith("/")) {
-            runCatching { writePage(connection, "Menunggu…", "Kembali ke Libratamentum.") }
+            runCatching { writePage(connection, "Menunggu…", "Kembali ke Gydust.") }
             return null
         }
         val params = queryParams(target)
@@ -212,18 +212,18 @@ object OAuth {
             val message = oauthErrorMessage(error, description, providerName)
             val title = if (error == "access_denied") "Sambungan dibatalkan" else "Sambungan gagal"
             runCatching {
-                writePage(connection, title, "$message Kembali ke Libratamentum untuk mencoba lagi.")
+                writePage(connection, title, "$message Kembali ke Gydust untuk mencoba lagi.")
             }
             onCallback()
             throw SyncException(message)
         }
         if (code.isBlank()) {
-            runCatching { writePage(connection, "Menunggu…", "Kembali ke Libratamentum.") }
+            runCatching { writePage(connection, "Menunggu…", "Kembali ke Gydust.") }
             return null
         }
         if (params["state"].orEmpty() != expectedState) {
             runCatching {
-                writePage(connection, "Permintaan tidak cocok", "Coba sambungkan lagi dari Libratamentum.")
+                writePage(connection, "Permintaan tidak cocok", "Coba sambungkan lagi dari Gydust.")
             }
             onCallback()
             throw SyncException("Balasan peramban tidak cocok. Coba sambungkan lagi.")
@@ -232,7 +232,7 @@ object OAuth {
             writePage(
                 connection,
                 "Akun tersambung",
-                "Libratamentum sudah bisa memakai akun ini. Kembali ke aplikasi.",
+                "Gydust sudah bisa memakai akun ini. Kembali ke aplikasi.",
                 autoClose = true,
             )
         }
@@ -253,7 +253,7 @@ object OAuth {
             <body style="font-family:system-ui,sans-serif;background:#F4EFE4;color:#241F18;padding:40px">
             <h1 style="font-size:22px">$title</h1>
             <p style="font-size:15px">$body</p>
-            <p><a href="libratamentum://oauth/done" style="font-size:15px;color:#2D5A3D;font-weight:600">Kembali ke Libratamentum</a></p>
+            <p><a href="libratamentum://oauth/done" style="font-size:15px;color:#2D5A3D;font-weight:600">Kembali ke Gydust</a></p>
             $script
             </body></html>
         """.trimIndent()

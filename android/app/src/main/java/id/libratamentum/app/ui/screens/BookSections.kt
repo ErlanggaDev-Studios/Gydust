@@ -68,7 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.libratamentum.app.data.Book
 import id.libratamentum.app.data.Chapter
 import id.libratamentum.app.data.Volume
-import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.GydustStore
 import id.libratamentum.app.export.BookExport
 import id.libratamentum.app.export.ExportCoverStore
 import id.libratamentum.app.ui.components.BookCover
@@ -81,17 +81,17 @@ import id.libratamentum.app.ui.components.ExportSheet
 import id.libratamentum.app.ui.components.IconAction
 import id.libratamentum.app.ui.components.PrimaryButton
 import id.libratamentum.app.ui.components.TagPill
-import id.libratamentum.app.ui.components.LibratamentumEaseSoft
-import id.libratamentum.app.ui.components.LibratamentumEaseStandard
-import id.libratamentum.app.ui.components.LibratamentumTextField
-import id.libratamentum.app.ui.components.LibratamentumTopBar
+import id.libratamentum.app.ui.components.GydustEaseSoft
+import id.libratamentum.app.ui.components.GydustEaseStandard
+import id.libratamentum.app.ui.components.GydustTextField
+import id.libratamentum.app.ui.components.GydustTopBar
 import id.libratamentum.app.ui.components.UndoSnackbar
 import id.libratamentum.app.ui.components.coverMenuLabel
 import id.libratamentum.app.ui.components.dialogEntrance
 import id.libratamentum.app.ui.components.entrance
 import id.libratamentum.app.ui.components.rememberEntranceGate
 import id.libratamentum.app.ui.components.rememberMotionEnabled
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 import id.libratamentum.app.util.Text
 
 
@@ -122,7 +122,7 @@ internal fun structureEntries(book: Book, chapters: List<Chapter>): List<Structu
 
 @Composable
 internal fun SecondaryAddButton(text: String, onClick: () -> Unit) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -147,7 +147,7 @@ internal fun SectionHeader(
     onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     var menu by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
@@ -231,7 +231,7 @@ internal fun ChapterRow(
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     var menu by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier

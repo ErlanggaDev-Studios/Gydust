@@ -76,7 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.libratamentum.app.data.Book
-import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.GydustStore
 import id.libratamentum.app.export.BookExport
 import id.libratamentum.app.export.ExportCoverStore
 import id.libratamentum.app.ui.components.BookCover
@@ -90,10 +90,10 @@ import id.libratamentum.app.ui.components.IconAction
 import id.libratamentum.app.ui.components.PrimaryButton
 import id.libratamentum.app.ui.components.ShakeBox
 import id.libratamentum.app.ui.components.TagPill
-import id.libratamentum.app.ui.components.LibratamentumTextField
-import id.libratamentum.app.ui.components.LibratamentumEaseSoft
-import id.libratamentum.app.ui.components.LibratamentumEaseStandard
-import id.libratamentum.app.ui.components.LibratamentumTopBar
+import id.libratamentum.app.ui.components.GydustTextField
+import id.libratamentum.app.ui.components.GydustEaseSoft
+import id.libratamentum.app.ui.components.GydustEaseStandard
+import id.libratamentum.app.ui.components.GydustTopBar
 import id.libratamentum.app.ui.components.UndoSnackbar
 import id.libratamentum.app.ui.components.dialogEntrance
 import id.libratamentum.app.ui.components.coverMenuLabel
@@ -101,7 +101,7 @@ import id.libratamentum.app.ui.components.entrance
 import id.libratamentum.app.ui.components.rememberEntranceGate
 import id.libratamentum.app.ui.components.rememberMotionEnabled
 import id.libratamentum.app.ui.theme.CoverGradients
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 import id.libratamentum.app.util.Text
 
 
@@ -116,7 +116,7 @@ internal fun BookEditorDialog(
     onDismiss: () -> Unit,
     onSubmit: (String, String, List<String>, Int) -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     var title by remember(initial?.id) { mutableStateOf(initial?.title.orEmpty()) }
     var author by remember(initial?.id) { mutableStateOf(initial?.author.orEmpty()) }
     var tags by remember(initial?.id) { mutableStateOf(initial?.tags?.joinToString(", ").orEmpty()) }
@@ -143,7 +143,7 @@ internal fun BookEditorDialog(
         text = {
             Column {
                 ShakeBox(shake = shake) {
-                    LibratamentumTextField(
+                    GydustTextField(
                         value = title,
                         onValueChange = { title = it },
                         label = "Judul buku",
@@ -174,7 +174,7 @@ internal fun BookEditorDialog(
                 val askAuthor = defaultAuthor.isBlank() ||
                     initial == null || initial.author.isNotBlank()
                 if (askAuthor) {
-                    LibratamentumTextField(
+                    GydustTextField(
                         value = author,
                         onValueChange = { author = it },
                         label = "Penulis",
@@ -183,7 +183,7 @@ internal fun BookEditorDialog(
                     Spacer(Modifier.height(10.dp))
                 }
                 Spacer(Modifier.height(10.dp))
-                LibratamentumTextField(
+                GydustTextField(
                     value = tags,
                     clearable = true,
                     // Samakan ejaan tag yang diketik dengan tag lama, agar tidak ada "Fiksi" dan "fiksi".
@@ -300,7 +300,7 @@ internal fun BookEditorDialog(
 /** Pilih gambar sampul dari galeri, atau ganti dan hapus bila sudah ada. */
 @Composable
 private fun CoverPickRow(cover: ByteArray?, onPick: () -> Unit) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Row(
         Modifier
             .fillMaxWidth()

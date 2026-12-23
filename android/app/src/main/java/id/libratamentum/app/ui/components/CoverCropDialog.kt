@@ -39,7 +39,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -55,7 +55,7 @@ private const val READ_WIDTH = 2400
  * Atur potongan gambar sampul. Pengguna menggeser dan memperbesar gambar,
  * lalu hasilnya dipotong ke bentuk 3:4.
  *
- * Dialog ini milik Libratamentum, jadi tidak membuka aplikasi penyunting gambar lain.
+ * Dialog ini milik Gydust, jadi tidak membuka aplikasi penyunting gambar lain.
  */
 @Composable
 fun CoverCropDialog(
@@ -63,7 +63,7 @@ fun CoverCropDialog(
     onCancel: () -> Unit,
     onConfirm: (ByteArray) -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     val bitmap = remember(image) { decode(image) }
     val width = 220.dp
     val height = width * (OUT_HEIGHT.toFloat() / OUT_WIDTH)

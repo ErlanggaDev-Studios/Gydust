@@ -1,6 +1,6 @@
 package id.libratamentum.app.ui.components
 
-// Tombol Libratamentum: utama, sekunder, berbahaya, dan penanda centang sementara.
+// Tombol Gydust: utama, sekunder, berbahaya, dan penanda centang sementara.
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -22,7 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 
 @Composable
 fun SecondaryButton(
@@ -33,7 +33,7 @@ fun SecondaryButton(
     /** Tampilkan tanda centang sebentar setelah aksi berhasil. */
     done: Boolean = false,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     OutlinedButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = 48.dp).animateContentSize(tween(durationMillis = 120)),
@@ -69,7 +69,7 @@ fun PrimaryButton(
     enabled: Boolean = true,
     done: Boolean = false,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Button(
         onClick = onClick,
         modifier = modifier.heightIn(min = 48.dp).animateContentSize(tween(durationMillis = 120)),
@@ -109,7 +109,7 @@ fun DangerButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Button(
         onClick = onClick,
         modifier = modifier.heightIn(min = 48.dp),

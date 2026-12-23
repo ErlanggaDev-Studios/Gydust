@@ -1,6 +1,6 @@
 package id.libratamentum.app.ui.components
 
-// Umpan balik Libratamentum: snackbar urungkan, getaran validasi, dan panel kosong.
+// Umpan balik Gydust: snackbar urungkan, getaran validasi, dan panel kosong.
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -30,7 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 
 /**
  * Pesan Urungkan di bawah layar. [message] dan [action] dipanggil berurutan,
@@ -56,9 +56,9 @@ fun UndoSnackbar(
     }
     SnackbarHost(host) { data ->
         Snackbar(
-            containerColor = LocalLibratamentumColors.current.surface,
-            contentColor = LocalLibratamentumColors.current.ink,
-            actionColor = LocalLibratamentumColors.current.accent,
+            containerColor = LocalGydustColors.current.surface,
+            contentColor = LocalGydustColors.current.ink,
+            actionColor = LocalGydustColors.current.accent,
             snackbarData = data,
         )
     }
@@ -105,7 +105,7 @@ fun EmptyPanel(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Column(
         modifier = Modifier
             .fillMaxWidth()

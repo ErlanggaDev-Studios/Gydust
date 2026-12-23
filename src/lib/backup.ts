@@ -1,5 +1,5 @@
 /**
- * Cadangan Libratamentum untuk web: baca cadangan Android (skema 2) dan cadangan web
+ * Cadangan Gydust untuk web: baca cadangan Android (skema 2) dan cadangan web
  * lama (`docs`), ekspor JSON tanpa rahasia, serta gabung tanpa menghapus tulisan
  * (port Merge.kt dan StoreBackup.kt).
  */
@@ -344,7 +344,7 @@ export function parseBackup(rawText: string): AppData {
   if (Array.isArray(parsed.chapters)) {
     const schema = num(parsed.schema);
     if (schema < 1 || schema > SCHEMA_VERSION) {
-      throw new Error("Cadangan ini berasal dari versi Libratamentum yang lebih baru. Perbarui aplikasi dulu.");
+      throw new Error("Cadangan ini berasal dari versi Gydust yang lebih baru. Perbarui aplikasi dulu.");
     }
     const books = items(parsed.books)
       .map((item) => normalizeBook(item, now))
@@ -376,7 +376,7 @@ export function parseBackup(rawText: string): AppData {
     };
   }
   if (Array.isArray(parsed.docs)) return fromWebBackup(parsed, now);
-  throw new Error("Berkas ini bukan cadangan Libratamentum.");
+  throw new Error("Berkas ini bukan cadangan Gydust.");
 }
 
 /** JSON cadangan resmi: tanpa kata sandi/token dan tanpa penanda naskah terakhir. */

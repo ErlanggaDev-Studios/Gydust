@@ -10,20 +10,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
-import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.GydustStore
 import id.libratamentum.app.sync.SyncManager
-import id.libratamentum.app.ui.LibratamentumApp
-import id.libratamentum.app.ui.theme.LibratamentumTheme
+import id.libratamentum.app.ui.GydustApp
+import id.libratamentum.app.ui.theme.GydustTheme
 
 class MainActivity : ComponentActivity() {
-    private lateinit var store: LibratamentumStore
+    private lateinit var store: GydustStore
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Sumber daya PdfBox untuk impor PDF; tanpa ini ekstraksi teks bisa gagal.
         runCatching { PDFBoxResourceLoader.init(applicationContext) }
-        store = LibratamentumStore(applicationContext)
+        store = GydustStore(applicationContext)
         store.onLocalChange = { SyncManager.notifyLocalChange(applicationContext, store) }
         val initialTheme = store.state.value.settings.theme
         setContent {
@@ -33,8 +33,8 @@ class MainActivity : ComponentActivity() {
                 store.state.map { it.settings.theme }.distinctUntilChanged()
             }
             val theme by themeFlow.collectAsStateWithLifecycle(initialValue = initialTheme)
-            LibratamentumTheme(theme) {
-                LibratamentumApp(store)
+            GydustTheme(theme) {
+                GydustApp(store)
             }
         }
     }

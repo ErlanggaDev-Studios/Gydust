@@ -47,11 +47,11 @@ function blockHtml(block: Block): string {
 }
 
 function style(embedded: boolean): string {
-  const family = embedded ? "'LibratamentumFont', Georgia, serif" : "Georgia, \"Times New Roman\", serif";
+  const family = embedded ? "'GydustFont', Georgia, serif" : "Georgia, \"Times New Roman\", serif";
   // Font sisipan hanya punya satu bobot normal. Tanpa penjaga ini, pembaca
   // e-book membuat tebal tiruan pada heading dan <strong> sehingga huruf tampak dobel.
   const face = embedded
-    ? "@font-face{font-family:'LibratamentumFont';src:url('fonts/libratamentum.ttf');font-weight:400;font-style:normal;}\n"
+    ? "@font-face{font-family:'GydustFont';src:url('fonts/gydust.ttf');font-weight:400;font-style:normal;}\n"
     : "";
   const guard = embedded
     ? "font-weight:400;font-synthesis:none;-webkit-font-synthesis:none;"
@@ -111,7 +111,7 @@ export async function buildEpub(doc: ExportDocument, fontBytes: ArrayBuffer | nu
     `<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>`,
     `<item id="css" href="style.css" media-type="text/css"/>`,
   ];
-  if (hasFont) manifest.push(`<item id="font" href="fonts/libratamentum.ttf" media-type="font/ttf"/>`);
+  if (hasFont) manifest.push(`<item id="font" href="fonts/gydust.ttf" media-type="font/ttf"/>`);
   if (hasCover) manifest.push(`<item id="cover-image" href="images/cover.jpg" media-type="image/jpeg" properties="cover-image"/>`);
   sections.forEach((_, index) => {
     manifest.push(`<item id="ch${index + 1}" href="text/s${index + 1}.xhtml" media-type="application/xhtml+xml"/>`);
@@ -165,7 +165,7 @@ export async function buildEpub(doc: ExportDocument, fontBytes: ArrayBuffer | nu
     { name: "OEBPS/style.css", data: style(hasFont) },
   ];
   if (hasCover && cover) entries.push({ name: "OEBPS/images/cover.jpg", data: cover.bytes });
-  if (hasFont && fontBytes) entries.push({ name: "OEBPS/fonts/libratamentum.ttf", data: new Uint8Array(fontBytes) });
+  if (hasFont && fontBytes) entries.push({ name: "OEBPS/fonts/gydust.ttf", data: new Uint8Array(fontBytes) });
   sections.forEach((_, index) => {
     entries.push({ name: `OEBPS/text/s${index + 1}.xhtml`, data: chapterXhtml(index) });
   });

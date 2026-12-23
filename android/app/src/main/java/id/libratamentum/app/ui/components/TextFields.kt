@@ -1,6 +1,6 @@
 package id.libratamentum.app.ui.components
 
-// Kolom teks Libratamentum dengan label, placeholder, dan tombol kosongkan.
+// Kolom teks Gydust dengan label, placeholder, dan tombol kosongkan.
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -16,10 +16,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 
 @Composable
-fun LibratamentumTextField(
+fun GydustTextField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
@@ -32,7 +32,7 @@ fun LibratamentumTextField(
     /** Tombol X untuk mengosongkan isian. Tampil hanya bila ada teks. */
     clearable: Boolean = false,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,

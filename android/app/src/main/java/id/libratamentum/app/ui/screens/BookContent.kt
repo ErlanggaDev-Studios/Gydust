@@ -30,24 +30,24 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.libratamentum.app.data.Book
 import id.libratamentum.app.data.Chapter
-import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.GydustStore
 import id.libratamentum.app.data.Volume
 import id.libratamentum.app.ui.components.BookCover
 import id.libratamentum.app.ui.components.EmptyPanel
 import id.libratamentum.app.ui.components.EntranceFrom
 import id.libratamentum.app.ui.components.TagPill
-import id.libratamentum.app.ui.components.LibratamentumEaseSoft
-import id.libratamentum.app.ui.components.LibratamentumEaseStandard
+import id.libratamentum.app.ui.components.GydustEaseSoft
+import id.libratamentum.app.ui.components.GydustEaseStandard
 import id.libratamentum.app.ui.components.UndoSnackbar
 import id.libratamentum.app.ui.components.entrance
 import id.libratamentum.app.ui.components.rememberEntranceGate
 import id.libratamentum.app.ui.components.rememberMotionEnabled
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 import id.libratamentum.app.util.Text
 
 @Composable
 internal fun BookContent(
-    store: LibratamentumStore,
+    store: GydustStore,
     book: Book,
     chapters: List<Chapter>,
     onBack: () -> Unit,
@@ -69,7 +69,7 @@ internal fun BookContent(
     onMoveChapter: (Chapter) -> Unit,
     onMoveBook: (Chapter) -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     val motion = rememberMotionEnabled()
     val entrance = rememberEntranceGate(motion, maxIndex = 5, durationMillis = 260, staggerMillis = 12, delayMillis = 20, tailMillis = 60)
     val entries = structureEntries(book, chapters)
@@ -193,7 +193,7 @@ internal fun BookContent(
                             durationMillis = 220,
                             staggerMillis = 12,
                             maxIndex = 5,
-                            easing = LibratamentumEaseStandard,
+                            easing = GydustEaseStandard,
                         ),
                     ) {
                         EmptyPanel(
@@ -217,7 +217,7 @@ internal fun BookContent(
                                 durationMillis = if (entry is StructureEntry.Header) 200 else 220,
                                 staggerMillis = 12,
                                 maxIndex = 5,
-                                easing = if (entry is StructureEntry.Header) LibratamentumEaseStandard else LibratamentumEaseSoft,
+                                easing = if (entry is StructureEntry.Header) GydustEaseStandard else GydustEaseSoft,
                             ),
                     ) {
                         when (entry) {
@@ -266,7 +266,7 @@ internal fun BookContent(
                             durationMillis = 200,
                             staggerMillis = 12,
                             maxIndex = 5,
-                            easing = LibratamentumEaseStandard,
+                            easing = GydustEaseStandard,
                         ),
                     ) {
                         SecondaryAddButton(

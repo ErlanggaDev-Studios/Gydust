@@ -1,6 +1,6 @@
 package id.libratamentum.app.ui.components
 
-// Langkah pilih format ekspor Libratamentum: judul, daftar format, dan baris format.
+// Langkah pilih format ekspor Gydust: judul, daftar format, dan baris format.
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -44,8 +44,8 @@ import id.libratamentum.app.export.ExportFont
 import id.libratamentum.app.export.ExportFonts
 import id.libratamentum.app.export.ExportFormat
 import id.libratamentum.app.export.ExportTheme
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
-import id.libratamentum.app.ui.theme.LibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
+import id.libratamentum.app.ui.theme.GydustColors
 
 @Composable
 internal fun ExportFormatStep(
@@ -62,7 +62,7 @@ internal fun ExportFormatStep(
     onChoose: (ExportFormat) -> Unit,
     onSaveTo: (ExportFormat, String) -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Text(
         "Ekspor",
         style = MaterialTheme.typography.titleLarge,
@@ -75,7 +75,7 @@ internal fun ExportFormatStep(
             durationMillis = 200,
             staggerMillis = 14,
             maxIndex = 3,
-            easing = LibratamentumEaseStandard,
+            easing = GydustEaseStandard,
         ),
     )
     Spacer(Modifier.height(4.dp))
@@ -95,7 +95,7 @@ internal fun ExportFormatStep(
             durationMillis = 200,
             staggerMillis = 14,
             maxIndex = 3,
-            easing = LibratamentumEaseSoft,
+            easing = GydustEaseSoft,
         ),
     )
     if (savedFont != null) {
@@ -113,7 +113,7 @@ internal fun ExportFormatStep(
                 durationMillis = 180,
                 staggerMillis = 14,
                 maxIndex = 3,
-                easing = LibratamentumEaseStandard,
+                easing = GydustEaseStandard,
             ),
         )
     }
@@ -169,7 +169,7 @@ internal fun ExportFormatStep(
                 durationMillis = 220,
                 staggerMillis = 14,
                 maxIndex = 3,
-                easing = LibratamentumEaseSoft,
+                easing = GydustEaseSoft,
             ),
         )
     }
@@ -193,7 +193,7 @@ internal fun ExportFormatStep(
             durationMillis = 200,
             staggerMillis = 14,
             maxIndex = 3,
-            easing = LibratamentumEaseStandard,
+            easing = GydustEaseStandard,
         ),
     )
     if (settings.exportFolder.isNotBlank()) {
@@ -218,7 +218,7 @@ private fun ExportRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     val detail = when {
         format != ExportFormat.PNG -> format.detail
         pngPages == 0 -> "Menghitung panjang gambar…"
@@ -275,7 +275,7 @@ private fun ExportFormat.icon(): ImageVector = when (this) {
     ExportFormat.TEXT -> Icons.AutoMirrored.Filled.Notes
 }
 
-internal fun LibratamentumColors.toExportTheme(): ExportTheme = ExportTheme(
+internal fun GydustColors.toExportTheme(): ExportTheme = ExportTheme(
     bg = bg.toArgb(),
     surface = surface.toArgb(),
     ink = ink.toArgb(),
