@@ -111,8 +111,11 @@ fun EditorScreen(
 ) {
     val data by store.state.collectAsStateWithLifecycle()
     val colors = LocalGydustColors.current
-    val chapter = data.chapters.firstOrNull { it.id == chapterId && it.deletedAt == null }
-    val book = chapter?.let { current -> data.books.firstOrNull { it.id == current.bookId } }
+    val activeBookIds = data.books.filter { it.deletedAt == null }.map { it.id }.toSet()
+    val chapter = data.chapters.firstOrNull {
+        it.id == chapterId && it.deletedAt == null && it.bookId in activeBookIds
+    }
+    val book = chapter?.let { current -> data.books.firstOrNull { it.id == current.bookId && it.deletedAt == null } }
     val context = LocalContext.current
 
     if (chapter == null) {

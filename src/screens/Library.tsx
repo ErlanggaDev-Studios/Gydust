@@ -74,9 +74,14 @@ export function LibraryScreen() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingBookRef = useRef<string | null>(null);
 
+  const activeBooks = useMemo(
+    () => data.books.filter((book) => book.deletedAt === null),
+    [data.books],
+  );
+  const activeBookIds = useMemo(() => new Set(activeBooks.map((book) => book.id)), [activeBooks]);
   const activeChapters = useMemo(
-    () => data.chapters.filter((chapter) => chapter.deletedAt === null),
-    [data.chapters],
+    () => data.chapters.filter((chapter) => chapter.deletedAt === null && activeBookIds.has(chapter.bookId)),
+    [data.chapters, activeBookIds],
   );
   const wordsByBook = useMemo(() => {
     const map = new Map<string, { chapters: number; words: number }>();
@@ -92,7 +97,7 @@ export function LibraryScreen() {
   const resume = data.settings.lastDocId
     ? activeChapters.find((chapter) => chapter.id === data.settings.lastDocId)
     : undefined;
-  const resumeBook = resume ? data.books.find((book) => book.id === resume.bookId) : undefined;
+  const resumeBook = resume ? activeBooks.find((book) => book.id === resume.bookId) : undefined;
 
   const sync = data.settings.sync;
   useEffect(() => {
@@ -117,7 +122,7 @@ export function LibraryScreen() {
 
   const lastBackupAt = data.settings.lastBackupAt;
   const showBackupReminder =
-    data.books.length > 0 &&
+    activeBooks.length > 0 &&
     activeChapters.length > 0 &&
     !backupDismissed &&
     !driveConnected &&
@@ -155,11 +160,11 @@ export function LibraryScreen() {
   };
 
   const deleteBookNow = (bookId: string) => {
-    const book = data.books.find((item) => item.id === bookId);
+    const book = activeBooks.find((item) => item.id === bookId);
     const undo: BookUndo | null = deleteBook(bookId);
     if (!undo || !book) return;
     showSnackbar({
-      message: `Buku “${book.title}” dihapus.`,
+      message: `Buku “${book.title}” dipindahkan ke Sampah.`,
       actionLabel: "Urungkan",
       onAction: () => {
         restoreBook(undo);
@@ -171,8 +176,8 @@ export function LibraryScreen() {
   const openBookDialog = (bookId?: string) => setDialog({ open: true, bookId });
   const closeDialog = () => setDialog({ open: false, bookId: undefined });
 
-  const targetBook = dialog.bookId ? data.books.find((book) => book.id === dialog.bookId) : undefined;
-  const deleteBookTarget = deleteTarget ? data.books.find((book) => book.id === deleteTarget) : undefined;
+  const targetBook = dialog.bookId ? activeBooks.find((book) => book.id === dialog.bookId) : undefined;
+  const deleteBookTarget = deleteTarget ? activeBooks.find((book) => book.id === deleteTarget) : undefined;
 
   const startCoverPick = (bookId: string) => {
     pendingBookRef.current = bookId;
@@ -183,7 +188,7 @@ export function LibraryScreen() {
     <div className="page page--wide">
       <TopBar
         title={mode === "desktop" ? "Pustaka" : "Gydust"}
-        subtitle={mode === "desktop" ? `${data.books.length} buku · ${formatNumber(activeChapters.length)} naskah` : "Pustaka"}
+        subtitle={mode === "desktop" ? `${activeBooks.length} buku · ${formatNumber(activeChapters.length)} naskah` : "Pustaka"}
         actions={
           <>
             <IconAction label="Impor buku" onClick={() => setImportOpen(true)}>
@@ -281,10 +286,10 @@ export function LibraryScreen() {
           })}
         >
           <h2 className="section-heading">Rak buku</h2>
-          <span className="shelf-count">{data.books.length} buku</span>
+          <span className="shelf-count">{activeBooks.length} buku</span>
         </div>
 
-        {data.books.length === 0 ? (
+        {activeBooks.length === 0 ? (
           <div
             className="enter"
             style={entranceStyle(play, {
@@ -311,7 +316,7 @@ export function LibraryScreen() {
           </div>
         ) : (
           <div className="book-grid">
-            {data.books.map((book, index) => {
+            {activeBooks.map((book, index) => {
               const stats = wordsByBook.get(book.id) ?? { chapters: 0, words: 0 };
               const title = (book.title ?? "").trim() || "Tanpa judul";
               const author = (book.author ?? "").trim() || (data.settings.profile?.penName ?? "").trim();
@@ -455,7 +460,7 @@ export function LibraryScreen() {
       <ConfirmDialog
         open={deleteTarget !== null}
         title={deleteBookTarget ? `Hapus “${deleteBookTarget.title}”?` : "Hapus buku?"}
-        message="Seluruh bab dan riwayat di dalam buku ini akan dihapus permanen dari perangkat. Tindakan ini tidak bisa dibatalkan."
+        message="Buku beserta bab dan riwayatnya akan dipindahkan ke Sampah. Kamu bisa memulihkannya nanti."
         confirmLabel="Hapus buku"
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => {

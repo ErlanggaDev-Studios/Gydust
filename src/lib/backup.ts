@@ -166,6 +166,7 @@ function normalizeBook(raw: Raw, fallbackTime: number): Book | null {
     volumes,
     createdAt: num(raw.createdAt) || fallbackTime,
     updatedAt: num(raw.updatedAt) || fallbackTime,
+    deletedAt: num(raw.deletedAt) > 0 ? num(raw.deletedAt) : null,
   };
 }
 
@@ -244,6 +245,7 @@ function fromWebBackup(root: Raw, now: number): AppData {
           .filter((volume): volume is Volume => volume !== null),
         createdAt: num(item.createdAt) || now,
         updatedAt: num(item.updatedAt) || now,
+        deletedAt: num(item.deletedAt) > 0 ? num(item.deletedAt) : null,
       };
     })
     .filter((book): book is Book => book !== null);
@@ -404,6 +406,26 @@ export function exportJson(data: AppData): string {
   return JSON.stringify(safe, null, 2);
 }
 
+function activityAt(updatedAt: number, deletedAt: number | null): number {
+  return Math.max(updatedAt, deletedAt ?? Number.NEGATIVE_INFINITY);
+}
+
+/** Strict newest: hapus lunak menang hanya bila deletedAt lebih baru dari tulisan sisi lain. */
+function chooseBook(local: Book, remote: Book): Book {
+  const localDeleted = local.deletedAt ?? null;
+  const remoteDeleted = remote.deletedAt ?? null;
+  if (localDeleted === null && remoteDeleted === null) {
+    return remote.updatedAt > local.updatedAt ? remote : local;
+  }
+  if (localDeleted !== null && remoteDeleted !== null) {
+    return remoteDeleted > localDeleted ? remote : local;
+  }
+  if (localDeleted !== null) {
+    return localDeleted > remote.updatedAt ? local : remote;
+  }
+  return remoteDeleted! > local.updatedAt ? remote : local;
+}
+
 function mergeBooks(local: Book[], remote: Book[]): Book[] {
   const merged = new Map<string, Book>();
   for (const book of local) merged.set(book.id, book);
@@ -413,9 +435,8 @@ function mergeBooks(local: Book[], remote: Book[]): Book[] {
       merged.set(incoming.id, incoming);
       continue;
     }
-    const useRemote = incoming.updatedAt > current.updatedAt;
-    const winner = useRemote ? incoming : current;
-    const loser = useRemote ? current : incoming;
+    const winner = chooseBook(current, incoming);
+    const loser = winner === incoming ? current : incoming;
     const volumes = new Map<string, Volume>();
     for (const volume of winner.volumes) volumes.set(volume.id, volume);
     for (const volume of loser.volumes) if (!volumes.has(volume.id)) volumes.set(volume.id, volume);
@@ -449,6 +470,7 @@ function mergeSnapshots(local: Snapshot[], remote: Snapshot[], conflicts: Snapsh
 
 export interface MergeReport {
   newBooks: number;
+  changedBooks: number;
   newChapters: number;
   changedChapters: number;
   newSnapshots: number;
@@ -537,7 +559,15 @@ function chooseChapter(local: Chapter, remote: Chapter, base: Chapter | undefine
     return { winner: chapterByTime(local, remote), conflict: false };
   }
   if (local.deletedAt !== null || remote.deletedAt !== null) {
-    return { winner: remote.updatedAt > local.updatedAt ? remote : local, conflict: false };
+    let winner: Chapter;
+    if (local.deletedAt !== null && remote.deletedAt !== null) {
+      winner = remote.deletedAt > local.deletedAt ? remote : local;
+    } else if (local.deletedAt !== null) {
+      winner = local.deletedAt > remote.updatedAt ? local : remote;
+    } else {
+      winner = remote.deletedAt! > local.updatedAt ? remote : local;
+    }
+    return { winner, conflict: false };
   }
   const localBlank = isBlankBody(local);
   const remoteBlank = isBlankBody(remote);
@@ -575,16 +605,10 @@ export function mergeDataWithConflicts(
 
   const books = mergeBooks(local.books, remote.books).filter((book) => {
     const stone = bookStones.get(book.id);
-    return !stone || stone.deletedAt < book.updatedAt;
+    return !stone || stone.deletedAt < activityAt(book.updatedAt, book.deletedAt ?? null);
   });
   const bookIds = new Set(books.map((book) => book.id));
   const volumeIds = new Set(books.flatMap((book) => book.volumes.map((volume) => volume.id)));
-  const bookStoneHidden = new Set<string>();
-  for (const chapter of [...local.chapters, ...remote.chapters]) {
-    const stone = bookStones.get(chapter.bookId);
-    if (stone && stone.deletedAt >= chapter.updatedAt) bookStoneHidden.add(chapter.id);
-  }
-
   const chapterMap = new Map<string, Chapter>();
   for (const chapter of local.chapters) chapterMap.set(chapter.id, chapter);
   const baseChapters = new Map<string, Chapter>();
@@ -613,10 +637,13 @@ export function mergeDataWithConflicts(
   }
   const chapters = [...chapterMap.values()]
     .filter((chapter) => bookIds.has(chapter.bookId))
-    .filter((chapter) => !bookStoneHidden.has(chapter.id))
+    .filter((chapter) => {
+      const stone = bookStones.get(chapter.bookId);
+      return !stone || stone.deletedAt < activityAt(chapter.updatedAt, chapter.deletedAt);
+    })
     .filter((chapter) => {
       const stone = chapterStones.get(chapter.id);
-      return !stone || stone.deletedAt < chapter.updatedAt;
+      return !stone || stone.deletedAt < activityAt(chapter.updatedAt, chapter.deletedAt);
     })
     .map((chapter) =>
       chapter.volumeId !== null && !volumeIds.has(chapter.volumeId)
@@ -661,10 +688,15 @@ export function mergeData(local: AppData, remote: AppData, base: AppData | null 
 }
 
 export function mergeReport(before: AppData, after: AppData): MergeReport {
-  const oldBooks = new Set(before.books.map((book) => book.id));
+  const oldBooks = new Map(before.books.map((book) => [book.id, book]));
   const oldChapters = new Map(before.chapters.map((chapter) => [chapter.id, chapter]));
   const oldSnapshots = new Set(before.snapshots.map((snapshot) => snapshot.id));
   const newBooks = after.books.filter((book) => !oldBooks.has(book.id)).length;
+  const changedBooks = after.books.filter((book) => {
+    const old = oldBooks.get(book.id);
+    if (!old) return false;
+    return old.updatedAt !== book.updatedAt || old.deletedAt !== book.deletedAt;
+  }).length;
   const newChapters = after.chapters.filter((chapter) => !oldChapters.has(chapter.id)).length;
   const changedChapters = after.chapters.filter((chapter) => {
     const old = oldChapters.get(chapter.id);
@@ -672,14 +704,16 @@ export function mergeReport(before: AppData, after: AppData): MergeReport {
     return old.updatedAt !== chapter.updatedAt || old.deletedAt !== chapter.deletedAt;
   }).length;
   const newSnapshots = after.snapshots.filter((snapshot) => !oldSnapshots.has(snapshot.id)).length;
-  const changed = newBooks + newChapters + changedChapters + newSnapshots > 0;
+  const changed = newBooks + changedBooks + newChapters + changedChapters + newSnapshots > 0;
   const parts: string[] = [];
   if (newBooks > 0) parts.push(`${newBooks} buku baru`);
+  if (changedBooks > 0) parts.push(`${changedBooks} buku diperbarui`);
   if (newChapters > 0) parts.push(`${newChapters} bab baru`);
   if (changedChapters > 0) parts.push(`${changedChapters} bab diperbarui`);
   if (newSnapshots > 0) parts.push(`${newSnapshots} versi riwayat`);
   return {
     newBooks,
+    changedBooks,
     newChapters,
     changedChapters,
     newSnapshots,

@@ -155,7 +155,10 @@ class GydustStore(context: Context) {
     internal fun now(): Long = System.currentTimeMillis()
 
     internal fun chapterOf(data: AppData, id: String): Chapter? =
-        data.chapters.firstOrNull { it.id == id && it.deletedAt == null }
+        data.chapters.firstOrNull { chapter ->
+            chapter.id == id && chapter.deletedAt == null &&
+                data.books.any { it.id == chapter.bookId && it.deletedAt == null }
+        }
 
     internal fun currentData(): AppData = _state.value
 
@@ -168,9 +171,12 @@ class GydustStore(context: Context) {
         flush()
     }
 
-    fun book(id: String): Book? = _state.value.books.firstOrNull { it.id == id }
+    fun book(id: String): Book? = _state.value.books.firstOrNull { it.id == id && it.deletedAt == null }
 
     fun chapter(id: String): Chapter? = chapterOf(_state.value, id)
+
+    internal fun activeBook(data: AppData, id: String): Book? =
+        data.books.firstOrNull { it.id == id && it.deletedAt == null }
 
     fun addWords(daily: List<DayStat>, delta: Int): List<DayStat> = stats.addWords(daily, delta)
 
@@ -195,6 +201,10 @@ class GydustStore(context: Context) {
     fun removeBookCover(id: String) = books.removeBookCover(id)
 
     fun deleteBook(id: String) = books.deleteBook(id)
+
+    fun restoreBook(id: String) = books.restoreBook(id)
+
+    fun purgeBook(id: String) = books.purgeBook(id)
 
     fun addVolume(bookId: String, title: String) = books.addVolume(bookId, title)
 

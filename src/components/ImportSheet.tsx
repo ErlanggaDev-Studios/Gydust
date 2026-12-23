@@ -183,7 +183,7 @@ export function ImportSheet({ open, onClose, onOpenBook }: ImportSheetProps) {
         bookId = destination;
       }
       if (draft.fingerprint) rememberImport({ fingerprint: draft.fingerprint, title: title.trim() || draft.title, at: Date.now() });
-      const target = data.books.find((book) => book.id === bookId);
+      const target = data.books.find((book) => book.id === bookId && book.deletedAt === null);
       setSaved({ bookId, title: target?.title ?? (title.trim() || draft.title), chapters });
       setStep("done");
       toast(destination === "new" ? "Buku hasil impor tersimpan." : "Bab hasil impor ditambahkan.", "success");
@@ -356,7 +356,7 @@ export function ImportSheet({ open, onClose, onOpenBook }: ImportSheetProps) {
             <span className="field-label">Tujuan</span>
             <select className="text-input" value={destination} onChange={(event) => setDestination(event.target.value)}>
               <option value="new">Buku baru</option>
-              {data.books.map((book) => (
+              {data.books.filter((book) => book.deletedAt === null).map((book) => (
                 <option key={book.id} value={book.id}>
                   Tambahkan ke: {book.title}
                 </option>

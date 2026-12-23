@@ -23,6 +23,8 @@ data class Book(
     val volumes: List<Volume> = emptyList(),
     val createdAt: Long,
     val updatedAt: Long,
+    /** Waktu buku dipindahkan ke Sampah; null berarti buku aktif. */
+    val deletedAt: Long? = null,
 )
 
 /** Gaya yang melekat pada rentang karakter. Tidak ada penanda di dalam teks. */

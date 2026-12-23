@@ -56,7 +56,7 @@ export function EditorScreen({ chapterId }: { chapterId: string }) {
   } = store;
   const reduced = useReducedMotion();
   const chapter = data.chapters.find((item) => item.id === chapterId);
-  const book = chapter ? data.books.find((item) => item.id === chapter.bookId) : undefined;
+  const book = chapter ? data.books.find((item) => item.id === chapter.bookId && item.deletedAt === null) : undefined;
   const settings = data.settings;
 
   const [preview, setPreview] = useState(false);

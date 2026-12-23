@@ -33,7 +33,7 @@ object BookExport {
     }
 
     fun library(data: AppData): ExportDocument {
-        val sections = data.books.flatMap { book ->
+        val sections = data.books.filter { it.deletedAt == null }.flatMap { book ->
             orderedChapters(book, data.chapters).map { chapter ->
                 section("${book.title} — ${chapter.title.ifBlank { "Tanpa judul" }}", chapter)
             }

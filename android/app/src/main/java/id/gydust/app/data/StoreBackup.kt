@@ -222,6 +222,7 @@ internal class StoreBackup(private val store: GydustStore) {
                     },
                 createdAt = item.number("createdAt").takeIf { it > 0 } ?: store.now(),
                 updatedAt = item.number("updatedAt").takeIf { it > 0 } ?: store.now(),
+                deletedAt = item.number("deletedAt").takeIf { it > 0 },
             )
         }
         require(books.isNotEmpty()) { "Cadangan tidak berisi buku." }

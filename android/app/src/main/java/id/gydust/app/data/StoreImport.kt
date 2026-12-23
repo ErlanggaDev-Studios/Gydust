@@ -34,7 +34,7 @@ internal class StoreImport(private val store: GydustStore) {
         var added = 0
         val now = store.now()
         store.update { data ->
-            if (data.books.none { it.id == bookId }) throw ImportException("Buku tujuan tidak ditemukan.")
+            if (data.books.none { it.id == bookId && it.deletedAt == null }) throw ImportException("Buku tujuan tidak ditemukan.")
             val normalized = normalizeImportChapters(chapters)
             assertImportHasContent(normalized)
             assertImportTextBudget(normalized)

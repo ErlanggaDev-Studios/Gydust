@@ -71,7 +71,10 @@ fun HistoryScreen(
     val colors = LocalGydustColors.current
     val motion = rememberMotionEnabled()
     val entrance = rememberEntranceGate(motion, maxIndex = 5, durationMillis = 260, staggerMillis = 12, tailMillis = 60)
-    val chapter = data.chapters.firstOrNull { it.id == chapterId && it.deletedAt == null }
+    val chapter = data.chapters.firstOrNull {
+        it.id == chapterId && it.deletedAt == null &&
+            data.books.any { book -> book.id == it.bookId && book.deletedAt == null }
+    }
     var selected by remember { mutableStateOf<Snapshot?>(null) }
     var confirmRestore by remember { mutableStateOf<Snapshot?>(null) }
 

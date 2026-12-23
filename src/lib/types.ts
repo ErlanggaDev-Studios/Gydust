@@ -32,6 +32,8 @@ export interface Book {
   volumes: Volume[];
   createdAt: number;
   updatedAt: number;
+  /** Waktu buku dipindahkan ke Sampah; null berarti buku aktif. */
+  deletedAt: number | null;
 }
 
 export interface Chapter {

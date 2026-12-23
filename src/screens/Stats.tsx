@@ -70,9 +70,11 @@ export function StatsScreen() {
     return map;
   }, [data.daily]);
 
+  const activeBooks = useMemo(() => data.books.filter((book) => book.deletedAt === null), [data.books]);
+  const activeBookIds = useMemo(() => new Set(activeBooks.map((book) => book.id)), [activeBooks]);
   const activeChapters = useMemo(
-    () => data.chapters.filter((chapter) => chapter.deletedAt === null),
-    [data.chapters],
+    () => data.chapters.filter((chapter) => chapter.deletedAt === null && activeBookIds.has(chapter.bookId)),
+    [data.chapters, activeBookIds],
   );
   const todayWords = dailyMap.get(dayKey()) ?? 0;
   const animatedToday = useAnimatedCount(todayWords, 420, true, reduced);
@@ -99,9 +101,9 @@ export function StatsScreen() {
         .slice(0, 5)
         .map((chapter) => ({
           chapter,
-          book: data.books.find((book) => book.id === chapter.bookId),
+          book: activeBooks.find((book) => book.id === chapter.bookId),
         })),
-    [activeChapters, data.books],
+    [activeChapters, activeBooks],
   );
 
   const statCards = [
@@ -109,7 +111,7 @@ export function StatsScreen() {
     { icon: <CalendarCheck size={17} />, title: "Hari aktif", value: formatNumber(activeDays), detail: "hari ada tulisan" },
     { icon: <Type size={17} />, title: "Total kata", value: formatNumber(totalWords), detail: "seluruh pustaka" },
     { icon: <FileText size={17} />, title: "Naskah", value: formatNumber(activeChapters.length), detail: "aktif" },
-    { icon: <BookOpen size={17} />, title: "Buku", value: formatNumber(data.books.length), detail: "di rak" },
+    { icon: <BookOpen size={17} />, title: "Buku", value: formatNumber(activeBooks.length), detail: "di rak" },
   ];
 
   const openGoal = () => {

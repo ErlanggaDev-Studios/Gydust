@@ -108,12 +108,14 @@ fun SearchScreen(
     val snackbar = remember { SnackbarHostState() }
     var undoMessage by remember { mutableStateOf("") }
 
-    val allTags = remember(data.books) {
-        data.books.flatMap { it.tags }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
+    val activeBooks = remember(data.books) { data.books.filter { it.deletedAt == null } }
+    val activeBookIds = remember(activeBooks) { activeBooks.map { it.id }.toSet() }
+    val allTags = remember(activeBooks) {
+        activeBooks.flatMap { it.tags }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
     }
-    val tagBooks = remember(tagFilter, data.books) {
+    val tagBooks = remember(tagFilter, activeBooks) {
         tagFilter?.let { wanted ->
-            data.books.filter { book -> book.tags.any { it.equals(wanted, ignoreCase = true) } }
+            activeBooks.filter { book -> book.tags.any { it.equals(wanted, ignoreCase = true) } }
         }.orEmpty()
     }
     val tagBookIds = remember(tagBooks) { tagBooks.map { it.id }.toSet() }
@@ -151,11 +153,11 @@ fun SearchScreen(
 
     // Tag, buku, dan kata kunci dipakai bersamaan (AND).
     val tagOnly = tagFilter != null && debouncedQuery.isBlank()
-    val hits = remember(pattern, data.chapters, bookFilter, tagFilter, tagBookIds) {
+    val hits = remember(pattern, data.chapters, bookFilter, tagFilter, tagBookIds, activeBookIds) {
         if (pattern == null || zeroWidth) emptyList()
         else data.chapters
             .filter {
-                it.deletedAt == null &&
+                it.deletedAt == null && it.bookId in activeBookIds &&
                     (bookFilter == null || it.bookId == bookFilter) &&
                     (tagFilter == null || it.bookId in tagBookIds)
             }
@@ -270,7 +272,7 @@ fun SearchScreen(
                         label = { Text("Semua buku") },
                         colors = chipColors(),
                     )
-                    data.books.forEach { book ->
+                    activeBooks.forEach { book ->
                         FilterChip(
                             selected = bookFilter == book.id,
                             onClick = { bookFilter = book.id },
@@ -418,7 +420,7 @@ fun SearchScreen(
             }
 
             itemsIndexed(hits, key = { _, hit -> hit.chapter.id }) { index, hit ->
-                val book = data.books.firstOrNull { it.id == hit.chapter.bookId }
+                val book = activeBooks.firstOrNull { it.id == hit.chapter.bookId }
                 Column(
                     modifier = Modifier
                         .entrance(
@@ -478,7 +480,7 @@ fun SearchScreen(
         val affectedBooks = hits
             .map { it.chapter.bookId }
             .distinct()
-            .mapNotNull { id -> data.books.firstOrNull { it.id == id }?.title }
+            .mapNotNull { id -> activeBooks.firstOrNull { it.id == id }?.title }
         val bookText = affectedBooks.take(4).joinToString(", ") +
             if (affectedBooks.size > 4) ", dan ${affectedBooks.size - 4} buku lain" else ""
         ConfirmDialog(

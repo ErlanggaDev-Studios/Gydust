@@ -18,7 +18,8 @@ class MergeTest {
         id: String = "b1",
         updatedAt: Long = 10L,
         volumes: List<Volume> = emptyList(),
-    ) = Book(id = id, title = "Buku $id", volumes = volumes, createdAt = 1L, updatedAt = updatedAt)
+        deletedAt: Long? = null,
+    ) = Book(id = id, title = "Buku $id", volumes = volumes, createdAt = 1L, updatedAt = updatedAt, deletedAt = deletedAt)
 
     private fun chapter(
         id: String,
@@ -320,5 +321,95 @@ class MergeTest {
         assertEquals("c1", Merge.merge(local, AppData()).settings.lastDocId)
         val gone = Merge.merge(local, AppData(books = listOf(book()), chapters = emptyList()))
         assertEquals("c1", gone.settings.lastDocId)
+    }
+
+    @Test
+    fun `newer book delete beats older edit and stays in trash`() {
+        val local = AppData(
+            books = listOf(book(updatedAt = 30).copy(title = "Judul baru")),
+            chapters = listOf(chapter("c1", body = "isi", updatedAt = 30)),
+        )
+        val remote = AppData(
+            books = listOf(book(updatedAt = 10).copy(deletedAt = 50)),
+            chapters = listOf(chapter("c1", body = "isi", updatedAt = 10)),
+        )
+        val merged = Merge.merge(local, remote)
+        assertEquals(1, merged.books.size)
+        assertEquals(50L, merged.books.single().deletedAt)
+        assertEquals(1, merged.chapters.size)
+    }
+
+    @Test
+    fun `newer book edit beats older delete`() {
+        val local = AppData(
+            books = listOf(book(updatedAt = 60).copy(title = "Judul baru")),
+        )
+        val remote = AppData(
+            books = listOf(book(updatedAt = 10).copy(deletedAt = 50)),
+        )
+        val merged = Merge.merge(local, remote)
+        assertEquals("Judul baru", merged.books.single().title)
+        assertNull(merged.books.single().deletedAt)
+    }
+
+    @Test
+    fun `newer chapter delete beats older edit and stays in trash`() {
+        val local = AppData(
+            books = listOf(book()),
+            chapters = listOf(chapter("c1", body = "versi baru", updatedAt = 30)),
+        )
+        val remote = AppData(
+            books = listOf(book()),
+            chapters = listOf(chapter("c1", body = "versi lama", updatedAt = 10, deletedAt = 50)),
+        )
+        val merged = Merge.merge(local, remote)
+        assertEquals("versi lama", merged.chapters.single().body)
+        assertEquals(50L, merged.chapters.single().deletedAt)
+    }
+
+    @Test
+    fun `newer chapter edit beats older delete`() {
+        val local = AppData(
+            books = listOf(book()),
+            chapters = listOf(chapter("c1", body = "versi baru", updatedAt = 60)),
+        )
+        val remote = AppData(
+            books = listOf(book()),
+            chapters = listOf(chapter("c1", body = "versi lama", updatedAt = 10, deletedAt = 50)),
+        )
+        val merged = Merge.merge(local, remote)
+        assertEquals("versi baru", merged.chapters.single().body)
+        assertNull(merged.chapters.single().deletedAt)
+    }
+
+    @Test
+    fun `delete on one side when other side has no data goes to trash`() {
+        val local = AppData(
+            books = listOf(book(deletedAt = 50)),
+            chapters = listOf(chapter("c1", body = "isi", deletedAt = 50)),
+        )
+        val merged = Merge.merge(local, AppData())
+        assertEquals(1, merged.books.size)
+        assertEquals(50L, merged.books.single().deletedAt)
+        assertEquals(1, merged.chapters.size)
+        assertEquals(50L, merged.chapters.single().deletedAt)
+    }
+
+    @Test
+    fun `restore from trash beats older delete and tombstone`() {
+        val local = AppData(
+            books = listOf(book(updatedAt = 90)),
+            chapters = listOf(chapter("c1", body = "isi", updatedAt = 90)),
+        )
+        val remote = AppData(
+            books = listOf(book(updatedAt = 10, deletedAt = 50)),
+            chapters = listOf(chapter("c1", body = "isi", updatedAt = 10, deletedAt = 50)),
+            tombstones = listOf(id.gydust.app.data.Tombstone("b1", "book", 60)),
+        )
+        val merged = Merge.merge(local, remote)
+        assertEquals(1, merged.books.size)
+        assertNull(merged.books.single().deletedAt)
+        assertEquals(1, merged.chapters.size)
+        assertNull(merged.chapters.single().deletedAt)
     }
 }

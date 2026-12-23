@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Versi tampilan aplikasi; samakan dengan build.gradle.kts dan package.json. */
-internal const val GYDUST_VERSION = "1.6.7"
+internal const val GYDUST_VERSION = "1.6.8"
 
 @Composable
 fun SettingsScreen(
@@ -63,7 +63,10 @@ fun SettingsScreen(
     // true sesudah berkas cadangan tertulis, supaya tombol menampilkan centang.
     var backupDone by remember { mutableStateOf(false) }
     var showExport by remember { mutableStateOf(false) }
-    val trashCount = data.chapters.count { it.deletedAt != null }
+    val deletedBookIds = data.books.filter { it.deletedAt != null }.map { it.id }.toSet()
+    val trashCount = deletedBookIds.size + data.chapters.count {
+        it.deletedAt != null && it.bookId !in deletedBookIds
+    }
     val scope = rememberCoroutineScope()
     var fontRefresh by remember { mutableStateOf(0) }
     val customFonts = remember(fontRefresh, settings.exportFont) {

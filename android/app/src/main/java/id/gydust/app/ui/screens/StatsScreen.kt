@@ -64,7 +64,9 @@ fun StatsScreen(store: GydustStore, onBack: () -> Unit) {
     val colors = LocalGydustColors.current
     val motion = rememberMotionEnabled()
     val entrance = rememberEntranceGate(motion, maxIndex = 6, durationMillis = 320, staggerMillis = 16, tailMillis = 80)
-    val alive = data.chapters.filter { it.deletedAt == null }
+    val activeBooks = data.books.filter { it.deletedAt == null }
+    val activeBookIds = activeBooks.map { it.id }.toSet()
+    val alive = data.chapters.filter { it.deletedAt == null && it.bookId in activeBookIds }
     val totalWords = alive.sumOf { Text.wordCount(it.body) }
     val daily = data.daily.associate { it.date to it.words }
     val today = LocalDate.now()
@@ -191,7 +193,7 @@ fun StatsScreen(store: GydustStore, onBack: () -> Unit) {
                 ) {
                     StatCard("Total kata", "$totalWords", "seluruh pustaka", Modifier.weight(1f))
                     StatCard("Naskah", "${alive.size}", "aktif", Modifier.weight(1f))
-                    StatCard("Buku", "${data.books.size}", "di rak", Modifier.weight(1f))
+                    StatCard("Buku", "${activeBooks.size}", "di rak", Modifier.weight(1f))
                 }
             }
 
@@ -364,7 +366,7 @@ fun StatsScreen(store: GydustStore, onBack: () -> Unit) {
                 )
             }
             itemsIndexed(recent, key = { _, chapter -> chapter.id }) { index, chapter ->
-                val book = data.books.firstOrNull { it.id == chapter.bookId }
+                val book = activeBooks.firstOrNull { it.id == chapter.bookId }
                 Row(
                     Modifier
                         .entrance(

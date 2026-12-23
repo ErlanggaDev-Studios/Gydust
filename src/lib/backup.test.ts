@@ -19,6 +19,7 @@ function book(id = "b1", updatedAt = 10): Book {
     volumes: [],
     createdAt: 1,
     updatedAt,
+    deletedAt: null,
   };
 }
 
@@ -257,6 +258,72 @@ describe("aturan gabung bab dan buku", () => {
     expect(merged.books[0].title).toBe("Judul baru");
     expect(merged.books[0].cover).toBe(2);
     expect(merged.books[0].author).toBe("Baru");
+  });
+});
+
+describe("hapus buku dan bab strict newest", () => {
+  it("hapus buku lebih baru dari suntingan menang dan tetap ada di Sampah", () => {
+    const local = data({ books: [{ ...book("b1", 10), title: "Judul lama" }] });
+    const remote = data({ books: [{ ...book("b1", 40), title: "Judul saat hapus" }] });
+    remote.books[0].deletedAt = 50;
+    const { data: merged } = mergeDataWithConflicts(local, remote, 100);
+    expect(merged.books).toHaveLength(1);
+    expect(merged.books[0].title).toBe("Judul saat hapus");
+    expect(merged.books[0].deletedAt).toBe(50);
+  });
+
+  it("suntingan buku lebih baru dari hapus menang dan tidak jadi dihapus", () => {
+    const local = data({ books: [book("b1", 60)] });
+    local.books[0].title = "Judul baru";
+    const remote = data({ books: [book("b1", 10)] });
+    remote.books[0].deletedAt = 50;
+    const { data: merged } = mergeDataWithConflicts(local, remote, 100);
+    expect(merged.books[0].title).toBe("Judul baru");
+    expect(merged.books[0].deletedAt).toBeNull();
+  });
+
+  it("hapus bab lebih baru dari suntingan menang dan tetap bisa dipulihkan", () => {
+    const local = data({ chapters: [chapter("c1", "versi baru", 60)] });
+    const remote = data({ chapters: [chapter("c1", "versi lama", 10, { deletedAt: 80 })] });
+    const { data: merged, conflicts } = mergeDataWithConflicts(local, remote, 100);
+    expect(merged.chapters[0].body).toBe("versi lama");
+    expect(merged.chapters[0].deletedAt).toBe(80);
+    expect(conflicts).toEqual([]);
+  });
+
+  it("suntingan bab lebih baru dari hapus menang dan tidak jadi dihapus", () => {
+    const local = data({ chapters: [chapter("c1", "versi baru", 60)] });
+    const remote = data({ chapters: [chapter("c1", "versi lama", 10, { deletedAt: 50 })] });
+    const { data: merged, conflicts } = mergeDataWithConflicts(remote, local, 100);
+    expect(merged.chapters[0].body).toBe("versi baru");
+    expect(merged.chapters[0].deletedAt).toBeNull();
+    expect(conflicts).toEqual([]);
+  });
+
+  it("hapus di satu sisi saat sisi lain tidak punya data masuk Sampah", () => {
+    const local = data({ books: [book("b1", 10)], chapters: [chapter("c1", "isi", 10)] });
+    const remote = data();
+    local.books[0].deletedAt = 50;
+    local.chapters[0].deletedAt = 50;
+    const { data: merged } = mergeDataWithConflicts(local, remote, 100);
+    expect(merged.books[0].deletedAt).toBe(50);
+    expect(merged.chapters[0].deletedAt).toBe(50);
+  });
+
+  it("pemulihan dari Sampah mengalahkan hapus lama dan tombstone", () => {
+    const local = data({
+      books: [book("b1", 90)],
+      chapters: [chapter("c1", "isi", 90)],
+    });
+    const remote = data({
+      books: [{ ...book("b1", 10), deletedAt: 50 }],
+      chapters: [chapter("c1", "isi", 10, { deletedAt: 50 })],
+      tombstones: [{ id: "b1", kind: "book", deletedAt: 60 }],
+    });
+    const { data: merged } = mergeDataWithConflicts(local, remote, 100);
+    expect(merged.books).toHaveLength(1);
+    expect(merged.books[0].deletedAt).toBeNull();
+    expect(merged.chapters[0].deletedAt).toBeNull();
   });
 });
 

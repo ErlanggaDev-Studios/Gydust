@@ -319,7 +319,7 @@ fun ImportDialog(
                                 RadioButton(selected = destination == "new", onClick = { destination = "new" })
                                 Text("Buku baru", style = MaterialTheme.typography.bodyMedium, color = colors.ink)
                             }
-                            data.books.forEach { book ->
+                            data.books.filter { it.deletedAt == null }.forEach { book ->
                                 Row(
                                     Modifier.fillMaxWidth().clickable { destination = book.id },
                                     verticalAlignment = Alignment.CenterVertically,
