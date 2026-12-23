@@ -1,6 +1,6 @@
 package id.libratamentum.app.data
 
-// Cadangan Libratamentum: ekspor/impor JSON, cadangan otomatis SAF, sinkronisasi, dan reset.
+// Cadangan Gydust: ekspor/impor JSON, cadangan otomatis SAF, sinkronisasi, dan reset.
 
 import id.libratamentum.app.ui.editor.markdownToRich
 import id.libratamentum.app.sync.Merge
@@ -53,7 +53,7 @@ internal fun sanitizeForExport(data: AppData): AppData = data.copy(
     ),
 )
 
-internal class StoreBackup(private val store: LibratamentumStore) {
+internal class StoreBackup(private val store: GydustStore) {
     private var backupJob: Job? = null
     // Cadangan otomatis tidak boleh dua-duanya menulis berkas pada waktu bersamaan.
     private val backupLock = Any()
@@ -332,7 +332,7 @@ internal class StoreBackup(private val store: LibratamentumStore) {
             root["chapters"] is JsonArray -> {
                 val parsed = store.json.decodeFromJsonElement(AppData.serializer(), root)
                 require(parsed.schema in 1..CURRENT_SCHEMA) {
-                    "Cadangan ini berasal dari versi Libratamentum yang lebih baru. Perbarui aplikasi dulu."
+                    "Cadangan ini berasal dari versi Gydust yang lebih baru. Perbarui aplikasi dulu."
                 }
                 require(parsed.books.isNotEmpty() || parsed.chapters.isEmpty()) {
                     "Cadangan tidak berisi buku."
@@ -340,7 +340,7 @@ internal class StoreBackup(private val store: LibratamentumStore) {
                 store.migrate(parsed)
             }
             root["docs"] is JsonArray -> fromWebBackup(root)
-            else -> throw IllegalArgumentException("Berkas ini bukan cadangan Libratamentum.")
+            else -> throw IllegalArgumentException("Berkas ini bukan cadangan Gydust.")
         }
     }
 

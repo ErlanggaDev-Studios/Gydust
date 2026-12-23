@@ -1,6 +1,6 @@
 package id.libratamentum.app.ui.components
 
-// Sampul buku dan elemen kecil Libratamentum: tag, tombol bulat, titik warna, label baris.
+// Sampul buku dan elemen kecil Gydust: tag, tombol bulat, titik warna, label baris.
 
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.sp
 import id.libratamentum.app.data.Book
 import id.libratamentum.app.data.CoverFiles
 import id.libratamentum.app.ui.theme.CoverGradients
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 
 @Composable
 fun BookCover(book: Book, modifier: Modifier = Modifier) {
@@ -52,7 +52,7 @@ fun BookCover(book: Book, modifier: Modifier = Modifier) {
             .background(Brush.linearGradient(gradient)),
     ) {
         if (book.coverImage.isNotBlank()) {
-            // Sampul milik pengguna tampil apa adanya, tanpa huruf awal atau label libratamentum.
+            // Sampul milik pengguna tampil apa adanya, tanpa huruf awal atau label Gydust.
             CoverArt(
                 bookId = book.id,
                 name = book.coverImage,
@@ -84,7 +84,7 @@ fun BookCover(book: Book, modifier: Modifier = Modifier) {
                         modifier = Modifier.align(Alignment.Center),
                     )
                     Text(
-                        text = "libratamentum",
+                        text = "Gydust",
                         color = Color.White.copy(alpha = 0.62f),
                         fontSize = 6.sp,
                         letterSpacing = 0.4.sp,
@@ -110,7 +110,7 @@ fun CoverArt(bookId: String, name: String, modifier: Modifier = Modifier) {
         bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
     }
     if (bitmap == null) {
-        Box(modifier.background(LocalLibratamentumColors.current.accentSoft))
+        Box(modifier.background(LocalGydustColors.current.accentSoft))
         return
     }
     Image(
@@ -123,7 +123,7 @@ fun CoverArt(bookId: String, name: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun TagPill(text: String, selected: Boolean = false) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Text(
         text = text,
         style = MaterialTheme.typography.labelSmall,
@@ -144,7 +144,7 @@ fun RoundAction(
     onClick: () -> Unit,
     selected: Boolean = false,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Box(
         modifier = Modifier
             .size(38.dp)
@@ -175,7 +175,7 @@ fun Dot(color: Color, selected: Boolean = false, onClick: () -> Unit) {
 
 @Composable
 fun RowLabel(title: String, trailing: String? = null) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,

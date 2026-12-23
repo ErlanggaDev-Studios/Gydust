@@ -48,7 +48,7 @@ object EpubExport {
             put(zip, "OEBPS/content.opf", contentOpf(document, sections, font != null, cover != null))
             put(zip, "OEBPS/nav.xhtml", nav(sections))
             if (cover != null) putBytes(zip, "OEBPS/images/cover.jpg", cover.jpeg)
-            if (font != null) putBytes(zip, "OEBPS/fonts/libratamentum.ttf", font)
+            if (font != null) putBytes(zip, "OEBPS/fonts/gydust.ttf", font)
             put(zip, "OEBPS/style.css", style(font != null))
             sections.forEachIndexed { index, section ->
                 val repeatedTitle = sections.size == 1 && section.title == document.title
@@ -103,7 +103,7 @@ object EpubExport {
         append("<item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/>\n")
         append("<item id=\"css\" href=\"style.css\" media-type=\"text/css\"/>\n")
         if (hasFont) {
-            append("<item id=\"font\" href=\"fonts/libratamentum.ttf\" media-type=\"font/ttf\"/>\n")
+            append("<item id=\"font\" href=\"fonts/gydust.ttf\" media-type=\"font/ttf\"/>\n")
         }
         if (hasCover) {
             append("<item id=\"cover-image\" href=\"images/cover.jpg\" media-type=\"image/jpeg\" properties=\"cover-image\"/>\n")
@@ -165,11 +165,11 @@ object EpubExport {
     }
 
     private fun style(embedded: Boolean): String {
-        val family = if (embedded) "'LibratamentumFont',Georgia,serif" else "Georgia,\"Times New Roman\",serif"
+        val family = if (embedded) "'GydustFont',Georgia,serif" else "Georgia,\"Times New Roman\",serif"
         // Font sisipan hanya punya satu bobot normal. Tanpa penjaga ini, pembaca
         // e-book membuat tebal tiruan pada heading dan <strong> sehingga huruf tampak dobel.
         val face = if (embedded) {
-            "@font-face{font-family:'LibratamentumFont';src:url('fonts/libratamentum.ttf');font-weight:400;font-style:normal;}\n"
+            "@font-face{font-family:'GydustFont';src:url('fonts/gydust.ttf');font-weight:400;font-style:normal;}\n"
         } else {
             ""
         }

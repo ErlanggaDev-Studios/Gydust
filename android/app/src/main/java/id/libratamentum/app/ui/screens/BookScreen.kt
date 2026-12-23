@@ -1,6 +1,6 @@
 package id.libratamentum.app.ui.screens
 
-// Layar buku Libratamentum: state layar, pemilih sampul, dan pemanggilan dialog buku.
+// Layar buku Gydust: state layar, pemilih sampul, dan pemanggilan dialog buku.
 
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,7 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.libratamentum.app.data.Chapter
-import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.GydustStore
 import id.libratamentum.app.data.Volume
 import id.libratamentum.app.export.BookExport
 import id.libratamentum.app.export.ExportCoverStore
@@ -29,18 +29,18 @@ import id.libratamentum.app.ui.components.ConfirmDialog
 import id.libratamentum.app.ui.components.CoverCropDialog
 import id.libratamentum.app.ui.components.EmptyPanel
 import id.libratamentum.app.ui.components.ExportSheet
-import id.libratamentum.app.ui.components.LibratamentumTopBar
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.components.GydustTopBar
+import id.libratamentum.app.ui.theme.LocalGydustColors
 
 @Composable
 fun BookScreen(
-    store: LibratamentumStore,
+    store: GydustStore,
     bookId: String,
     onBack: () -> Unit,
     onOpenChapter: (String) -> Unit,
 ) {
     val data by store.state.collectAsStateWithLifecycle()
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     val book = data.books.firstOrNull { it.id == bookId }
     var showAddChapter by remember { mutableStateOf(false) }
     var showAddVolume by remember { mutableStateOf(false) }
@@ -77,7 +77,7 @@ fun BookScreen(
     if (book == null) {
         Scaffold(
             containerColor = colors.bg,
-            topBar = { LibratamentumTopBar("Buku", onBack = onBack) },
+            topBar = { GydustTopBar("Buku", onBack = onBack) },
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
                 EmptyPanel(

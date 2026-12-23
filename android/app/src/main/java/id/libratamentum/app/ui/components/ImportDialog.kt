@@ -45,7 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.GydustStore
 import id.libratamentum.app.import.ImportBookInput
 import id.libratamentum.app.import.ImportDraft
 import id.libratamentum.app.import.ImportException
@@ -57,7 +57,7 @@ import id.libratamentum.app.import.importFormatFromFilename
 import id.libratamentum.app.import.importMaxBytes
 import id.libratamentum.app.import.importTitleFromFilename
 import id.libratamentum.app.import.readImport
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 import id.libratamentum.app.util.Text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -100,11 +100,11 @@ private fun wordCount(text: String): Int =
 
 @Composable
 fun ImportDialog(
-    store: LibratamentumStore,
+    store: GydustStore,
     onDismiss: () -> Unit,
     onOpenBook: (String) -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val data by store.state.collectAsStateWithLifecycle()
@@ -297,14 +297,14 @@ fun ImportDialog(
                                 }
                             }
                             Spacer(Modifier.height(10.dp))
-                            LibratamentumTextField(
+                            GydustTextField(
                                 value = title,
                                 onValueChange = { title = it },
                                 label = "Judul buku",
                                 placeholder = "",
                             )
                             Spacer(Modifier.height(8.dp))
-                            LibratamentumTextField(
+                            GydustTextField(
                                 value = author,
                                 onValueChange = { author = it },
                                 label = "Penulis (opsional)",

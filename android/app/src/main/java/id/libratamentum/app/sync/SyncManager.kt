@@ -5,7 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import id.libratamentum.app.BuildConfig
 import id.libratamentum.app.MainActivity
-import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.GydustStore
 import id.libratamentum.app.data.SyncSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -85,7 +85,7 @@ object SyncManager {
     private const val PUSH_DEBOUNCE_MS = 2_000L
 
     /** Sinkronisasi manual. Hasil akhir ada di [status] dan di [SyncSettings.lastError]. */
-    fun sync(context: Context, store: LibratamentumStore, direction: SyncDirection = SyncDirection.BOTH): Job =
+    fun sync(context: Context, store: GydustStore, direction: SyncDirection = SyncDirection.BOTH): Job =
         scope.launch {
             val settings = store.state.value.settings.sync
             if (SyncProvider.of(settings.provider) == SyncProvider.DRIVE) {
@@ -114,7 +114,7 @@ object SyncManager {
         }
 
     /** Dipanggil saat aplikasi terlihat: mulai polling 8 detik dan tarik perubahan. */
-    fun onForeground(context: Context, store: LibratamentumStore) {
+    fun onForeground(context: Context, store: GydustStore) {
         foreground = true
         // Pengguna kembali ke aplikasi (misalnya menutup tab atau menekan Batal) tanpa
         // balasan loopback: hentikan login yang menunggu supaya tombol tidak macet.
@@ -137,7 +137,7 @@ object SyncManager {
     }
 
     /** Dipanggil saat aplikasi ke latar: hentikan polling dan unggah antrean. */
-    fun onBackground(context: Context, store: LibratamentumStore) {
+    fun onBackground(context: Context, store: GydustStore) {
         foreground = false
         pollJob?.cancel()
         pollJob = null
@@ -153,7 +153,7 @@ object SyncManager {
     }
 
     /** Beri tahu mesin ada perubahan lokal; unggah setelah jeda 2 detik. */
-    fun notifyLocalChange(context: Context, store: LibratamentumStore) {
+    fun notifyLocalChange(context: Context, store: GydustStore) {
         val settings = store.state.value.settings.sync
         if (!settings.enabled || SyncProvider.of(settings.provider) != SyncProvider.DRIVE) return
         val current = engineFor(context, store)
@@ -166,7 +166,7 @@ object SyncManager {
         }
     }
 
-    private fun startPolling(context: Context, store: LibratamentumStore) {
+    private fun startPolling(context: Context, store: GydustStore) {
         pollJob?.cancel()
         val current = engineFor(context, store)
         pollJob = scope.launch {
@@ -180,7 +180,7 @@ object SyncManager {
         }
     }
 
-    private fun engineFor(context: Context, store: LibratamentumStore): SyncEngine {
+    private fun engineFor(context: Context, store: GydustStore): SyncEngine {
         val appContext = context.applicationContext
         val prefs = prefsStore ?: PrefsStore(appContext, "libratamentum-drive").also { prefsStore = it }
         if (deviceId.isBlank()) {
@@ -242,7 +242,7 @@ object SyncManager {
     }
 
     /** Token lama di `libratamentum.json` dipindah ke penyimpanan terenkripsi lalu dihapus dari JSON. */
-    private fun migrateLegacyTokens(context: Context, store: LibratamentumStore) {
+    private fun migrateLegacyTokens(context: Context, store: GydustStore) {
         val settings = store.state.value.settings.sync
         val hasLegacy = settings.accessToken.isNotBlank() || settings.refreshToken.isNotBlank()
         if (!hasLegacy) return
@@ -262,7 +262,7 @@ object SyncManager {
     }
 
     /** Dipanggil saat aplikasi dibuka untuk penyedia lama: tarik dan gabungkan diam-diam. */
-    private fun autoOnOpen(context: Context, store: LibratamentumStore) {
+    private fun autoOnOpen(context: Context, store: GydustStore) {
         val settings = store.state.value.settings.sync
         if (!settings.enabled || !settings.mergeOnOpen) return
         if (System.currentTimeMillis() - settings.lastSyncAt < 30_000) return
@@ -270,7 +270,7 @@ object SyncManager {
     }
 
     /** Dipanggil saat aplikasi ditutup untuk penyedia lama: unggah cadangan terbaru diam-diam. */
-    private fun autoOnClose(context: Context, store: LibratamentumStore) {
+    private fun autoOnClose(context: Context, store: GydustStore) {
         val settings = store.state.value.settings.sync
         if (!settings.enabled || !settings.uploadOnClose) return
         if (System.currentTimeMillis() - settings.lastSyncAt < 60_000) return
@@ -278,7 +278,7 @@ object SyncManager {
     }
 
     /** Sambungkan akun Google Drive (PKCE loopback, Client ID dari BuildConfig) atau Dropbox lama. */
-    suspend fun connect(context: Context, store: LibratamentumStore): Result<Unit> =
+    suspend fun connect(context: Context, store: GydustStore): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val settings = store.state.value.settings.sync
@@ -359,7 +359,7 @@ object SyncManager {
     }
 
     /** Login Google (PKCE loopback, client secret Desktop app bila diisi); token disimpan di Android Keystore. */
-    suspend fun connectGoogle(context: Context, store: LibratamentumStore) {
+    suspend fun connectGoogle(context: Context, store: GydustStore) {
         val appContext = context.applicationContext
         // Login berjalan di scope aplikasi (IO), bukan scope layar: server loopback tidak
         // ikut mati saat Activity pause atau peramban dibuka. Panggilan ganda memakai job yang sama.
@@ -370,7 +370,7 @@ object SyncManager {
         job.await()
     }
 
-    private suspend fun performGoogleLogin(context: Context, store: LibratamentumStore) {
+    private suspend fun performGoogleLogin(context: Context, store: GydustStore) {
         val waiting = "Menunggu izin Google..."
         try {
             val clientId = BuildConfig.GOOGLE_CLIENT_ID.trim()
@@ -451,7 +451,7 @@ object SyncManager {
      * Izin di Google tidak dicabut supaya perangkat lain dengan akun yang sama
      * tetap bisa tersambung.
      */
-    fun disconnect(context: Context, store: LibratamentumStore): Job = scope.launch {
+    fun disconnect(context: Context, store: GydustStore): Job = scope.launch {
         val appContext = context.applicationContext
         val vault = TokenStore(appContext)
         val settings = store.state.value.settings.sync
@@ -482,7 +482,7 @@ object SyncManager {
     }
 
     /** Uji kredensial tanpa menyentuh data: unduh berkas bila ada. */
-    fun test(context: Context, store: LibratamentumStore): Job = scope.launch {
+    fun test(context: Context, store: GydustStore): Job = scope.launch {
         runCatching {
             val settings = store.state.value.settings.sync
             if (SyncProvider.of(settings.provider) == SyncProvider.DRIVE) {
@@ -523,7 +523,7 @@ object SyncManager {
         )
     }
 
-    private suspend fun runLegacy(store: LibratamentumStore, direction: SyncDirection, quiet: Boolean = false) {
+    private suspend fun runLegacy(store: GydustStore, direction: SyncDirection, quiet: Boolean = false) {
         mutex.withLock {
             val settings = store.state.value.settings.sync
             val provider = SyncProvider.of(settings.provider)
@@ -583,7 +583,7 @@ object SyncManager {
     }
 
     /** Token OAuth penyedia lama dengan pembaruan otomatis dan simpan ke setelan. */
-    private class LegacyOAuthToken(private val store: LibratamentumStore) : TokenSource {
+    private class LegacyOAuthToken(private val store: GydustStore) : TokenSource {
         override fun accessToken(force: Boolean): String {
             val settings = store.state.value.settings.sync
             val fresh = !force &&

@@ -50,7 +50,7 @@ export function seedData(now = Date.now()): AppData {
       createdAt: at(9),
       updatedAt: at(1),
       deletedAt: null,
-      body: `Selamat datang di Libratamentum.
+      body: `Selamat datang di Gydust.
 
 Ini ruang menulis yang menganggap tulisanmu lebih penting daripada aplikasinya. Tidak ada tombol simpan, karena menyimpan seharusnya tidak perlu kamu ingat.
 

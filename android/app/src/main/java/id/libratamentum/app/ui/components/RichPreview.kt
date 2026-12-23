@@ -32,7 +32,7 @@ import id.libratamentum.app.ui.editor.TextLine
 import id.libratamentum.app.ui.editor.inlineRichStyles
 import id.libratamentum.app.ui.editor.lineStyleOf
 import id.libratamentum.app.ui.editor.linesOf
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 import kotlin.math.max
 import kotlin.math.min
 
@@ -77,7 +77,7 @@ fun RichPreview(
     modifier: Modifier = Modifier,
     paragraphSpacing: Float = 0.6f,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     val scroll = rememberScrollState()
     val gap = (paragraphSpacing.coerceIn(0f, 1.5f) * 22f).dp
     Column(

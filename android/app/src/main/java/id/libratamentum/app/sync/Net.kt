@@ -23,7 +23,7 @@ class SyncException(message: String, val code: Int = 0) : IOException(message)
  * dependensi yang harus diaudit. Semua panggilan berjalan di thread IO.
  */
 internal object Net {
-    private const val USER_AGENT = "Libratamentum-Android (+https://github.com/ErlanggaDev-Studios/Libratamentum)"
+    private const val USER_AGENT = "Gydust-Android (+https://github.com/ErlanggaDev-Studios/Libratamentum)"
     private const val MAX_BYTES = 64 * 1024 * 1024
     private const val TIMEOUT_MS = 25_000
 

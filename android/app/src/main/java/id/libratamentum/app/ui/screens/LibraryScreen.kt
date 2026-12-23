@@ -1,6 +1,6 @@
 package id.libratamentum.app.ui.screens
 
-// Layar pustaka Libratamentum: state layar, pemilih sampul, dan pemanggilan dialog buku.
+// Layar pustaka Gydust: state layar, pemilih sampul, dan pemanggilan dialog buku.
 
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,7 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.libratamentum.app.data.Book
-import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.GydustStore
 import id.libratamentum.app.export.BookExport
 import id.libratamentum.app.export.ExportCoverStore
 import id.libratamentum.app.ui.components.ConfirmDialog
@@ -34,15 +34,15 @@ import id.libratamentum.app.ui.components.CoverCropDialog
 import id.libratamentum.app.ui.components.ExportSheet
 import id.libratamentum.app.ui.components.IconAction
 import id.libratamentum.app.ui.components.ImportDialog
-import id.libratamentum.app.ui.components.LibratamentumTopBar
+import id.libratamentum.app.ui.components.GydustTopBar
 import id.libratamentum.app.ui.components.UndoSnackbar
 import id.libratamentum.app.ui.components.rememberEntranceGate
 import id.libratamentum.app.ui.components.rememberMotionEnabled
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 
 @Composable
 fun LibraryScreen(
-    store: LibratamentumStore,
+    store: GydustStore,
     onOpenBook: (String) -> Unit,
     onOpenChapter: (String) -> Unit,
     onSearch: () -> Unit,
@@ -50,7 +50,7 @@ fun LibraryScreen(
     onSettings: () -> Unit,
 ) {
     val data by store.state.collectAsStateWithLifecycle()
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     val motion = rememberMotionEnabled()
     val entrance = rememberEntranceGate(motion, maxIndex = 5, durationMillis = 320, staggerMillis = 16, tailMillis = 60)
     var showCreate by remember { mutableStateOf(false) }
@@ -150,7 +150,7 @@ fun LibraryScreen(
             )
         },
         topBar = {
-            LibratamentumTopBar(
+            GydustTopBar(
                 title = "Gydust",
                 subtitle = "Pustaka",
                 actions = {

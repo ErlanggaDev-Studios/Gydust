@@ -1,6 +1,6 @@
 package id.libratamentum.app.ui.components
 
-// Dialog konfirmasi Libratamentum: konfirmasi biasa dan konfirmasi ketik kata kunci.
+// Dialog konfirmasi Gydust: konfirmasi biasa dan konfirmasi ketik kata kunci.
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -17,7 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 
 @Composable
 fun ConfirmDialog(
@@ -28,7 +28,7 @@ fun ConfirmDialog(
     onDismiss: () -> Unit,
     destructive: Boolean = false,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.dialogEntrance(),
@@ -64,7 +64,7 @@ fun TypeToConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     var typed by remember { mutableStateOf("") }
     val matches = typed.trim().equals(keyword, ignoreCase = true)
     AlertDialog(
@@ -78,7 +78,7 @@ fun TypeToConfirmDialog(
             Column {
                 Text(message, style = MaterialTheme.typography.bodyLarge)
                 Spacer(Modifier.height(14.dp))
-                LibratamentumTextField(
+                GydustTextField(
                     value = typed,
                     onValueChange = { typed = it },
                     label = "Ketik $keyword untuk melanjutkan",

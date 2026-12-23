@@ -4,7 +4,7 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
-import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.GydustStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -66,12 +66,12 @@ object LanSync {
     private var discoveryManager: NsdManager? = null
     private var registration: NsdManager.RegistrationListener? = null
     private var acceptJob: Job? = null
-    private var store: LibratamentumStore? = null
+    private var store: GydustStore? = null
     private var pairingCode = ""
     private var failedCodes = 0
 
     /** Mulai menjadi tuan rumah. Hasilnya kode pasangan di [state]. */
-    fun start(context: Context, store: LibratamentumStore): Result<Unit> = runCatching {
+    fun start(context: Context, store: GydustStore): Result<Unit> = runCatching {
         if (server != null) return@runCatching
         val socket = openServer()
         val manager = context.getSystemService(NsdManager::class.java)
@@ -135,7 +135,7 @@ object LanSync {
 
     private fun register(manager: NsdManager, port: Int) {
         val info = NsdServiceInfo().apply {
-            serviceName = "Libratamentum ${Build.MODEL ?: "Android"}"
+            serviceName = "Gydust ${Build.MODEL ?: "Android"}"
             serviceType = SERVICE_TYPE
             setPort(port)
             setAttribute("device", Build.MODEL ?: "Android")
@@ -143,7 +143,7 @@ object LanSync {
         val listener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(serviceInfo: NsdServiceInfo) {
                 _state.value = _state.value.copy(
-                    message = "Siap. Perangkat lain bisa menemukan Libratamentum di Wi-Fi ini.",
+                    message = "Siap. Perangkat lain bisa menemukan Gydust di Wi-Fi ini.",
                 )
             }
 
@@ -257,7 +257,7 @@ object LanSync {
         return (100_000 + random.nextInt(900_000)).toString()
     }
 
-    /** Cari perangkat Libratamentum lain di jaringan ini. [onDone] dipanggil saat pencarian berhenti. */
+    /** Cari perangkat Gydust lain di jaringan ini. [onDone] dipanggil saat pencarian berhenti. */
     fun discover(
         context: Context,
         onFound: (LanDevice) -> Unit,
@@ -286,7 +286,7 @@ object LanSync {
                         val host = hostOf(serviceInfo) ?: return
                         onFound(
                             LanDevice(
-                                name = serviceInfo.serviceName ?: "Perangkat Libratamentum",
+                                name = serviceInfo.serviceName ?: "Perangkat Gydust",
                                 host = host,
                                 port = serviceInfo.port,
                             )
@@ -333,13 +333,13 @@ object LanSync {
     }
 
     /** Ambil cadangan dari [device], gabungkan, lalu simpan. */
-    fun pull(store: LibratamentumStore, device: LanDevice, code: String): Result<MergeReport> = runCatching {
+    fun pull(store: GydustStore, device: LanDevice, code: String): Result<MergeReport> = runCatching {
         val data = exchange(device, code, "pull", null)
         store.applySyncJson(data).getOrThrow()
     }
 
     /** Kirim pustaka ini ke [device], lalu gabungkan balasan yang sudah digabung di sana. */
-    fun push(store: LibratamentumStore, device: LanDevice, code: String): Result<MergeReport> = runCatching {
+    fun push(store: GydustStore, device: LanDevice, code: String): Result<MergeReport> = runCatching {
         store.flush()
         val merged = exchange(device, code, "push", store.exportJson())
         store.applySyncJson(merged).getOrThrow()

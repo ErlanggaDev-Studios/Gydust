@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 
-data class LibratamentumColors(
+data class GydustColors(
     val key: String,
     val label: String,
     val dark: Boolean,
@@ -37,7 +37,7 @@ data class LibratamentumColors(
     val accentSoft: Color,
 )
 
-val Kertas = LibratamentumColors(
+val Kertas = GydustColors(
     key = "kertas", label = "Kertas", dark = false,
     bg = Color(0xFFF4EFE4), surface = Color(0xFFFBF7EE), ink = Color(0xFF241F18),
     muted = Color(0xFF635949), accent = Color(0xFF1F6B5A), onAccent = Color(0xFFFBF9F3),
@@ -45,7 +45,7 @@ val Kertas = LibratamentumColors(
     accentSoft = Color(0xFFE3EEE8),
 )
 
-val Sepia = LibratamentumColors(
+val Sepia = GydustColors(
     key = "sepia", label = "Sepia", dark = false,
     bg = Color(0xFFEBDFC9), surface = Color(0xFFF8EEDB), ink = Color(0xFF2A2117),
     muted = Color(0xFF665741), accent = Color(0xFF1F6B5A), onAccent = Color(0xFFFBF9F3),
@@ -53,7 +53,7 @@ val Sepia = LibratamentumColors(
     accentSoft = Color(0xFFE2E9DE),
 )
 
-val Malam = LibratamentumColors(
+val Malam = GydustColors(
     key = "malam", label = "Malam", dark = true,
     bg = Color(0xFF121615), surface = Color(0xFF191F1D), ink = Color(0xFFEDE7DB),
     muted = Color(0xFFB6AC9B), accent = Color(0xFF83CDB1), onAccent = Color(0xFF0B1A15),
@@ -61,7 +61,7 @@ val Malam = LibratamentumColors(
     accentSoft = Color(0xFF23352F),
 )
 
-val Grafit = LibratamentumColors(
+val Grafit = GydustColors(
     key = "grafit", label = "Grafit", dark = true,
     bg = Color(0xFF181B1E), surface = Color(0xFF202428), ink = Color(0xFFE9E7E2),
     muted = Color(0xFFB1AAA0), accent = Color(0xFFD7B475), onAccent = Color(0xFF221B0E),
@@ -69,8 +69,8 @@ val Grafit = LibratamentumColors(
     accentSoft = Color(0xFF3A3427),
 )
 
-val LibratamentumPalettes = listOf(Kertas, Sepia, Malam, Grafit)
-val LocalLibratamentumColors = staticCompositionLocalOf { Kertas }
+val GydustPalettes = listOf(Kertas, Sepia, Malam, Grafit)
+val LocalGydustColors = staticCompositionLocalOf { Kertas }
 
 val CoverGradients: List<List<Color>> = listOf(
     listOf(Color(0xFFB96A45), Color(0xFF8F4A30)),
@@ -80,7 +80,7 @@ val CoverGradients: List<List<Color>> = listOf(
     listOf(Color(0xFFC79A47), Color(0xFF946B28)),
 )
 
-private val LibratamentumTypography = Typography(
+private val GydustTypography = Typography(
     headlineLarge = TextStyle(
         fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.SemiBold,
@@ -132,7 +132,7 @@ private val LibratamentumTypography = Typography(
     ),
 )
 
-private val LibratamentumShapes = Shapes(
+private val GydustShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
     small = RoundedCornerShape(8.dp),
     medium = RoundedCornerShape(12.dp),
@@ -141,8 +141,8 @@ private val LibratamentumShapes = Shapes(
 )
 
 @Composable
-fun LibratamentumTheme(themeKey: String, content: @Composable () -> Unit) {
-    val palette = LibratamentumPalettes.firstOrNull { it.key == themeKey } ?: Kertas
+fun GydustTheme(themeKey: String, content: @Composable () -> Unit) {
+    val palette = GydustPalettes.firstOrNull { it.key == themeKey } ?: Kertas
     val scheme = if (palette.dark) {
         darkColorScheme(
             primary = palette.accent,
@@ -197,9 +197,9 @@ fun LibratamentumTheme(themeKey: String, content: @Composable () -> Unit) {
 
     MaterialTheme(
         colorScheme = scheme,
-        typography = LibratamentumTypography,
-        shapes = LibratamentumShapes,
+        typography = GydustTypography,
+        shapes = GydustShapes,
     ) {
-        CompositionLocalProvider(LocalLibratamentumColors provides palette) { content() }
+        CompositionLocalProvider(LocalGydustColors provides palette) { content() }
     }
 }

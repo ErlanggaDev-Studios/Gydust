@@ -18,7 +18,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
 import id.libratamentum.app.data.RichStyle
 import id.libratamentum.app.data.StyleSpan
-import id.libratamentum.app.ui.theme.LibratamentumColors
+import id.libratamentum.app.ui.theme.GydustColors
 import kotlin.math.max
 import kotlin.math.min
 
@@ -406,7 +406,7 @@ fun toggleLineStyle(
     return normalizeSpans(cleared + added, text)
 }
 
-private fun spanStyleFor(style: RichStyle, colors: LibratamentumColors, baseSizeSp: Float): SpanStyle =
+private fun spanStyleFor(style: RichStyle, colors: GydustColors, baseSizeSp: Float): SpanStyle =
     when (style) {
         RichStyle.BOLD -> SpanStyle(fontWeight = FontWeight.Bold)
         RichStyle.ITALIC -> SpanStyle(fontStyle = FontStyle.Italic)
@@ -435,7 +435,7 @@ private fun spanStyleFor(style: RichStyle, colors: LibratamentumColors, baseSize
  */
 private fun lineBlockStyle(
     style: RichStyle,
-    colors: LibratamentumColors,
+    colors: GydustColors,
     baseSizeSp: Float,
     spans: List<StyleSpan>,
     line: TextLine,
@@ -486,7 +486,7 @@ private class RichOffsetMapping(
 fun richTransformed(
     body: String,
     spans: List<StyleSpan>,
-    colors: LibratamentumColors,
+    colors: GydustColors,
     baseSizeSp: Float,
 ): TransformedText {
     val length = body.length
@@ -579,13 +579,13 @@ fun richTransformed(
 
 class RichVisualTransformation(
     private val spans: List<StyleSpan>,
-    private val colors: LibratamentumColors,
+    private val colors: GydustColors,
     private val baseSizeSp: Float,
 ) : VisualTransformation {
 
     private var cachedBody: String? = null
     private var cachedSpans: List<StyleSpan>? = null
-    private var cachedColors: LibratamentumColors? = null
+    private var cachedColors: GydustColors? = null
     private var cachedSize: Float = -1f
     private var cached: TransformedText? = null
 

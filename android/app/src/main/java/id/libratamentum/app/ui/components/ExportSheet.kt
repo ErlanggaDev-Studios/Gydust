@@ -1,6 +1,6 @@
 package id.libratamentum.app.ui.components
 
-// Lembar ekspor Libratamentum: state, aksi simpan, dan kerangka bottom sheet.
+// Lembar ekspor Gydust: state, aksi simpan, dan kerangka bottom sheet.
 
 import android.content.Intent
 import android.widget.Toast
@@ -24,7 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.GydustStore
 import id.libratamentum.app.export.CoverRender
 import id.libratamentum.app.export.ExportDocument
 import id.libratamentum.app.export.ExportFolder
@@ -34,7 +34,7 @@ import id.libratamentum.app.export.ExportWriter
 import id.libratamentum.app.export.ImageExport
 import id.libratamentum.app.export.ExportTypeface
 import id.libratamentum.app.export.usesFont
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -55,10 +55,10 @@ private const val COVER_WIDTH = 900
 @Composable
 fun ExportSheet(
     document: ExportDocument,
-    store: LibratamentumStore,
+    store: GydustStore,
     onDismiss: () -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     // Dokumen disusun ulang dengan gambar sampul yang benar-benar ada di perangkat.
     val resolved = remember(document) {
         val cover = document.cover
@@ -331,7 +331,7 @@ fun ExportSheet(
                             durationMillis = 220,
                             staggerMillis = 14,
                             maxIndex = 3,
-                            easing = LibratamentumEaseSoft,
+                            easing = GydustEaseSoft,
                         ),
                 ) {
                     FontStep(

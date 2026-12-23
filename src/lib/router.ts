@@ -1,4 +1,4 @@
-/** Router hash kecil untuk semua layar Libratamentum. */
+/** Router hash kecil untuk semua layar Gydust. */
 
 export type Route =
   | { name: "library" }

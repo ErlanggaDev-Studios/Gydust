@@ -12,7 +12,7 @@ import java.util.zip.ZipOutputStream
 /** Satu tempat untuk nama berkas, MIME, pembuatan byte, dan penulisan ke SAF. */
 object ExportWriter {
     fun suggestedName(title: String, format: ExportFormat, archive: Boolean = false): String {
-        val base = Text.slugify(title.ifBlank { "libratamentum" })
+        val base = Text.slugify(title.ifBlank { "gydust" })
         return if (archive) "$base-gambar.zip" else "$base.${format.extension}"
     }
 

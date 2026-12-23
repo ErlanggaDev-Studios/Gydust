@@ -38,7 +38,7 @@ object BookExport {
                 section("${book.title} — ${chapter.title.ifBlank { "Tanpa judul" }}", chapter)
             }
         }
-        return ExportDocument(title = "Pustaka Libratamentum", sections = sections)
+        return ExportDocument(title = "Pustaka Gydust", sections = sections)
     }
 
     /**

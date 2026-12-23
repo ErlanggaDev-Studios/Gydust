@@ -1,5 +1,5 @@
 <resources>
-    <color name="libratamentum_paper">#F4EFE4</color>
-    <color name="libratamentum_ink">#241F18</color>
-    <color name="libratamentum_accent">#1F6B5A</color>
+    <color name="gydust_paper">#F4EFE4</color>
+    <color name="gydust_ink">#241F18</color>
+    <color name="gydust_accent">#1F6B5A</color>
 </resources>

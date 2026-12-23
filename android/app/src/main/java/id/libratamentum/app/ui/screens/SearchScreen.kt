@@ -49,23 +49,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.libratamentum.app.data.Chapter
-import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.GydustStore
 import id.libratamentum.app.ui.components.ConfirmDialog
 import id.libratamentum.app.ui.components.EmptyPanel
 import id.libratamentum.app.ui.components.EntranceFrom
 import id.libratamentum.app.ui.components.ShakeBox
 import id.libratamentum.app.ui.components.UndoSnackbar
-import id.libratamentum.app.ui.components.LibratamentumTextField
+import id.libratamentum.app.ui.components.GydustTextField
 import id.libratamentum.app.ui.components.TagPill
-import id.libratamentum.app.ui.components.LibratamentumEaseOut
-import id.libratamentum.app.ui.components.LibratamentumEaseSoft
-import id.libratamentum.app.ui.components.LibratamentumEaseStandard
-import id.libratamentum.app.ui.components.LibratamentumTopBar
+import id.libratamentum.app.ui.components.GydustEaseOut
+import id.libratamentum.app.ui.components.GydustEaseSoft
+import id.libratamentum.app.ui.components.GydustEaseStandard
+import id.libratamentum.app.ui.components.GydustTopBar
 import id.libratamentum.app.ui.components.entrance
 import id.libratamentum.app.ui.components.rememberEntranceGate
 import id.libratamentum.app.ui.components.rememberMotionEnabled
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
-import id.libratamentum.app.ui.theme.LibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
+import id.libratamentum.app.ui.theme.GydustColors
 import id.libratamentum.app.util.Text
 import kotlinx.coroutines.delay
 import kotlin.math.max
@@ -83,12 +83,12 @@ private data class SearchHit(
 
 @Composable
 fun SearchScreen(
-    store: LibratamentumStore,
+    store: GydustStore,
     onBack: () -> Unit,
     onOpenChapter: (String) -> Unit,
 ) {
     val data by store.state.collectAsStateWithLifecycle()
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     val context = LocalContext.current
     val motion = rememberMotionEnabled()
     val entrance = rememberEntranceGate(motion, maxIndex = 2, durationMillis = 220, staggerMillis = 12, tailMillis = 50)
@@ -207,7 +207,7 @@ fun SearchScreen(
                 },
             )
         },
-        topBar = { LibratamentumTopBar("Cari & ganti", subtitle = "Lintas buku", onBack = onBack) },
+        topBar = { GydustTopBar("Cari & ganti", subtitle = "Lintas buku", onBack = onBack) },
     ) { padding ->
         val listState = rememberLazyListState()
         // Saat kata kunci atau tag diganti, kembali ke atas supaya hasil pertama terlihat.
@@ -223,7 +223,7 @@ fun SearchScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
-                LibratamentumTextField(
+                GydustTextField(
                     value = query,
                     onValueChange = { query = it },
                     label = "Kata atau pola",
@@ -237,7 +237,7 @@ fun SearchScreen(
                         durationMillis = 220,
                         staggerMillis = 12,
                         maxIndex = 2,
-                        easing = LibratamentumEaseOut,
+                        easing = GydustEaseOut,
                     ),
                     // X mengosongkan kata kunci dan langsung memperlihatkan hasil lagi.
                     onClear = { debouncedQuery = "" },
@@ -246,7 +246,7 @@ fun SearchScreen(
             item {
                 Row(
                     modifier = Modifier
-                        .entrance(play = entrance, index = 1, from = EntranceFrom.START, distance = 8.dp, durationMillis = 200, staggerMillis = 12, maxIndex = 2, easing = LibratamentumEaseStandard)
+                        .entrance(play = entrance, index = 1, from = EntranceFrom.START, distance = 8.dp, durationMillis = 200, staggerMillis = 12, maxIndex = 2, easing = GydustEaseStandard)
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -284,7 +284,7 @@ fun SearchScreen(
             if (allTags.isNotEmpty()) {
                 item {
                     Column(
-                        Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.END, distance = 8.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 2, easing = LibratamentumEaseSoft),
+                        Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.END, distance = 8.dp, durationMillis = 180, staggerMillis = 12, maxIndex = 2, easing = GydustEaseSoft),
                     ) {
                         Text("Filter tag", style = MaterialTheme.typography.labelSmall, color = colors.muted)
                         Spacer(Modifier.height(6.dp))
@@ -312,7 +312,7 @@ fun SearchScreen(
                     // Pola baru yang salah memicu getar sekali, agar mata tertuju ke pesan.
                     Box(
                         Modifier.entrance(play = resultGate, index = 0, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 180,
-                            staggerMillis = 14, maxIndex = 4, easing = LibratamentumEaseStandard),
+                            staggerMillis = 14, maxIndex = 4, easing = GydustEaseStandard),
                     ) {
                         ShakeBox(shake = invalidShake) {
                             Text(
@@ -330,12 +330,12 @@ fun SearchScreen(
                         "${tagBooks.size} buku berlabel “$tagFilter”. Ketuk kata kunci untuk mencari di dalamnya.",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.muted,
-                        modifier = Modifier.entrance(play = resultGate, index = 0, from = EntranceFrom.BOTTOM, distance = 8.dp, durationMillis = 180, staggerMillis = 14, maxIndex = 4, easing = LibratamentumEaseSoft),
+                        modifier = Modifier.entrance(play = resultGate, index = 0, from = EntranceFrom.BOTTOM, distance = 8.dp, durationMillis = 180, staggerMillis = 14, maxIndex = 4, easing = GydustEaseSoft),
                     )
                 }
                 if (tagBooks.isEmpty()) {
                     item {
-                        Box(Modifier.entrance(play = resultGate, index = 1, from = EntranceFrom.BOTTOM, distance = 10.dp, durationMillis = 200, staggerMillis = 14, maxIndex = 4, easing = LibratamentumEaseSoft)) {
+                        Box(Modifier.entrance(play = resultGate, index = 1, from = EntranceFrom.BOTTOM, distance = 10.dp, durationMillis = 200, staggerMillis = 14, maxIndex = 4, easing = GydustEaseSoft)) {
                             EmptyPanel(
                                 title = "Tidak ada buku dengan tag ini",
                                 body = "Tambahkan tag itu ke sebuah buku lewat menu Ubah buku.",
@@ -350,7 +350,7 @@ fun SearchScreen(
                         Column(
                             Modifier
                                 .entrance(play = resultGate, index = index + 1, from = EntranceFrom.BOTTOM, distance = 10.dp, durationMillis = 200,
-                                    staggerMillis = 14, maxIndex = 4, easing = LibratamentumEaseSoft)
+                                    staggerMillis = 14, maxIndex = 4, easing = GydustEaseSoft)
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(colors.surface)
@@ -373,12 +373,12 @@ fun SearchScreen(
                         "$total kecocokan di ${hits.size} naskah",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.muted,
-                        modifier = Modifier.entrance(play = resultGate, index = 0, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 180, staggerMillis = 14, maxIndex = 4, easing = LibratamentumEaseStandard),
+                        modifier = Modifier.entrance(play = resultGate, index = 0, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 180, staggerMillis = 14, maxIndex = 4, easing = GydustEaseStandard),
                     )
                 }
             } else {
                 item {
-                    Box(Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.BOTTOM, distance = 10.dp, durationMillis = 220, staggerMillis = 12, maxIndex = 2, easing = LibratamentumEaseSoft)) {
+                    Box(Modifier.entrance(play = entrance, index = 2, from = EntranceFrom.BOTTOM, distance = 10.dp, durationMillis = 220, staggerMillis = 12, maxIndex = 2, easing = GydustEaseSoft)) {
                         EmptyPanel(
                             title = "Cari di seluruh pustaka",
                             body = "Ketik kata untuk menemukan naskah. Nyalakan regex atau bedakan huruf besar-kecil bila perlu.",
@@ -390,12 +390,12 @@ fun SearchScreen(
             if (query.isNotBlank() && !invalid) {
                 item {
                     Row(
-                        modifier = Modifier.entrance(play = resultGate, index = 1, from = EntranceFrom.BOTTOM, distance = 10.dp, durationMillis = 200, staggerMillis = 14, maxIndex = 4, easing = LibratamentumEaseSoft),
+                        modifier = Modifier.entrance(play = resultGate, index = 1, from = EntranceFrom.BOTTOM, distance = 10.dp, durationMillis = 200, staggerMillis = 14, maxIndex = 4, easing = GydustEaseSoft),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Box(Modifier.weight(1f)) {
-                            LibratamentumTextField(
+                            GydustTextField(
                                 value = replacement,
                                 onValueChange = { replacement = it },
                                 label = "Ganti dengan",
@@ -429,7 +429,7 @@ fun SearchScreen(
                             durationMillis = 200,
                             staggerMillis = 14,
                             maxIndex = 4,
-                            easing = LibratamentumEaseSoft,
+                            easing = GydustEaseSoft,
                         )
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(13.dp))
@@ -515,7 +515,7 @@ fun SearchScreen(
     }
 }
 
-private fun snippetText(snippet: String, pattern: Regex?, colors: LibratamentumColors): AnnotatedString {
+private fun snippetText(snippet: String, pattern: Regex?, colors: GydustColors): AnnotatedString {
     val text = "…$snippet…"
     if (pattern == null) return AnnotatedString(text)
     val match = runCatching { pattern.find(snippet) }.getOrNull() ?: return AnnotatedString(text)
@@ -538,7 +538,7 @@ private fun snippetText(snippet: String, pattern: Regex?, colors: LibratamentumC
 
 @Composable
 private fun chipColors() = FilterChipDefaults.filterChipColors(
-    selectedContainerColor = LocalLibratamentumColors.current.accentSoft,
-    selectedLabelColor = LocalLibratamentumColors.current.accent,
-    labelColor = LocalLibratamentumColors.current.muted,
+    selectedContainerColor = LocalGydustColors.current.accentSoft,
+    selectedLabelColor = LocalGydustColors.current.accent,
+    labelColor = LocalGydustColors.current.muted,
 )

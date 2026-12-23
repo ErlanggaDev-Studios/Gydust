@@ -394,7 +394,7 @@ export async function loadExportFontCss(key: string): Promise<string> {
   if (cached) return cached;
   const bundled = BUNDLED_FONTS.find((font) => font.key === key);
   if (bundled) {
-    const css = `LibratamentumExport-${bundled.key}`;
+    const css = `GydustExport-${bundled.key}`;
     const styles: Array<[string, string, string]> = [
       ["regular", "normal", "normal"],
       ["bold", "bold", "normal"],
@@ -419,7 +419,7 @@ export async function loadExportFontCss(key: string): Promise<string> {
 
 /** Daftarkan pratinjau paket `fontpacks/<key>-preview.ttf` lalu kembalikan nama keluarganya. */
 export async function loadPreviewFont(packKey: string): Promise<string | null> {
-  const css = `LibratamentumPreview-${packKey}`;
+  const css = `GydustPreview-${packKey}`;
   if (previewRegistered.has(packKey)) return css;
   try {
     const face = new FontFace(css, `url("fontpacks/${packKey}-preview.ttf")`);

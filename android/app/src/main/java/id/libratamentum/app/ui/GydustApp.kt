@@ -12,7 +12,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.GydustStore
 import id.libratamentum.app.ui.screens.BookScreen
 import id.libratamentum.app.ui.screens.EditorScreen
 import id.libratamentum.app.ui.screens.HistoryScreen
@@ -23,12 +23,12 @@ import id.libratamentum.app.ui.screens.SettingsScreen
 import id.libratamentum.app.ui.screens.StatsScreen
 import id.libratamentum.app.ui.screens.SyncScreen
 import id.libratamentum.app.ui.screens.TrashScreen
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 
 @Composable
-fun LibratamentumApp(store: LibratamentumStore) {
+fun GydustApp(store: GydustStore) {
     val nav = rememberNavController()
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
 
     Surface(modifier = Modifier.fillMaxSize(), color = colors.bg) {
         NavHost(

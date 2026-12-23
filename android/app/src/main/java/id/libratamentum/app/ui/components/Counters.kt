@@ -15,7 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 import kotlinx.coroutines.delay
 
 /**
@@ -27,7 +27,7 @@ fun AnimatedCount(
     target: Int,
     millis: Int = 220,
     style: TextStyle = MaterialTheme.typography.labelSmall,
-    color: Color = LocalLibratamentumColors.current.muted,
+    color: Color = LocalGydustColors.current.muted,
     /** Mulai dari nol saat pertama tampil, dipakai layar Statistik. */
     fromZero: Boolean = false,
 ) {
@@ -60,7 +60,7 @@ fun AnimatedCount(
 fun SwapText(
     text: String,
     style: TextStyle = MaterialTheme.typography.labelSmall,
-    color: Color = LocalLibratamentumColors.current.muted,
+    color: Color = LocalGydustColors.current.muted,
     modifier: Modifier = Modifier,
 ) {
     Crossfade(

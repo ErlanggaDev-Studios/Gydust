@@ -1,6 +1,6 @@
 package id.libratamentum.app.ui.screens
 
-// Kartu pustaka Libratamentum: pengingat cadangan, kartu lanjutkan, dan baris buku.
+// Kartu pustaka Gydust: pengingat cadangan, kartu lanjutkan, dan baris buku.
 
 import android.graphics.BitmapFactory
 import android.widget.Toast
@@ -76,7 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.libratamentum.app.data.Book
-import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.GydustStore
 import id.libratamentum.app.export.BookExport
 import id.libratamentum.app.export.ExportCoverStore
 import id.libratamentum.app.ui.components.BookCover
@@ -90,10 +90,10 @@ import id.libratamentum.app.ui.components.IconAction
 import id.libratamentum.app.ui.components.PrimaryButton
 import id.libratamentum.app.ui.components.ShakeBox
 import id.libratamentum.app.ui.components.TagPill
-import id.libratamentum.app.ui.components.LibratamentumTextField
-import id.libratamentum.app.ui.components.LibratamentumEaseSoft
-import id.libratamentum.app.ui.components.LibratamentumEaseStandard
-import id.libratamentum.app.ui.components.LibratamentumTopBar
+import id.libratamentum.app.ui.components.GydustTextField
+import id.libratamentum.app.ui.components.GydustEaseSoft
+import id.libratamentum.app.ui.components.GydustEaseStandard
+import id.libratamentum.app.ui.components.GydustTopBar
 import id.libratamentum.app.ui.components.UndoSnackbar
 import id.libratamentum.app.ui.components.dialogEntrance
 import id.libratamentum.app.ui.components.coverMenuLabel
@@ -101,7 +101,7 @@ import id.libratamentum.app.ui.components.entrance
 import id.libratamentum.app.ui.components.rememberEntranceGate
 import id.libratamentum.app.ui.components.rememberMotionEnabled
 import id.libratamentum.app.ui.theme.CoverGradients
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 import id.libratamentum.app.util.Text
 
 
@@ -110,7 +110,7 @@ internal const val DAY_MILLIS = 24L * 60L * 60L * 1000L
 
 @Composable
 internal fun BackupReminderCard(lastBackupAt: Long, onBackup: () -> Unit) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Column(
         Modifier
             .fillMaxWidth()
@@ -147,7 +147,7 @@ internal fun BackupReminderCard(lastBackupAt: Long, onBackup: () -> Unit) {
 
 @Composable
 internal fun ResumeCard(book: Book, chapterTitle: String, updated: String, onClick: () -> Unit) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -200,7 +200,7 @@ internal fun BookRow(
     onExport: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     var menu by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier

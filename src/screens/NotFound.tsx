@@ -11,7 +11,7 @@ export function NotFoundScreen() {
         <EmptyState
           icon={<Compass size={26} />}
           title="Halaman tidak ditemukan"
-          text="Alamat ini tidak ada di Libratamentum. Kembali ke rak buku untuk melanjutkan menulis."
+          text="Alamat ini tidak ada di Gydust. Kembali ke rak buku untuk melanjutkan menulis."
           action={
             <button type="button" className="btn btn-primary" onClick={() => navigate("pustaka")}>
               Kembali ke pustaka

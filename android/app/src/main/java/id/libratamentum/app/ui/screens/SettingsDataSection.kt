@@ -61,7 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.libratamentum.app.data.Settings
 import id.libratamentum.app.data.AuthorProfile
-import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.GydustStore
 import id.libratamentum.app.export.ExportFolder
 import id.libratamentum.app.export.BookExport
 import id.libratamentum.app.export.ExportFonts
@@ -73,16 +73,16 @@ import id.libratamentum.app.ui.components.ExportSheet
 import id.libratamentum.app.ui.components.PrimaryButton
 import id.libratamentum.app.ui.components.TypeToConfirmDialog
 import id.libratamentum.app.ui.components.SecondaryButton
-import id.libratamentum.app.ui.components.LibratamentumEaseSoft
-import id.libratamentum.app.ui.components.LibratamentumEaseStandard
-import id.libratamentum.app.ui.components.LibratamentumTextField
-import id.libratamentum.app.ui.components.LibratamentumTopBar
+import id.libratamentum.app.ui.components.GydustEaseSoft
+import id.libratamentum.app.ui.components.GydustEaseStandard
+import id.libratamentum.app.ui.components.GydustTextField
+import id.libratamentum.app.ui.components.GydustTopBar
 import id.libratamentum.app.ui.components.entrance
 import id.libratamentum.app.ui.components.rememberEntranceGate
 import id.libratamentum.app.ui.components.rememberMotionEnabled
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
-import id.libratamentum.app.ui.theme.LibratamentumColors
-import id.libratamentum.app.ui.theme.LibratamentumPalettes
+import id.libratamentum.app.ui.theme.LocalGydustColors
+import id.libratamentum.app.ui.theme.GydustColors
+import id.libratamentum.app.ui.theme.GydustPalettes
 import id.libratamentum.app.util.Text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -94,8 +94,8 @@ import androidx.compose.foundation.lazy.LazyListScope
 
 internal fun LazyListScope.settingsDataSection(
     entrance: Boolean,
-    colors: LibratamentumColors,
-    store: LibratamentumStore,
+    colors: GydustColors,
+    store: GydustStore,
     context: Context,
     settings: Settings,
     backupDone: Boolean,
@@ -106,9 +106,9 @@ internal fun LazyListScope.settingsDataSection(
     onPickBackupFolder: () -> Unit,
     onTrash: () -> Unit,
 ) {
-            item { SettingsSectionLabel("Data", Modifier.entrance(play = entrance, index = 7, from = EntranceFrom.START, distance = 6.dp, durationMillis = 180, staggerMillis = 10, maxIndex = 6, easing = LibratamentumEaseStandard)) }
+            item { SettingsSectionLabel("Data", Modifier.entrance(play = entrance, index = 7, from = EntranceFrom.START, distance = 6.dp, durationMillis = 180, staggerMillis = 10, maxIndex = 6, easing = GydustEaseStandard)) }
             item {
-                SettingCard(modifier = Modifier.entrance(play = entrance, index = 8, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 230, staggerMillis = 10, maxIndex = 6, easing = LibratamentumEaseSoft)) {
+                SettingCard(modifier = Modifier.entrance(play = entrance, index = 8, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 230, staggerMillis = 10, maxIndex = 6, easing = GydustEaseSoft)) {
                     Text("Cadangan lokal", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -158,8 +158,8 @@ internal fun LazyListScope.settingsDataSection(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Libratamentum menulis satu berkas cadangan ke folder pilihanmu, misalnya " +
-                            "Documents/LibratamentumBackup atau folder Google Drive. Berkas itu ditimpa " +
+                        "Gydust menulis satu berkas cadangan ke folder pilihanmu, misalnya " +
+                            "Documents/GydustBackup atau folder Google Drive. Berkas itu ditimpa " +
                             "otomatis tiap ada perubahan dan saat aplikasi ditutup, tanpa menekan simpan. " +
                             "Tulisan tetap aman saat aplikasi di-uninstall atau data aplikasi dibersihkan.",
                         style = MaterialTheme.typography.bodyMedium,
@@ -169,7 +169,7 @@ internal fun LazyListScope.settingsDataSection(
                     SettingSwitch(
                         label = "Aktifkan cadangan otomatis",
                         detail = "Satu berkas libratamentum-cadangan.json di folder itu. " +
-                            "Libratamentum menimpanya sendiri tiap ada perubahan dan saat aplikasi ditutup, " +
+                            "Gydust menimpanya sendiri tiap ada perubahan dan saat aplikasi ditutup, " +
                             "jadi berkas tidak berganda.",
                         checked = settings.autoBackup,
                         onChange = { on ->

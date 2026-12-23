@@ -1,6 +1,6 @@
 package id.libratamentum.app.ui.screens
 
-// Komponen setelan Libratamentum: kartu, label, slider, switch, baris tautan, dan util.
+// Komponen setelan Gydust: kartu, label, slider, switch, baris tautan, dan util.
 
 import android.content.Context
 import android.content.Intent
@@ -59,7 +59,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.GydustStore
 import id.libratamentum.app.export.ExportFolder
 import id.libratamentum.app.export.BookExport
 import id.libratamentum.app.export.ExportFonts
@@ -71,15 +71,15 @@ import id.libratamentum.app.ui.components.ExportSheet
 import id.libratamentum.app.ui.components.PrimaryButton
 import id.libratamentum.app.ui.components.TypeToConfirmDialog
 import id.libratamentum.app.ui.components.SecondaryButton
-import id.libratamentum.app.ui.components.LibratamentumEaseSoft
-import id.libratamentum.app.ui.components.LibratamentumEaseStandard
-import id.libratamentum.app.ui.components.LibratamentumTextField
-import id.libratamentum.app.ui.components.LibratamentumTopBar
+import id.libratamentum.app.ui.components.GydustEaseSoft
+import id.libratamentum.app.ui.components.GydustEaseStandard
+import id.libratamentum.app.ui.components.GydustTextField
+import id.libratamentum.app.ui.components.GydustTopBar
 import id.libratamentum.app.ui.components.entrance
 import id.libratamentum.app.ui.components.rememberEntranceGate
 import id.libratamentum.app.ui.components.rememberMotionEnabled
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
-import id.libratamentum.app.ui.theme.LibratamentumPalettes
+import id.libratamentum.app.ui.theme.LocalGydustColors
+import id.libratamentum.app.ui.theme.GydustPalettes
 import id.libratamentum.app.util.Text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -90,7 +90,7 @@ import java.util.Locale
 
 @Composable
 internal fun LinkRow(label: String, value: String, onClick: () -> Unit) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Row(
         Modifier
             .fillMaxWidth()
@@ -113,7 +113,7 @@ internal fun LinkRow(label: String, value: String, onClick: () -> Unit) {
     }
 }
 
-/** Nama folder SAF yang bisa dibaca: "primary:Documents/LibratamentumBackup" menjadi "Documents/LibratamentumBackup". */
+/** Nama folder SAF yang bisa dibaca: "primary:Documents/GydustBackup" menjadi "Documents/GydustBackup". */
 internal fun backupFolderLabel(uri: String): String {
     val path = Uri.parse(uri).lastPathSegment.orEmpty()
     return path.substringAfterLast(':').ifBlank { path.ifBlank { uri } }
@@ -134,7 +134,7 @@ internal fun SettingsSectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text.uppercase(),
         style = MaterialTheme.typography.labelSmall,
-        color = LocalLibratamentumColors.current.muted,
+        color = LocalGydustColors.current.muted,
         fontWeight = FontWeight.Bold,
         modifier = modifier.padding(top = 8.dp, start = 2.dp),
     )
@@ -145,7 +145,7 @@ internal fun SettingCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Column(
         modifier
             .fillMaxWidth()
@@ -164,7 +164,7 @@ internal fun SettingSlider(
     range: ClosedFloatingPointRange<Float>,
     onChange: (Float) -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.ink, modifier = Modifier.weight(1f))
         Text(value, style = MaterialTheme.typography.labelSmall, color = colors.accent)
@@ -188,7 +188,7 @@ internal fun SettingSwitch(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     Row(
         Modifier.fillMaxWidth().padding(top = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -212,7 +212,7 @@ internal fun SettingSwitch(
 
 @Composable
 internal fun filterChipColors() = FilterChipDefaults.filterChipColors(
-    selectedContainerColor = LocalLibratamentumColors.current.accentSoft,
-    selectedLabelColor = LocalLibratamentumColors.current.accent,
-    labelColor = LocalLibratamentumColors.current.muted,
+    selectedContainerColor = LocalGydustColors.current.accentSoft,
+    selectedLabelColor = LocalGydustColors.current.accent,
+    labelColor = LocalGydustColors.current.muted,
 )

@@ -1,6 +1,6 @@
 package id.libratamentum.app.ui.screens
 
-// Daftar pustaka Libratamentum: pengingat cadangan, kartu lanjutkan, rak buku, dan footer.
+// Daftar pustaka Gydust: pengingat cadangan, kartu lanjutkan, rak buku, dan footer.
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.background
@@ -29,10 +29,10 @@ import id.libratamentum.app.data.Book
 import id.libratamentum.app.data.Chapter
 import id.libratamentum.app.ui.components.EmptyPanel
 import id.libratamentum.app.ui.components.EntranceFrom
-import id.libratamentum.app.ui.components.LibratamentumEaseSoft
-import id.libratamentum.app.ui.components.LibratamentumEaseStandard
+import id.libratamentum.app.ui.components.GydustEaseSoft
+import id.libratamentum.app.ui.components.GydustEaseStandard
 import id.libratamentum.app.ui.components.entrance
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
+import id.libratamentum.app.ui.theme.LocalGydustColors
 import id.libratamentum.app.util.Text
 
 @Composable
@@ -54,7 +54,7 @@ internal fun LibraryList(
     onExportBook: (Book) -> Unit,
     onDeleteBook: (Book) -> Unit,
 ) {
-    val colors = LocalLibratamentumColors.current
+    val colors = LocalGydustColors.current
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
@@ -116,7 +116,7 @@ internal fun LibraryList(
                     durationMillis = 220,
                     staggerMillis = 16,
                     maxIndex = 5,
-                    easing = LibratamentumEaseStandard,
+                    easing = GydustEaseStandard,
                 ),
             ) {
                 Row(
@@ -197,7 +197,7 @@ internal fun LibraryList(
                         durationMillis = 220,
                         staggerMillis = 16,
                         maxIndex = 5,
-                        easing = LibratamentumEaseSoft,
+                        easing = GydustEaseSoft,
                     )
                     .fillMaxWidth()
                     .padding(top = 10.dp)

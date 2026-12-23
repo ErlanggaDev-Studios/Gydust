@@ -12,7 +12,7 @@ import id.libratamentum.app.import.buildImportedData
 import id.libratamentum.app.import.normalizeImportChapters
 import java.util.UUID
 
-internal class StoreImport(private val store: LibratamentumStore) {
+internal class StoreImport(private val store: GydustStore) {
     fun importBook(input: ImportBookInput): String {
         val bookId = UUID.randomUUID().toString()
         val now = store.now()

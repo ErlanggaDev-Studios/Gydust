@@ -108,8 +108,8 @@ object CoverRender {
             letterSpacing = 0.12f
         }
         canvas.drawText(
-            "LIBRATAMENTUM",
-            left + width / 2f - markPaint.measureText("LIBRATAMENTUM") / 2f,
+            "GYDUST",
+            left + width / 2f - markPaint.measureText("GYDUST") / 2f,
             top + height * 0.86f,
             markPaint,
         )

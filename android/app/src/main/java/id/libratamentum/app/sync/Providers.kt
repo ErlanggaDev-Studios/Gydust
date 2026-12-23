@@ -20,7 +20,7 @@ internal interface RemoteFile {
 
 internal object Providers {
     const val FILE_NAME = "libratamentum.json"
-    const val GITHUB_MESSAGE = "Libratamentum: sinkronkan pustaka"
+    const val GITHUB_MESSAGE = "Gydust: sinkronkan pustaka"
 
     fun of(settings: SyncSettings, tokens: TokenSource): RemoteFile = when (settings.provider) {
         "webdav" -> WebDavFile(settings.webdavUrl, settings.webdavUser, settings.webdavPassword)
@@ -35,7 +35,7 @@ internal object Providers {
         else -> throw SyncException("Pilih penyedia sinkronisasi dulu.")
     }
 
-    /** URL induk untuk MKCOL WebDAV, misalnya `.../Libratamentum/` dari `.../Libratamentum/libratamentum.json`. */
+    /** URL induk untuk MKCOL WebDAV, misalnya `.../Gydust/` dari `.../Gydust/libratamentum.json`. */
     internal fun parentUrl(url: String): String {
         val clean = url.substringBefore('?').trimEnd('/')
         val slash = clean.lastIndexOf('/')

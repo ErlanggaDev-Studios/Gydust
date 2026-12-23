@@ -1,5 +1,5 @@
 /**
- * Kontrak impor buku/naskah Libratamentum (tahap 0).
+ * Kontrak impor buku/naskah Gydust (tahap 0).
  *
  * Semua pembaca format (TXT, Markdown, HTML, DOCX, EPUB, PDF, gambar) menghasilkan
  * [ImportDraft] yang sama. Isi bab memakai teks murni + [StyleSpan], jadi buku

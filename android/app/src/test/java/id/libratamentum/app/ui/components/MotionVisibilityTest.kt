@@ -41,11 +41,11 @@ class MotionVisibilityTest {
 
     @Test
     fun durasiDanKurvaSamaDenganWeb() {
-        assertTrue(LIBRATAMENTUM_ENTER_MIN_MILLIS == 450)
-        assertTrue(LIBRATAMENTUM_ENTER_MAX_MILLIS == 600)
-        assertTrue(LIBRATAMENTUM_ENTER_MILLIS in 450..600)
-        assertTrue(LIBRATAMENTUM_EXIT_MILLIS in 180..220)
-        assertEquals(LibratamentumEntranceEase, LibratamentumEaseSoft)
+        assertTrue(GYDUST_ENTER_MIN_MILLIS == 450)
+        assertTrue(GYDUST_ENTER_MAX_MILLIS == 600)
+        assertTrue(GYDUST_ENTER_MILLIS in 450..600)
+        assertTrue(GYDUST_EXIT_MILLIS in 180..220)
+        assertEquals(GydustEntranceEase, GydustEaseSoft)
     }
 
     @Test

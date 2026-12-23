@@ -121,7 +121,7 @@ data class Settings(
  * Setelan sinkronisasi cadangan JSON ke cloud milik pengguna.
  *
  * Token OAuth disimpan sebagai teks biasa di `filesDir/libratamentum.json`, sama seperti
- * isi naskah. Tidak ada akun Libratamentum dan tidak ada server perantara.
+ * isi naskah. Tidak ada akun Gydust dan tidak ada server perantara.
  */
 @Serializable
 data class SyncSettings(

@@ -36,7 +36,7 @@ class ExportStressTest {
         for (i in 1..52) {
             when (i % 6) {
                 0 -> out += Line(Kind.HEADING, "Judul bagian $i")
-                1 -> out += Line(Kind.PARAGRAPH, "Ini paragraf ke-$i dengan kata yang panjang untuk menguji pembungkusan baris di semua format ekspor Libratamentum.", bold = "ke-$i", italic = "panjang")
+                1 -> out += Line(Kind.PARAGRAPH, "Ini paragraf ke-$i dengan kata yang panjang untuk menguji pembungkusan baris di semua format ekspor Gydust.", bold = "ke-$i", italic = "panjang")
                 2 -> out += Line(Kind.BULLET, "Butir $i yang memuat *miring* dan **tebal**.")
                 3 -> out += Line(Kind.ORDERED, "Langkah $i", bold = "Langkah")
                 4 -> out += Line(Kind.RULE, "")

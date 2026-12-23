@@ -15,7 +15,7 @@ data class ExportSection(
  */
 data class ExportDocument(
     val title: String,
-    val author: String = "Libratamentum",
+    val author: String = "Gydust",
     val sections: List<ExportSection>,
     /** Sampul halaman pertama. Buku memakainya; bab tunggal dan pustaka tidak. */
     val cover: ExportCover? = null,

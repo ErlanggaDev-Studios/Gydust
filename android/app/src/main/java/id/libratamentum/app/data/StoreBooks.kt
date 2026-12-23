@@ -1,10 +1,10 @@
 package id.libratamentum.app.data
 
-// Operasi buku Libratamentum: buku, sampul, bagian/volume, dan pemulihan snapshot buku.
+// Operasi buku Gydust: buku, sampul, bagian/volume, dan pemulihan snapshot buku.
 
 import java.util.UUID
 
-internal class StoreBooks(private val store: LibratamentumStore) {
+internal class StoreBooks(private val store: GydustStore) {
     fun createBook(title: String, tags: List<String>, cover: Int): String {
         val stamp = store.now()
         val id = UUID.randomUUID().toString()

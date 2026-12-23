@@ -1,11 +1,11 @@
 package id.libratamentum.app.data
 
-// Statistik harian Libratamentum: menambah jumlah kata ke catatan tanggal hari ini.
+// Statistik harian Gydust: menambah jumlah kata ke catatan tanggal hari ini.
 
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-internal class StoreStats(private val store: LibratamentumStore) {
+internal class StoreStats(private val store: GydustStore) {
     fun addWords(daily: List<DayStat>, delta: Int): List<DayStat> {
         if (delta <= 0) return daily
         val today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)

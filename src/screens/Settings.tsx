@@ -750,14 +750,14 @@ export function SettingsScreen() {
 
           <h3 className="card-title">Cadangan otomatis</h3>
           <p className="card-text">
-            Libratamentum menulis satu berkas <code>libratamentum-cadangan.json</code> ke folder pilihan setiap ada perubahan,
+            Gydust menulis satu berkas <code>libratamentum-cadangan.json</code> ke folder pilihan setiap ada perubahan,
             dengan jeda 30 detik. Tidak ada unggahan jaringan.
           </p>
           <SwitchRow
             title="Aktifkan cadangan otomatis"
             detail={
               folderSupported
-                ? "Pilih folder sekali; Libratamentum menulis ulang berkas cadangan di folder itu."
+                ? "Pilih folder sekali; Gydust menulis ulang berkas cadangan di folder itu."
                 : "Peramban ini tidak mendukung folder cadangan otomatis."
             }
             checked={settings.autoBackup}
@@ -809,7 +809,7 @@ export function SettingsScreen() {
           <h3 className="card-title">Cadangan ke cloud sendiri</h3>
           <p className="card-text">
             Salin cadangan JSON ke Google Drive, Dropbox, WebDAV, repo GitHub privat, atau perangkat lain di Wi-Fi
-            yang sama. Tidak ada server Libratamentum.
+            yang sama. Tidak ada server Gydust.
           </p>
           <p className="hint">Status: {syncStatus}</p>
           <button type="button" className="btn btn-secondary" onClick={() => navigate("sinkronisasi")}>
@@ -856,7 +856,7 @@ export function SettingsScreen() {
         </SettingsSection>
 
         <SettingsSection label="TENTANG" labelIndex={15} cardIndex={16} {...sectionProps}>
-          <h3 className="card-title">Libratamentum 1.6.1</h3>
+          <h3 className="card-title">Gydust 1.6.3</h3>
           <p className="card-text">
             Editor menulis untuk naskah panjang. Tulis buku, cerpen, puisi, atau catatan harian tanpa gangguan.
           </p>

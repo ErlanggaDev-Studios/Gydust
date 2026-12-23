@@ -8,9 +8,9 @@ import org.junit.Test
 /** Uji alur folder ekspor tanpa perangkat Android. */
 class ExportFolderTest {
 
-    private val tree = "content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FLibratamentum"
-    private val parent = "$tree/document/primary%3ADocuments%2FLibratamentum"
-    private val created = "$tree/document/primary%3ADocuments%2FLibratamentum%2Fcatatan.pdf"
+    private val tree = "content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FGydust"
+    private val parent = "$tree/document/primary%3ADocuments%2FGydust"
+    private val created = "$tree/document/primary%3ADocuments%2FGydust%2Fcatatan.pdf"
 
     @Test
     fun `berkas bernama sama dipakai ulang tanpa membuat salinan`() {

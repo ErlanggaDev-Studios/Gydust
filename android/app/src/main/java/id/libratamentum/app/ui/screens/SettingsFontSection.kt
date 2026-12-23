@@ -61,7 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.libratamentum.app.data.Settings
 import id.libratamentum.app.data.AuthorProfile
-import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.GydustStore
 import id.libratamentum.app.export.ExportFolder
 import id.libratamentum.app.export.BookExport
 import id.libratamentum.app.export.ExportFont
@@ -74,16 +74,16 @@ import id.libratamentum.app.ui.components.ExportSheet
 import id.libratamentum.app.ui.components.PrimaryButton
 import id.libratamentum.app.ui.components.TypeToConfirmDialog
 import id.libratamentum.app.ui.components.SecondaryButton
-import id.libratamentum.app.ui.components.LibratamentumEaseSoft
-import id.libratamentum.app.ui.components.LibratamentumEaseStandard
-import id.libratamentum.app.ui.components.LibratamentumTextField
-import id.libratamentum.app.ui.components.LibratamentumTopBar
+import id.libratamentum.app.ui.components.GydustEaseSoft
+import id.libratamentum.app.ui.components.GydustEaseStandard
+import id.libratamentum.app.ui.components.GydustTextField
+import id.libratamentum.app.ui.components.GydustTopBar
 import id.libratamentum.app.ui.components.entrance
 import id.libratamentum.app.ui.components.rememberEntranceGate
 import id.libratamentum.app.ui.components.rememberMotionEnabled
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
-import id.libratamentum.app.ui.theme.LibratamentumColors
-import id.libratamentum.app.ui.theme.LibratamentumPalettes
+import id.libratamentum.app.ui.theme.LocalGydustColors
+import id.libratamentum.app.ui.theme.GydustColors
+import id.libratamentum.app.ui.theme.GydustPalettes
 import id.libratamentum.app.util.Text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -95,17 +95,17 @@ import androidx.compose.foundation.lazy.LazyListScope
 
 internal fun LazyListScope.settingsFontSection(
     entrance: Boolean,
-    colors: LibratamentumColors,
-    store: LibratamentumStore,
+    colors: GydustColors,
+    store: GydustStore,
     settings: Settings,
     customFonts: List<ExportFont>,
     onFontPacks: () -> Unit,
     onImportFont: () -> Unit,
     onRemoveFont: (String) -> Unit,
 ) {
-            item { SettingsSectionLabel("Huruf ekspor", Modifier.entrance(play = entrance, index = 5, from = EntranceFrom.START, distance = 6.dp, durationMillis = 180, staggerMillis = 10, maxIndex = 6, easing = LibratamentumEaseStandard)) }
+            item { SettingsSectionLabel("Huruf ekspor", Modifier.entrance(play = entrance, index = 5, from = EntranceFrom.START, distance = 6.dp, durationMillis = 180, staggerMillis = 10, maxIndex = 6, easing = GydustEaseStandard)) }
             item {
-                SettingCard(modifier = Modifier.entrance(play = entrance, index = 6, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 230, staggerMillis = 10, maxIndex = 6, easing = LibratamentumEaseSoft)) {
+                SettingCard(modifier = Modifier.entrance(play = entrance, index = 6, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 230, staggerMillis = 10, maxIndex = 6, easing = GydustEaseSoft)) {
                     Text("Huruf untuk berkas ekspor", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     Spacer(Modifier.height(4.dp))
                     Text(

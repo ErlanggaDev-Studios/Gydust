@@ -106,7 +106,7 @@ export function documentForLibrary(data: AppData): ExportDocument {
     }
   }
   return {
-    title: "Pustaka Libratamentum",
+    title: "Pustaka Gydust",
     author: data.settings.profile.penName.trim() || data.settings.profile.fullName.trim(),
     sections,
   };

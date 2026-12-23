@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Libratamentum web — gaya utama. Tiga jenis tampilan lewat [data-display].
+   Gydust web — gaya utama. Tiga jenis tampilan lewat [data-display].
    ========================================================================== */
 
 *,
@@ -971,7 +971,7 @@ img {
    (fade + rise + stagger) dan memudar bertahap saat keluar lewat atas.
    Tanpa JS atau dengan prefers-reduced-motion, konten tampil statis. */
 
-@keyframes libratamentumEnter {
+@keyframes gydustEnter {
   from {
     opacity: 0;
     transform: translate3d(var(--enter-x, 0px), var(--enter-y, 18px), 0) scale(var(--enter-scale, 1));
@@ -996,7 +996,7 @@ img {
   }
 
   .reveal-ready .enter.is-in {
-    animation: libratamentumEnter var(--enter-duration, 560ms) var(--ease-soft) var(--reveal-delay, 0ms) both;
+    animation: gydustEnter var(--enter-duration, 560ms) var(--ease-soft) var(--reveal-delay, 0ms) both;
   }
 
   .reveal-ready .enter.is-seen {

@@ -61,7 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.libratamentum.app.data.Settings
 import id.libratamentum.app.data.AuthorProfile
-import id.libratamentum.app.data.LibratamentumStore
+import id.libratamentum.app.data.GydustStore
 import id.libratamentum.app.export.ExportFolder
 import id.libratamentum.app.export.BookExport
 import id.libratamentum.app.export.ExportFonts
@@ -73,16 +73,16 @@ import id.libratamentum.app.ui.components.ExportSheet
 import id.libratamentum.app.ui.components.PrimaryButton
 import id.libratamentum.app.ui.components.TypeToConfirmDialog
 import id.libratamentum.app.ui.components.SecondaryButton
-import id.libratamentum.app.ui.components.LibratamentumEaseSoft
-import id.libratamentum.app.ui.components.LibratamentumEaseStandard
-import id.libratamentum.app.ui.components.LibratamentumTextField
-import id.libratamentum.app.ui.components.LibratamentumTopBar
+import id.libratamentum.app.ui.components.GydustEaseSoft
+import id.libratamentum.app.ui.components.GydustEaseStandard
+import id.libratamentum.app.ui.components.GydustTextField
+import id.libratamentum.app.ui.components.GydustTopBar
 import id.libratamentum.app.ui.components.entrance
 import id.libratamentum.app.ui.components.rememberEntranceGate
 import id.libratamentum.app.ui.components.rememberMotionEnabled
-import id.libratamentum.app.ui.theme.LocalLibratamentumColors
-import id.libratamentum.app.ui.theme.LibratamentumColors
-import id.libratamentum.app.ui.theme.LibratamentumPalettes
+import id.libratamentum.app.ui.theme.LocalGydustColors
+import id.libratamentum.app.ui.theme.GydustColors
+import id.libratamentum.app.ui.theme.GydustPalettes
 import id.libratamentum.app.util.Text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -94,22 +94,22 @@ import androidx.compose.foundation.lazy.LazyListScope
 
 internal fun LazyListScope.settingsMoreSection(
     entrance: Boolean,
-    colors: LibratamentumColors,
-    store: LibratamentumStore,
+    colors: GydustColors,
+    store: GydustStore,
     context: Context,
     settings: Settings,
     onSync: () -> Unit,
     onPickExportFolder: () -> Unit,
     onReset: () -> Unit,
 ) {
-            item { SettingsSectionLabel("Sinkronisasi", Modifier.entrance(play = entrance, index = 9, from = EntranceFrom.START, distance = 6.dp, durationMillis = 180, staggerMillis = 10, maxIndex = 6, easing = LibratamentumEaseStandard)) }
+            item { SettingsSectionLabel("Sinkronisasi", Modifier.entrance(play = entrance, index = 9, from = EntranceFrom.START, distance = 6.dp, durationMillis = 180, staggerMillis = 10, maxIndex = 6, easing = GydustEaseStandard)) }
             item {
-                SettingCard(modifier = Modifier.entrance(play = entrance, index = 10, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 230, staggerMillis = 10, maxIndex = 6, easing = LibratamentumEaseSoft)) {
+                SettingCard(modifier = Modifier.entrance(play = entrance, index = 10, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 230, staggerMillis = 10, maxIndex = 6, easing = GydustEaseSoft)) {
                     Text("Cadangan ke cloud sendiri", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "Salin cadangan JSON ke Google Drive, Dropbox, WebDAV, repo GitHub privat, " +
-                            "atau perangkat lain di Wi-Fi yang sama. Tidak ada server Libratamentum.",
+                            "atau perangkat lain di Wi-Fi yang sama. Tidak ada server Gydust.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.muted,
                     )
@@ -137,13 +137,13 @@ internal fun LazyListScope.settingsMoreSection(
                 }
             }
 
-            item { SettingsSectionLabel("Folder ekspor", Modifier.entrance(play = entrance, index = 11, from = EntranceFrom.START, distance = 6.dp, durationMillis = 180, staggerMillis = 10, maxIndex = 6, easing = LibratamentumEaseStandard)) }
+            item { SettingsSectionLabel("Folder ekspor", Modifier.entrance(play = entrance, index = 11, from = EntranceFrom.START, distance = 6.dp, durationMillis = 180, staggerMillis = 10, maxIndex = 6, easing = GydustEaseStandard)) }
             item {
-                SettingCard(modifier = Modifier.entrance(play = entrance, index = 12, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 230, staggerMillis = 10, maxIndex = 6, easing = LibratamentumEaseSoft)) {
+                SettingCard(modifier = Modifier.entrance(play = entrance, index = 12, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 230, staggerMillis = 10, maxIndex = 6, easing = GydustEaseSoft)) {
                     Text("Semua ekspor ke satu folder", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Pilih satu folder, misalnya Documents/Libratamentum atau folder Google Drive. " +
+                        "Pilih satu folder, misalnya Documents/Gydust atau folder Google Drive. " +
                             "PDF, Word, EPUB, HTML, gambar, Markdown, dan TXT langsung masuk ke sana " +
                             "tanpa dialog simpan. Berkas dengan nama sama ditimpa.",
                         style = MaterialTheme.typography.bodyMedium,
@@ -154,7 +154,7 @@ internal fun LazyListScope.settingsMoreSection(
                         if (settings.exportFolder.isNotBlank()) {
                             "Folder: ${ExportFolder.label(settings.exportFolder)}"
                         } else {
-                            "Folder: belum dipilih. Libratamentum akan bertanya sekali saat ekspor pertama."
+                            "Folder: belum dipilih. Gydust akan bertanya sekali saat ekspor pertama."
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = if (settings.exportFolder.isNotBlank()) colors.accent else colors.muted,
@@ -176,16 +176,16 @@ internal fun LazyListScope.settingsMoreSection(
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Kalau dilepas, Libratamentum bertanya lokasi setiap kali ekspor.",
+                        "Kalau dilepas, Gydust bertanya lokasi setiap kali ekspor.",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.muted,
                     )
                 }
             }
 
-            item { SettingsSectionLabel("Zona bahaya", Modifier.entrance(play = entrance, index = 13, from = EntranceFrom.START, distance = 6.dp, durationMillis = 180, staggerMillis = 10, maxIndex = 6, easing = LibratamentumEaseStandard)) }
+            item { SettingsSectionLabel("Zona bahaya", Modifier.entrance(play = entrance, index = 13, from = EntranceFrom.START, distance = 6.dp, durationMillis = 180, staggerMillis = 10, maxIndex = 6, easing = GydustEaseStandard)) }
             item {
-                SettingCard(modifier = Modifier.entrance(play = entrance, index = 14, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 230, staggerMillis = 10, maxIndex = 6, easing = LibratamentumEaseSoft)) {
+                SettingCard(modifier = Modifier.entrance(play = entrance, index = 14, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 230, staggerMillis = 10, maxIndex = 6, easing = GydustEaseSoft)) {
                     Text(
                         "Hapus semua data",
                         style = MaterialTheme.typography.titleMedium,
@@ -207,10 +207,10 @@ internal fun LazyListScope.settingsMoreSection(
                 }
             }
 
-            item { SettingsSectionLabel("Tentang", Modifier.entrance(play = entrance, index = 15, from = EntranceFrom.START, distance = 6.dp, durationMillis = 180, staggerMillis = 10, maxIndex = 6, easing = LibratamentumEaseStandard)) }
+            item { SettingsSectionLabel("Tentang", Modifier.entrance(play = entrance, index = 15, from = EntranceFrom.START, distance = 6.dp, durationMillis = 180, staggerMillis = 10, maxIndex = 6, easing = GydustEaseStandard)) }
             item {
-                SettingCard(modifier = Modifier.entrance(play = entrance, index = 16, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 230, staggerMillis = 10, maxIndex = 6, easing = LibratamentumEaseSoft)) {
-                    Text("Libratamentum $LIBRATAMENTUM_VERSION", style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                SettingCard(modifier = Modifier.entrance(play = entrance, index = 16, from = EntranceFrom.TOP, distance = 8.dp, durationMillis = 230, staggerMillis = 10, maxIndex = 6, easing = GydustEaseSoft)) {
+                    Text("Gydust $GYDUST_VERSION", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "Editor menulis untuk naskah panjang. Tulis buku, cerpen, puisi, atau catatan " +
