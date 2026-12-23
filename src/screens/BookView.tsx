@@ -71,7 +71,7 @@ export function BookView({ bookId }: { bookId: string }) {
     { key: `book-${bookId}`, maxIndex: 5, duration: 260, stagger: 12, delay: 20, tail: 60 },
     reduced,
   );
-  const book = data.books.find((item) => item.id === bookId);
+  const book = data.books.find((item) => item.id === bookId && item.deletedAt === null);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [exportDoc, setExportDoc] = useState<ExportDocument | null>(null);
   const [crop, setCrop] = useState<{ source: string } | null>(null);
@@ -117,7 +117,7 @@ export function BookView({ bookId }: { bookId: string }) {
   const author = authorFor(book);
   const hasCover = Boolean(book.coverImage);
   const hasCoverSource = Boolean(book.coverSource || book.coverImage);
-  const otherBooks = data.books.filter((item) => item.id !== book.id);
+  const otherBooks = data.books.filter((item) => item.id !== book.id && item.deletedAt === null);
 
   const openDialog = (next: DialogState) => {
     setDialog(next);
@@ -714,7 +714,7 @@ export function BookView({ bookId }: { bookId: string }) {
       <ConfirmDialog
         open={dialog?.kind === "delete-book"}
         title={`Hapus “${book.title}”?`}
-        message="Seluruh bab dan riwayat di dalam buku ini akan dihapus permanen dari perangkat. Tindakan ini tidak bisa dibatalkan."
+        message="Buku beserta bab dan riwayatnya akan dipindahkan ke Sampah. Kamu bisa memulihkannya nanti."
         confirmLabel="Hapus buku"
         onClose={() => setDialog(null)}
         onConfirm={() => {
@@ -722,7 +722,7 @@ export function BookView({ bookId }: { bookId: string }) {
           navigate("pustaka");
           if (undo) {
             showSnackbar({
-              message: `Buku “${book.title}” dihapus.`,
+              message: `Buku “${book.title}” dipindahkan ke Sampah.`,
               actionLabel: "Urungkan",
               onAction: () => {
                 store.restoreBook(undo);

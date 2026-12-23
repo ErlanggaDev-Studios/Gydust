@@ -65,7 +65,10 @@ export function BookDialog({ open, book, onClose, onSaved }: BookDialogProps) {
 
   const knownTags = useMemo(() => {
     const set = new Set<string>();
-    for (const item of data.books) for (const tag of item.tags) set.add(tag);
+    for (const item of data.books) {
+      if (item.deletedAt !== null) continue;
+      for (const tag of item.tags) set.add(tag);
+    }
     return [...set].sort((a, b) => a.localeCompare(b, "id"));
   }, [data.books]);
 
@@ -103,7 +106,7 @@ export function BookDialog({ open, book, onClose, onSaved }: BookDialogProps) {
   };
 
   const profile = data.settings.profile;
-  const previewAuthor = author.trim() || authorFor(book ?? ({ author: "", title: title || "Tanpa judul", tags: [], cover, coverImage, volumes: [], id: "", createdAt: 0, updatedAt: 0 }));
+  const previewAuthor = author.trim() || authorFor(book ?? ({ author: "", title: title || "Tanpa judul", tags: [], cover, coverImage, volumes: [], id: "", createdAt: 0, updatedAt: 0, deletedAt: null }));
 
   return (
     <>

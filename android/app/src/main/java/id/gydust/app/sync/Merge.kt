@@ -20,15 +20,17 @@ data class MergeReport(
     val changedChapters: Int = 0,
     val newSnapshots: Int = 0,
     val conflicts: Int = 0,
+    val changedBooks: Int = 0,
 ) {
     val changed: Boolean
-        get() = newBooks + newChapters + changedChapters + newSnapshots > 0
+        get() = newBooks + newChapters + changedChapters + newSnapshots + changedBooks > 0
 
     val text: String
         get() = when {
             !changed -> "Sudah sama dengan cadangan di sana."
             else -> buildList {
                 if (newBooks > 0) add("$newBooks buku baru")
+                if (changedBooks > 0) add("$changedBooks buku diperbarui")
                 if (newChapters > 0) add("$newChapters bab baru")
                 if (changedChapters > 0) add("$changedChapters bab diperbarui")
                 if (newSnapshots > 0) add("$newSnapshots versi riwayat")
@@ -82,20 +84,22 @@ object Merge {
 
         val books = mergeBooks(local.books, remote.books).filter { book ->
             val stone = bookStones[book.id]
-            stone == null || stone.deletedAt < book.updatedAt
+            stone == null || stone.deletedAt < latestActivity(book.updatedAt, book.deletedAt)
         }
         val bookIds = books.map { it.id }.toSet()
         val volumeIds = books.flatMap { it.volumes }.map { it.id }.toSet()
-        val bookStoneHidden = tombstoneChapterIds(bookStones, local.chapters, remote.chapters)
 
         val conflicts = mutableListOf<String>()
         val conflictSnapshots = mutableListOf<Snapshot>()
         val chapters = mergeChapters(local.chapters, remote.chapters, base?.chapters, conflictSnapshots)
             .filter { it.bookId in bookIds }
-            .filter { chapter -> chapter.id !in bookStoneHidden }
+            .filter { chapter ->
+                val stone = bookStones[chapter.bookId]
+                stone == null || stone.deletedAt < latestActivity(chapter.updatedAt, chapter.deletedAt)
+            }
             .filter { chapter ->
                 val stone = chapterStones[chapter.id]
-                stone == null || stone.deletedAt < chapter.updatedAt
+                stone == null || stone.deletedAt < latestActivity(chapter.updatedAt, chapter.deletedAt)
             }
             .map { chapter ->
                 if (chapter.volumeId != null && chapter.volumeId !in volumeIds) {
@@ -121,20 +125,9 @@ object Merge {
         return merged to conflicts
     }
 
-    private fun tombstoneChapterIds(
-        bookStones: Map<String, Tombstone>,
-        local: List<Chapter>,
-        remote: List<Chapter>,
-    ): Set<String> {
-        if (bookStones.isEmpty()) return emptySet()
-        return (local + remote)
-            .filter { chapter ->
-                val stone = bookStones[chapter.bookId]
-                stone != null && stone.deletedAt >= chapter.updatedAt
-            }
-            .map { it.id }
-            .toSet()
-    }
+    /** Waktu perubahan terakhir: hapus lunak juga dihitung sebagai perubahan. */
+    private fun latestActivity(updatedAt: Long, deletedAt: Long?): Long =
+        maxOf(updatedAt, deletedAt ?: Long.MIN_VALUE)
 
     /** Tombstone hidup (90 hari). Untuk id yang sama, waktu hapus terbaru menang. */
     private fun mergeTombstones(local: List<Tombstone>, remote: List<Tombstone>, now: Long): List<Tombstone> {
@@ -161,11 +154,15 @@ object Merge {
     fun report(before: AppData, after: AppData): MergeReport = report(before, after, emptyList())
 
     fun report(before: AppData, after: AppData, conflicts: List<String>): MergeReport {
-        val oldBooks = before.books.map { it.id }.toSet()
+        val oldBooks = before.books.associateBy { it.id }
         val oldChapters = before.chapters.associate { it.id to (it.updatedAt to it.deletedAt) }
         val oldSnapshots = before.snapshots.map { it.id }.toSet()
         return MergeReport(
             newBooks = after.books.count { it.id !in oldBooks },
+            changedBooks = after.books.count { book ->
+                val old = oldBooks[book.id] ?: return@count false
+                old.updatedAt != book.updatedAt || old.deletedAt != book.deletedAt
+            },
             newChapters = after.chapters.count { it.id !in oldChapters },
             changedChapters = after.chapters.count { chapter ->
                 val old = oldChapters[chapter.id] ?: return@count false
@@ -187,14 +184,29 @@ object Merge {
     }
 
     private fun mergeBook(local: Book, remote: Book): Book {
-        val useRemote = remote.updatedAt > local.updatedAt
-        val winner = if (useRemote) remote else local
-        val loser = if (useRemote) local else remote
+        val winner = chooseBook(local, remote)
+        val loser = if (winner === remote) local else remote
         // Bagian digabung: urutan pemenang dulu, lalu bagian yang hanya ada di sisi lain.
         val volumes = LinkedHashMap<String, Volume>()
         winner.volumes.forEach { volumes[it.id] = it }
         loser.volumes.forEach { volumes.putIfAbsent(it.id, it) }
         return winner.copy(volumes = volumes.values.toList())
+    }
+
+    /** Strict newest: hapus lunak menang hanya bila deletedAt lebih baru dari tulisan sisi lain. */
+    private fun chooseBook(local: Book, remote: Book): Book {
+        val localDeleted = local.deletedAt
+        val remoteDeleted = remote.deletedAt
+        if (localDeleted == null && remoteDeleted == null) {
+            return if (remote.updatedAt > local.updatedAt) remote else local
+        }
+        if (localDeleted != null && remoteDeleted != null) {
+            return if (remoteDeleted > localDeleted) remote else local
+        }
+        if (localDeleted != null) {
+            return if (localDeleted > remote.updatedAt) local else remote
+        }
+        return if (remoteDeleted!! > local.updatedAt) remote else local
     }
 
     private fun mergeChapters(
@@ -273,7 +285,16 @@ object Merge {
             return ChapterChoice(chapterByTime(local, remote), conflict = false)
         }
         if (local.deletedAt != null || remote.deletedAt != null) {
-            val winner = if (remote.updatedAt > local.updatedAt) remote else local
+            val localDeleted = local.deletedAt
+            val remoteDeleted = remote.deletedAt
+            val winner = when {
+                localDeleted != null && remoteDeleted != null ->
+                    if (remoteDeleted > localDeleted) remote else local
+                localDeleted != null ->
+                    if (localDeleted > remote.updatedAt) local else remote
+                else ->
+                    if (remoteDeleted!! > local.updatedAt) remote else local
+            }
             return ChapterChoice(winner, conflict = false)
         }
         val localBlank = isBlankBody(local)

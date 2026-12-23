@@ -91,7 +91,7 @@ export default function App() {
     const chapter = activeChapterId ? data.chapters.find((item) => item.id === activeChapterId) : null;
     const page =
       route.name === "book"
-        ? data.books.find((book) => book.id === route.id)?.title ?? TITLES[route.name]
+        ? data.books.find((book) => book.id === route.id && book.deletedAt === null)?.title ?? TITLES[route.name]
         : chapter
           ? chapter.title
           : TITLES[route.name] ?? "Gydust";

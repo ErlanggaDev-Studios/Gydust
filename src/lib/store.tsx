@@ -93,6 +93,8 @@ export interface StoreValue {
   removeBookCover: (id: string) => void;
   deleteBook: (id: string) => BookUndo | null;
   restoreBook: (undo: BookUndo) => void;
+  restoreBookById: (id: string) => void;
+  purgeBook: (id: string) => void;
   addVolume: (bookId: string, title: string) => void;
   renameVolume: (bookId: string, volumeId: string, title: string) => void;
   deleteVolume: (bookId: string, volumeId: string) => void;
@@ -215,7 +217,7 @@ function capSnapshots(list: Snapshot[]): Snapshot[] {
 
 function visibleChapters(data: AppData, bookId: string): Chapter[] {
   const book = data.books.find((item) => item.id === bookId);
-  if (!book) return [];
+  if (!book || book.deletedAt !== null) return [];
   const active = data.chapters.filter((chapter) => chapter.bookId === bookId && chapter.deletedAt === null);
   const byOrder = (a: Chapter, b: Chapter) => a.order - b.order || a.createdAt - b.createdAt;
   const result: Chapter[] = [];
@@ -362,6 +364,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         volumes: [],
         createdAt: now,
         updatedAt: now,
+        deletedAt: null,
       };
       commit({ ...dataRef.current, books: [...dataRef.current.books, book] });
       return id;
@@ -389,6 +392,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         volumes: [],
         createdAt: now,
         updatedAt: now,
+        deletedAt: null,
       };
       const added: Chapter[] = chapters.map((chapter, index) => ({
         id: `c-${uid()}`,
@@ -415,7 +419,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const appendImportedChapters = useCallback(
     (bookId: string, chapters: ImportChapter[]): number => {
       const draft = cloneData(dataRef.current);
-      const book = draft.books.find((item) => item.id === bookId);
+      const book = draft.books.find((item) => item.id === bookId && item.deletedAt === null);
       if (!book) throw new ImportError("Buku tujuan tidak ditemukan.");
       const normalized = normalizeChapters(chapters);
       if (normalized.length === 0 || !normalized.some((chapter) => chapter.body.trim().length > 0)) {
@@ -499,10 +503,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
+  /** Pindahkan buku beserta bab dan riwayatnya ke Sampah (hapus lunak). */
   const deleteBook = useCallback(
     (id: string): BookUndo | null => {
       const current = dataRef.current;
-      const book = current.books.find((item) => item.id === id);
+      const book = current.books.find((item) => item.id === id && item.deletedAt === null);
       if (!book) return null;
       const chapters = current.chapters.filter((chapter) => chapter.bookId === id);
       const chapterIds = new Set(chapters.map((chapter) => chapter.id));
@@ -511,41 +516,84 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         current.settings.lastDocId && chapterIds.has(current.settings.lastDocId)
           ? null
           : current.settings.lastDocId;
+      const deletedBook: Book = { ...book, deletedAt: Date.now() };
       commit({
         ...current,
-        books: current.books.filter((item) => item.id !== id),
-        chapters: current.chapters.filter((chapter) => chapter.bookId !== id),
-        snapshots: current.snapshots.filter((snapshot) => !chapterIds.has(snapshot.chapterId)),
-        tombstones: withTombstone(current.tombstones ?? [], id, "book", Date.now()),
+        books: current.books.map((item) => (item.id === id ? deletedBook : item)),
+        tombstones: (current.tombstones ?? []).filter(
+          (item) =>
+            !(item.kind === "book" && item.id === id) &&
+            !(item.kind === "chapter" && chapterIds.has(item.id)),
+        ),
         settings: { ...current.settings, lastDocId },
       });
-      return { book, chapters, snapshots };
+      return { book: deletedBook, chapters, snapshots };
+    },
+    [commit],
+  );
+
+  /** Pulihkan buku dari Sampah; cap waktu baru membuatnya menang atas tombstone lama. */
+  const restoreBookById = useCallback(
+    (id: string) => {
+      const current = dataRef.current;
+      if (!current.books.some((book) => book.id === id && book.deletedAt !== null)) return;
+      const now = Date.now();
+      const chapterIds = new Set(
+        current.chapters.filter((chapter) => chapter.bookId === id).map((chapter) => chapter.id),
+      );
+      commit({
+        ...current,
+        books: current.books.map((book) =>
+          book.id === id ? { ...book, deletedAt: null, updatedAt: now } : book,
+        ),
+        tombstones: (current.tombstones ?? []).filter(
+          (item) =>
+            !(item.kind === "book" && item.id === id) &&
+            !(item.kind === "chapter" && chapterIds.has(item.id)),
+        ),
+      });
     },
     [commit],
   );
 
   const restoreBook = useCallback(
     (undo: BookUndo) => {
+      restoreBookById(undo.book.id);
+    },
+    [restoreBookById],
+  );
+
+  /** Hapus permanen buku, bab, dan riwayatnya dari Sampah. */
+  const purgeBook = useCallback(
+    (id: string) => {
       const current = dataRef.current;
-      if (current.books.some((book) => book.id === undo.book.id)) return;
-      const chapterIds = new Set(undo.chapters.map((chapter) => chapter.id));
+      if (!current.books.some((book) => book.id === id)) return;
+      const now = Date.now();
+      const chapterIds = new Set(
+        current.chapters.filter((chapter) => chapter.bookId === id).map((chapter) => chapter.id),
+      );
+      let tombstones = (current.tombstones ?? []).filter(
+        (item) =>
+          !(item.kind === "book" && item.id === id) &&
+          !(item.kind === "chapter" && chapterIds.has(item.id)),
+      );
+      for (const chapterId of chapterIds) {
+        tombstones = withTombstone(tombstones, chapterId, "chapter", now);
+      }
+      tombstones = withTombstone(tombstones, id, "book", now);
       commit({
         ...current,
-        books: [...current.books, undo.book],
-        chapters: [
-          ...current.chapters.filter((chapter) => !chapterIds.has(chapter.id)),
-          ...undo.chapters,
-        ],
-        snapshots: [
-          ...current.snapshots.filter((snapshot) => !chapterIds.has(snapshot.chapterId)),
-          ...undo.snapshots,
-        ],
-        // Buku yang dipulihkan tidak boleh dihapus lagi oleh tombstone lama.
-        tombstones: (current.tombstones ?? []).filter(
-          (item) =>
-            !(item.kind === "book" && item.id === undo.book.id) &&
-            !(item.kind === "chapter" && chapterIds.has(item.id)),
-        ),
+        books: current.books.filter((book) => book.id !== id),
+        chapters: current.chapters.filter((chapter) => chapter.bookId !== id),
+        snapshots: current.snapshots.filter((snapshot) => !chapterIds.has(snapshot.chapterId)),
+        tombstones,
+        settings: {
+          ...current.settings,
+          lastDocId:
+            current.settings.lastDocId && chapterIds.has(current.settings.lastDocId)
+              ? null
+              : current.settings.lastDocId,
+        },
       });
     },
     [commit],
@@ -620,6 +668,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const addChapter = useCallback(
     (bookId: string, volumeId: string | null, title: string): string => {
       const draft = cloneData(dataRef.current);
+      if (!draft.books.some((book) => book.id === bookId && book.deletedAt === null)) return "";
       const now = Date.now();
       const id = `c-${uid()}`;
       const chapter: Chapter = {
@@ -718,7 +767,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const draft = cloneData(dataRef.current);
       const chapter = draft.chapters.find((item) => item.id === chapterId);
       if (!chapter || chapter.bookId === targetBookId) return;
-      const target = draft.books.find((book) => book.id === targetBookId);
+      const target = draft.books.find((book) => book.id === targetBookId && book.deletedAt === null);
       if (!target) return;
       const sourceBookId = chapter.bookId;
       chapter.bookId = targetBookId;
@@ -762,6 +811,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const draft = cloneData(dataRef.current);
       const chapter = draft.chapters.find((item) => item.id === chapterId);
       if (!chapter) return;
+      if (!draft.books.some((book) => book.id === chapter.bookId && book.deletedAt === null)) return;
       chapter.deletedAt = Date.now();
       chapter.updatedAt = Date.now();
       if (draft.settings.lastDocId === chapterId) draft.settings.lastDocId = null;
@@ -776,6 +826,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const draft = cloneData(dataRef.current);
       const chapter = draft.chapters.find((item) => item.id === chapterId);
       if (!chapter) return;
+      if (!draft.books.some((book) => book.id === chapter.bookId && book.deletedAt === null)) return;
       chapter.deletedAt = null;
       chapter.updatedAt = Date.now();
       draft.tombstones = (draft.tombstones ?? []).filter(
@@ -802,12 +853,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const emptyTrash = useCallback(() => {
     const draft = cloneData(dataRef.current);
     const now = Date.now();
+    const deletedBooks = draft.books.filter((book) => book.deletedAt !== null);
+    const deletedBookIds = new Set(deletedBooks.map((book) => book.id));
     const removed = new Set(
-      draft.chapters.filter((chapter) => chapter.deletedAt !== null).map((chapter) => chapter.id),
+      draft.chapters
+        .filter((chapter) => chapter.deletedAt !== null || deletedBookIds.has(chapter.bookId))
+        .map((chapter) => chapter.id),
     );
+    if (deletedBookIds.size === 0 && removed.size === 0) return;
+    draft.books = draft.books.filter((book) => !deletedBookIds.has(book.id));
     draft.chapters = draft.chapters.filter((chapter) => !removed.has(chapter.id));
     draft.snapshots = draft.snapshots.filter((snapshot) => !removed.has(snapshot.chapterId));
-    for (const id of removed) draft.tombstones = withTombstone(draft.tombstones ?? [], id, "chapter", now);
+    let tombstones = (draft.tombstones ?? []).filter(
+      (item) =>
+        !(item.kind === "book" && deletedBookIds.has(item.id)) &&
+        !(item.kind === "chapter" && removed.has(item.id)),
+    );
+    for (const id of removed) tombstones = withTombstone(tombstones, id, "chapter", now);
+    for (const id of deletedBookIds) tombstones = withTombstone(tombstones, id, "book", now);
+    draft.tombstones = tombstones;
     if (draft.settings.lastDocId && removed.has(draft.settings.lastDocId)) {
       draft.settings.lastDocId = null;
     }
@@ -1067,6 +1131,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       removeBookCover,
       deleteBook,
       restoreBook,
+      restoreBookById,
+      purgeBook,
       addVolume,
       renameVolume,
       deleteVolume,
@@ -1112,6 +1178,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       removeBookCover,
       deleteBook,
       restoreBook,
+      restoreBookById,
+      purgeBook,
       addVolume,
       renameVolume,
       deleteVolume,
@@ -1158,7 +1226,7 @@ export function useStore(): StoreValue {
 
 export function useBook(id: string | undefined): Book | undefined {
   const { data } = useStore();
-  return data.books.find((book) => book.id === id);
+  return data.books.find((book) => book.id === id && book.deletedAt === null);
 }
 
 export function useChapter(id: string | undefined): Chapter | undefined {

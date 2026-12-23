@@ -118,6 +118,7 @@ function highlightedSnippet(body: string, first: { index: number; length: number
 function chaptersInScope(data: AppData, bookFilter: string, tagFilter: string | null): Array<{ chapter: Chapter; book: Book }> {
   const result: Array<{ chapter: Chapter; book: Book }> = [];
   for (const book of data.books) {
+    if (book.deletedAt !== null) continue;
     if (bookFilter !== "all" && book.id !== bookFilter) continue;
     if (tagFilter && !book.tags.some((tag) => tag.toLowerCase() === tagFilter.toLowerCase())) continue;
     for (const chapter of orderedChapters(data, book)) result.push({ chapter, book });
@@ -155,11 +156,13 @@ export function SearchScreen() {
     reduced,
   );
 
+  const activeBooks = useMemo(() => data.books.filter((book) => book.deletedAt === null), [data.books]);
+
   const allTags = useMemo(() => {
     const set = new Set<string>();
-    for (const book of data.books) for (const tag of book.tags) set.add(tag);
+    for (const book of activeBooks) for (const tag of book.tags) set.add(tag);
     return [...set].sort((a, b) => a.localeCompare(b, "id"));
-  }, [data.books]);
+  }, [activeBooks]);
 
   const compiled = useMemo(
     () => compile(debounced, useRegex, caseSensitive),
@@ -192,8 +195,8 @@ export function SearchScreen() {
 
   const tagBooks = useMemo(() => {
     if (!tagFilter) return [];
-    return data.books.filter((book) => book.tags.some((tag) => tag.toLowerCase() === tagFilter.toLowerCase()));
-  }, [data.books, tagFilter]);
+    return activeBooks.filter((book) => book.tags.some((tag) => tag.toLowerCase() === tagFilter.toLowerCase()));
+  }, [activeBooks, tagFilter]);
 
   const queryActive = debounced.trim().length > 0;
   const tagOnly = !queryActive && tagFilter !== null;
@@ -263,7 +266,7 @@ export function SearchScreen() {
 
   const filterNote =
     bookFilter !== "all"
-      ? ` di buku “${data.books.find((book) => book.id === bookFilter)?.title ?? ""}”`
+      ? ` di buku “${activeBooks.find((book) => book.id === bookFilter)?.title ?? ""}”`
       : tagFilter
         ? ` di buku berlabel “${tagFilter}”`
         : " di seluruh pustaka";
@@ -351,7 +354,7 @@ export function SearchScreen() {
             >
               Semua buku
             </button>
-            {data.books.map((book) => (
+            {activeBooks.map((book) => (
               <button
                 key={book.id}
                 type="button"

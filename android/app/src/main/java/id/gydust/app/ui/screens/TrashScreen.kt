@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import id.gydust.app.data.Book
 import id.gydust.app.data.Chapter
 import id.gydust.app.data.GydustStore
 import id.gydust.app.ui.components.ConfirmDialog
@@ -55,10 +56,20 @@ fun TrashScreen(
     val colors = LocalGydustColors.current
     val motion = rememberMotionEnabled()
     val entrance = rememberEntranceGate(motion, maxIndex = 3, durationMillis = 300, staggerMillis = 12, tailMillis = 70)
-    val deleted = data.chapters
+    val deletedBooks = data.books
         .filter { it.deletedAt != null }
         .sortedByDescending { it.deletedAt }
+    val deletedBookIds = deletedBooks.map { it.id }.toSet()
+    val deleted = data.chapters
+        .filter {
+            it.deletedAt != null && it.bookId !in deletedBookIds &&
+                (data.books.none { book -> book.id == it.bookId } ||
+                    data.books.any { book -> book.id == it.bookId && book.deletedAt == null })
+        }
+        .sortedByDescending { it.deletedAt }
+    val totalDeleted = deletedBooks.size + deleted.size
     var purge by remember { mutableStateOf<Chapter?>(null) }
+    var purgeBook by remember { mutableStateOf<Book?>(null) }
     var confirmEmpty by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -66,10 +77,10 @@ fun TrashScreen(
         topBar = {
             GydustTopBar(
                 title = "Sampah",
-                subtitle = "Naskah yang dipindahkan",
+                subtitle = "Buku dan naskah yang dipindahkan",
                 onBack = onBack,
                 actions = {
-                    if (deleted.isNotEmpty()) {
+                    if (totalDeleted > 0) {
                         IconAction(Icons.Default.DeleteSweep, "Kosongkan sampah") { confirmEmpty = true }
                     }
                 },
@@ -81,7 +92,7 @@ fun TrashScreen(
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (deleted.isEmpty()) {
+            if (totalDeleted == 0) {
                 item {
                     Box(
                         Modifier.entrance(
@@ -97,7 +108,7 @@ fun TrashScreen(
                     ) {
                         EmptyPanel(
                             title = "Sampah kosong",
-                            body = "Naskah yang dipindahkan ke sampah akan muncul di sini dan bisa dipulihkan.",
+                            body = "Buku atau naskah yang dipindahkan ke sampah akan muncul di sini dan bisa dipulihkan.",
                             actionLabel = "Kembali",
                             onAction = onBack,
                         )
@@ -106,7 +117,7 @@ fun TrashScreen(
             } else {
                 item {
                     Text(
-                        "Naskah di sini tidak tampil di pustaka. Pemulihan mengembalikannya ke buku asal.",
+                        "Buku dan naskah di sini tidak tampil di pustaka. Pemulihan mengembalikannya seperti semula.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.muted,
                         modifier = Modifier.entrance(
@@ -121,13 +132,54 @@ fun TrashScreen(
                         ),
                     )
                 }
-                itemsIndexed(deleted, key = { _, chapter -> chapter.id }) { index, chapter ->
-                    val book = data.books.firstOrNull { it.id == chapter.bookId }
+                itemsIndexed(deletedBooks, key = { _, book -> "book-" + book.id }) { index, book ->
                     Column(
                         Modifier
                             .entrance(
                                 play = entrance,
                                 index = index + 1,
+                                from = EntranceFrom.TOP,
+                                distance = 14.dp,
+                                staggerMillis = 12,
+                                maxIndex = 3,
+                                springDamping = 0.8f,
+                                springStiffness = Spring.StiffnessMedium,
+                            )
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(colors.surface)
+                            .padding(15.dp)
+                    ) {
+                        Text(
+                            book.title.ifBlank { "Tanpa judul" },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val chapterCount = data.chapters.count { it.bookId == book.id }
+                        Text(
+                            "Buku · $chapterCount bab · ${Text.relative(book.deletedAt ?: book.updatedAt)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.muted,
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = { store.restoreBook(book.id) }) {
+                                Text("Pulihkan", color = colors.accent)
+                            }
+                            TextButton(onClick = { purgeBook = book }) {
+                                Text("Hapus permanen", color = colors.danger)
+                            }
+                        }
+                    }
+                }
+                itemsIndexed(deleted, key = { _, chapter -> "chapter-" + chapter.id }) { index, chapter ->
+                    val book = data.books.firstOrNull { it.id == chapter.bookId }
+                    Column(
+                        Modifier
+                            .entrance(
+                                play = entrance,
+                                index = index + 1 + deletedBooks.size,
                                 from = EntranceFrom.TOP,
                                 distance = 14.dp,
                                 staggerMillis = 12,
@@ -177,7 +229,7 @@ fun TrashScreen(
     if (confirmEmpty) {
         ConfirmDialog(
             title = "Kosongkan sampah?",
-            message = "${deleted.size} naskah dan riwayatnya akan dihapus permanen. Ini tidak bisa dibatalkan.",
+            message = "$totalDeleted item (buku dan naskah) beserta riwayatnya akan dihapus permanen. Ini tidak bisa dibatalkan.",
             confirmLabel = "Kosongkan",
             destructive = true,
             onDismiss = { confirmEmpty = false },
@@ -198,6 +250,20 @@ fun TrashScreen(
             onConfirm = {
                 store.purgeChapter(chapter.id)
                 purge = null
+            },
+        )
+    }
+
+    purgeBook?.let { book ->
+        ConfirmDialog(
+            title = "Hapus permanen?",
+            message = "Buku “${book.title.ifBlank { "Tanpa judul" }}” beserta semua bab dan riwayatnya akan hilang selamanya. Ini tidak bisa dibatalkan.",
+            confirmLabel = "Hapus permanen",
+            destructive = true,
+            onDismiss = { purgeBook = null },
+            onConfirm = {
+                store.purgeBook(book.id)
+                purgeBook = null
             },
         )
     }

@@ -9,7 +9,9 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -199,6 +201,7 @@ internal fun ResumeCard(book: Book, chapterTitle: String, updated: String, onCli
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun BookRow(
     book: Book,
@@ -220,13 +223,19 @@ internal fun BookRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(colors.surface)
-            .clickable(onClick = onClick)
             .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BookCover(book, Modifier.width(46.dp).height(62.dp))
-        Spacer(Modifier.width(13.dp))
-        Column(Modifier.weight(1f)) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .combinedClickable(onClick = onClick, onLongClick = { menu = true })
+                .padding(end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BookCover(book, Modifier.width(46.dp).height(62.dp))
+            Spacer(Modifier.width(13.dp))
+            Column(Modifier.weight(1f)) {
             Text(
                 book.title,
                 style = MaterialTheme.typography.titleMedium,
@@ -248,11 +257,12 @@ internal fun BookRow(
                 }
             }
             Spacer(Modifier.height(5.dp))
-            Text(
-                "$chapterCount bab · $wordCount kata",
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.muted,
-            )
+                Text(
+                    "$chapterCount bab · $wordCount kata",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.muted,
+                )
+            }
         }
         Box {
             IconButton(onClick = { menu = true }) {

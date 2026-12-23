@@ -138,6 +138,7 @@ function appData(chapters: Chapter[]): AppData {
         volumes: [],
         createdAt: 1,
         updatedAt: 1,
+        deletedAt: null,
       },
     ],
     chapters,
@@ -545,6 +546,7 @@ describe("sinkronisasi Drive", () => {
           volumes: [],
           createdAt: 1,
           updatedAt: 1,
+          deletedAt: null,
         },
       ],
     };
@@ -596,6 +598,7 @@ describe("sinkronisasi Drive", () => {
           volumes: [],
           createdAt: 1,
           updatedAt: 1,
+          deletedAt: null,
         },
       ],
     };

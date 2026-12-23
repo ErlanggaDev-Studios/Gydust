@@ -68,11 +68,13 @@ fun LibraryScreen(
     var cropTarget by remember { mutableStateOf<Book?>(null) }
     var cropBytes by remember { mutableStateOf<ByteArray?>(null) }
 
+    val activeBooks = data.books.filter { it.deletedAt == null }
+    val activeBookIds = activeBooks.map { it.id }.toSet()
     val lastChapter = data.settings.lastDocId?.let { id ->
-        data.chapters.firstOrNull { it.id == id && it.deletedAt == null }
+        data.chapters.firstOrNull { it.id == id && it.deletedAt == null && it.bookId in activeBookIds }
     }
     val lastBook = lastChapter?.let { chapter ->
-        data.books.firstOrNull { it.id == chapter.bookId }
+        activeBooks.firstOrNull { it.id == chapter.bookId }
     }
 
     val context = LocalContext.current
@@ -256,7 +258,7 @@ fun LibraryScreen(
 
     if (showCreate || editing != null) {
         // Ejaan pertama yang tersimpan dipakai sebagai ejaan resmi tag.
-        val knownTags = data.books
+        val knownTags = activeBooks
             .flatMap { it.tags }
             .distinctBy { it.lowercase() }
             .take(12)
@@ -314,16 +316,15 @@ fun LibraryScreen(
     deleting?.let { book ->
         ConfirmDialog(
             title = "Hapus “${book.title}”?",
-            message = "Seluruh bab dan riwayat di dalam buku ini akan dihapus permanen dari perangkat. Tindakan ini tidak bisa dibatalkan.",
+            message = "Buku beserta bab dan riwayatnya akan dipindahkan ke Sampah. Kamu bisa memulihkannya nanti.",
             confirmLabel = "Hapus buku",
             destructive = true,
             onDismiss = { deleting = null },
             onConfirm = {
-                val backup = store.state.value
                 store.deleteBook(book.id)
                 deleting = null
-                undoMessage = "Buku “${book.title}” dihapus."
-                pendingUndo = { store.restoreBookSnapshot(backup) }
+                undoMessage = "Buku “${book.title}” dipindahkan ke Sampah."
+                pendingUndo = { store.restoreBook(book.id) }
             },
         )
     }

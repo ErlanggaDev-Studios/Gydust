@@ -41,7 +41,7 @@ fun BookScreen(
 ) {
     val data by store.state.collectAsStateWithLifecycle()
     val colors = LocalGydustColors.current
-    val book = data.books.firstOrNull { it.id == bookId }
+    val book = data.books.firstOrNull { it.id == bookId && it.deletedAt == null }
     var showAddChapter by remember { mutableStateOf(false) }
     var showAddVolume by remember { mutableStateOf(false) }
     var deleteBook by remember { mutableStateOf(false) }
@@ -198,16 +198,15 @@ fun BookScreen(
     if (deleteBook) {
         ConfirmDialog(
             title = "Hapus “${book.title}”?",
-            message = "Seluruh bab dan riwayat di buku ini akan hilang permanen dari perangkat.",
+            message = "Buku beserta bab dan riwayatnya akan dipindahkan ke Sampah. Kamu bisa memulihkannya nanti.",
             confirmLabel = "Hapus buku",
             destructive = true,
             onDismiss = { deleteBook = false },
             onConfirm = {
-                val backup = store.state.value
                 store.deleteBook(book.id)
                 deleteBook = false
-                undoMessage = "Buku “${book.title}” dihapus."
-                pendingUndo = { store.restoreBookSnapshot(backup) }
+                undoMessage = "Buku “${book.title}” dipindahkan ke Sampah."
+                pendingUndo = { store.restoreBook(book.id) }
                 onBack()
             },
         )
@@ -258,7 +257,7 @@ fun BookScreen(
 
     moveToBook?.let { chapter ->
         MoveToBookDialog(
-            books = data.books,
+            books = data.books.filter { it.deletedAt == null },
             currentBookId = book.id,
             onDismiss = { moveToBook = null },
             onSubmit = { bookId, volumeId ->

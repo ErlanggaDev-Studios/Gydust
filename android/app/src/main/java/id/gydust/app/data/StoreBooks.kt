@@ -85,18 +85,61 @@ internal class StoreBooks(private val store: GydustStore) {
         CoverFiles.delete(store.appContext, id, CoverFiles.sourceName(previous))
     }
 
+    /** Pindahkan buku beserta bab dan riwayatnya ke Sampah (hapus lunak). */
     fun deleteBook(id: String) {
-        CoverFiles.deleteAll(store.appContext, id)
         val stamp = store.now()
         val chapterIds = store.currentData().chapters.filter { it.bookId == id }.map { it.id }.toSet()
         store.update { data ->
+            if (data.books.none { it.id == id }) return@update data
+            data.copy(
+                books = data.books.map {
+                    if (it.id == id) it.copy(deletedAt = stamp) else it
+                },
+                tombstones = data.tombstones.fresh(stamp).filterNot {
+                    (it.kind == "book" && it.id == id) || (it.kind == "chapter" && it.id in chapterIds)
+                },
+                settings = data.settings.copy(
+                    lastDocId = data.settings.lastDocId?.takeIf { it !in chapterIds }
+                ),
+            )
+        }
+    }
+
+    /** Pulihkan buku dari Sampah; cap waktu baru membuatnya menang atas tombstone lama. */
+    fun restoreBook(id: String) {
+        val stamp = store.now()
+        store.update { data ->
+            if (data.books.none { it.id == id && it.deletedAt != null }) return@update data
+            val chapterIds = data.chapters.filter { it.bookId == id }.map { it.id }.toSet()
+            data.copy(
+                books = data.books.map {
+                    if (it.id == id) it.copy(deletedAt = null, updatedAt = stamp) else it
+                },
+                tombstones = data.tombstones.filterNot {
+                    (it.kind == "book" && it.id == id) || (it.kind == "chapter" && it.id in chapterIds)
+                },
+            )
+        }
+    }
+
+    /** Hapus permanen buku, bab, dan riwayatnya dari Sampah. */
+    fun purgeBook(id: String) {
+        val current = store.currentData()
+        if (current.books.none { it.id == id }) return
+        val stamp = store.now()
+        val chapterIds = current.chapters.filter { it.bookId == id }.map { it.id }.toSet()
+        CoverFiles.deleteAll(store.appContext, id)
+        store.update { data ->
+            val cleaned = data.tombstones.fresh(stamp).filterNot {
+                (it.kind == "book" && it.id == id) || (it.kind == "chapter" && it.id in chapterIds)
+            }
             data.copy(
                 books = data.books.filterNot { it.id == id },
                 chapters = data.chapters.filterNot { it.bookId == id },
                 snapshots = data.snapshots.filterNot { it.chapterId in chapterIds },
-                // Tombstone buku cukup: semua bab di dalamnya ikut terhapus di perangkat lain.
-                tombstones = data.tombstones.fresh(stamp).filterNot { it.id == id && it.kind == "book" } +
-                    Tombstone(id = id, kind = "book", deletedAt = stamp),
+                tombstones = chapterIds.fold(cleaned) { list, chapterId ->
+                    list.put(chapterId, "chapter", stamp, stamp)
+                }.put(id, "book", stamp, stamp),
                 settings = data.settings.copy(
                     lastDocId = data.settings.lastDocId?.takeIf { it !in chapterIds }
                 ),

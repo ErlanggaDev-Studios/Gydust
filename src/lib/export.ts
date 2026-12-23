@@ -97,6 +97,7 @@ export function documentForChapter(data: AppData, book: Book, chapter: Chapter):
 export function documentForLibrary(data: AppData): ExportDocument {
   const sections: ExportSection[] = [];
   for (const book of data.books) {
+    if (book.deletedAt !== null) continue;
     for (const chapter of orderedChapters(data, book)) {
       sections.push({
         title: `${book.title} — ${chapter.title}`,

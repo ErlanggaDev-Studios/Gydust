@@ -11,6 +11,7 @@ internal class StoreChapters(private val store: GydustStore) {
         val stamp = store.now()
         val id = UUID.randomUUID().toString()
         store.update { data ->
+            if (data.books.none { it.id == bookId && it.deletedAt == null }) return@update data
             val order = (data.chapters.filter { it.bookId == bookId }.maxOfOrNull { it.order } ?: -1) + 1
             data.copy(
                 chapters = data.chapters + Chapter(
@@ -100,6 +101,7 @@ internal class StoreChapters(private val store: GydustStore) {
     /** Pindah bab ke buku lain, ke urutan paling akhir di buku itu. */
     fun moveChapterToBook(id: String, bookId: String, volumeId: String?) {
         val chapter = store.chapterOf(store.currentData(), id) ?: return
+        if (store.book(bookId) == null) return
         if (chapter.bookId == bookId) {
             moveChapter(id, volumeId)
             return
@@ -119,20 +121,37 @@ internal class StoreChapters(private val store: GydustStore) {
         }
     }
 
-    /** Hapus permanen semua naskah di sampah beserta riwayatnya. */
+    /** Hapus permanen semua buku dan naskah di sampah beserta riwayatnya. */
     fun emptyTrash() {
         val stamp = store.now()
-        val deletedIds = store.currentData().chapters.filter { it.deletedAt != null }.map { it.id }.toSet()
-        if (deletedIds.isEmpty()) return
+        val current = store.currentData()
+        val deletedBooks = current.books.filter { it.deletedAt != null }
+        val deletedBookIds = deletedBooks.map { it.id }.toSet()
+        val deletedChapters = current.chapters.filter {
+            it.deletedAt != null || it.bookId in deletedBookIds
+        }
+        val deletedChapterIds = deletedChapters.map { it.id }.toSet()
+        if (deletedBooks.isEmpty() && deletedChapters.isEmpty()) return
+        deletedBooks.forEach { CoverFiles.deleteAll(store.appContext, it.id) }
         store.update { data ->
+            val remainingBooks = data.books.filterNot { it.id in deletedBookIds }
+            val remainingChapters = data.chapters.filterNot { it.id in deletedChapterIds }
+            val cleaned = data.tombstones.fresh(stamp).filterNot {
+                (it.kind == "book" && it.id in deletedBookIds) ||
+                    (it.kind == "chapter" && it.id in deletedChapterIds)
+            }
+            val withChapters = deletedChapterIds.fold(cleaned) { list, id ->
+                list.put(id, "chapter", stamp, stamp)
+            }
             data.copy(
-                chapters = data.chapters.filterNot { it.id in deletedIds },
-                snapshots = data.snapshots.filterNot { it.chapterId in deletedIds },
-                tombstones = deletedIds.fold(data.tombstones.fresh(stamp)) { list, id ->
-                    list.put(id, "chapter", stamp, stamp)
+                books = remainingBooks,
+                chapters = remainingChapters,
+                snapshots = data.snapshots.filterNot { it.chapterId in deletedChapterIds },
+                tombstones = deletedBookIds.fold(withChapters) { list, id ->
+                    list.put(id, "book", stamp, stamp)
                 },
                 settings = data.settings.copy(
-                    lastDocId = data.settings.lastDocId?.takeIf { it !in deletedIds }
+                    lastDocId = data.settings.lastDocId?.takeIf { it !in deletedChapterIds }
                 ),
             )
         }

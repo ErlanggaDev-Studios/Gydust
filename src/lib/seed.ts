@@ -22,6 +22,7 @@ export function seedData(now = Date.now()): AppData {
       volumes: [],
       createdAt: at(9),
       updatedAt: at(1),
+      deletedAt: null,
     },
     {
       id: hujan,
@@ -36,6 +37,7 @@ export function seedData(now = Date.now()): AppData {
       ],
       createdAt: at(6),
       updatedAt: at(1),
+      deletedAt: null,
     },
   ];
 

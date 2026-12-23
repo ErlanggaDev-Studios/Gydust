@@ -56,6 +56,7 @@ internal fun LibraryList(
     onDeleteBook: (Book) -> Unit,
 ) {
     val colors = LocalGydustColors.current
+    val books = data.books.filter { it.deletedAt == null }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
@@ -129,12 +130,12 @@ internal fun LibraryList(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Rak buku", style = MaterialTheme.typography.headlineSmall, color = colors.ink)
-                    Text("${data.books.size} buku", style = MaterialTheme.typography.labelSmall, color = colors.muted)
+                    Text("${books.size} buku", style = MaterialTheme.typography.labelSmall, color = colors.muted)
                 }
             }
         }
 
-        if (data.books.isEmpty()) {
+        if (books.isEmpty()) {
             item {
                 Box(
                     Modifier.entrance(
@@ -157,7 +158,7 @@ internal fun LibraryList(
                 }
             }
         } else {
-            itemsIndexed(data.books, key = { _, book -> book.id }) { index, book ->
+            itemsIndexed(books, key = { _, book -> book.id }) { index, book ->
                 val chapters = data.chapters.filter { it.bookId == book.id && it.deletedAt == null }
                 Box(
                     Modifier.entrance(
@@ -193,7 +194,7 @@ internal fun LibraryList(
                 Modifier
                     .entrance(
                         play = entrance,
-                        index = data.books.size + 3,
+                        index = books.size + 3,
                         from = EntranceFrom.BOTTOM,
                         distance = 10.dp,
                         durationMillis = 220,
