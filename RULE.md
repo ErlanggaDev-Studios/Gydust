@@ -162,5 +162,5 @@ Logika sama di `src/lib/backup.ts` (`mergeDataWithConflicts`) dan
 
 - `versionCode` dan `versionName` di `android/app/build.gradle.kts` naik bersama.
 - Nomor yang sama dipakai di `package.json`, `src/screens/Settings.tsx`,
-  `android/app/src/main/java/id/libratamentum/app/ui/screens/SettingsScreen.kt`,
+  `android/app/src/main/java/id/gydust/app/ui/screens/SettingsScreen.kt`,
   dan nama berkas artefak di `.github/workflows/android.yml`.

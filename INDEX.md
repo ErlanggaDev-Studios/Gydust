@@ -7,42 +7,42 @@ kode atau pemindahan file **wajib** memperbarui peta ini (lihat `RULE.md`).
 
 | Mau ubah apa | File | Fungsi / simbol utama |
 |---|---|---|
-| State aplikasi, muat/simpan JSON, migrasi skema | `android/app/src/main/java/id/libratamentum/app/data/LibratamentumStore.kt` | `LibratamentumStore`, `load`, `saveNow`, `update`, `migrate`, `flush` |
-| Operasi buku, sampul, bagian/volume | `android/app/src/main/java/id/libratamentum/app/data/StoreBooks.kt` | `StoreBooks.createBook`, `updateBook`, `setBookCover`, `addVolume`, `renameVolume`, `deleteVolume`, `restoreBookSnapshot` |
-| Operasi bab: buat, ubah, pindah, urut, duplikat, sampah | `android/app/src/main/java/id/libratamentum/app/data/StoreChapters.kt` | `StoreChapters.createChapter`, `updateChapterBody`, `moveChapter`, `reorderChapters`, `duplicateChapter`, `deleteChapter`, `restoreChapter`, `openChapter` |
-| Snapshot, pulihkan versi, ganti teks massal | `android/app/src/main/java/id/libratamentum/app/data/StoreSnapshots.kt` | `StoreSnapshots.snapshotIfChanged`, `manualSnapshot`, `restoreSnapshot`, `replaceAll`, `undoReplace` |
-| Profil penulis, setelan, frasa cepat, nama penulis | `android/app/src/main/java/id/libratamentum/app/data/StoreSettings.kt` | `StoreSettings.updateProfile`, `updateSettings`, `addPhrase`, `removePhrase`, `authorFor` |
-| Statistik kata harian | `android/app/src/main/java/id/libratamentum/app/data/StoreStats.kt` | `StoreStats.addWords` |
-| Cadangan JSON, cadangan otomatis, sinkronisasi, reset | `android/app/src/main/java/id/libratamentum/app/data/StoreBackup.kt` | `StoreBackup.exportJson`, `importJson`, `backupNow`, `backupFresh`, `applySyncJson`, `resetAll` |
-| Layar buku dan state-nya | `android/app/src/main/java/id/libratamentum/app/ui/screens/BookScreen.kt` | `BookScreen` |
-| Isi daftar buku (header, bagian, bab) | `android/app/src/main/java/id/libratamentum/app/ui/screens/BookContent.kt` | `BookContent` |
-| Bilah atas dan menu buku | `android/app/src/main/java/id/libratamentum/app/ui/screens/BookTopBar.kt` | `BookTopBar` |
-| Header bagian dan baris bab | `android/app/src/main/java/id/libratamentum/app/ui/screens/BookSections.kt` | `StructureEntry`, `structureEntries`, `SectionHeader`, `ChapterRow`, `SecondaryAddButton` |
-| Dialog bab/bagian buku | `android/app/src/main/java/id/libratamentum/app/ui/screens/BookChapterDialogs.kt` | `AddChapterDialog`, `AuthorDialog`, `AddVolumeDialog`, `RenameVolumeDialog` |
-| Dialog pindah bab/buku | `android/app/src/main/java/id/libratamentum/app/ui/screens/BookMoveDialogs.kt` | `MoveChapterDialog`, `MoveToBookDialog` |
-| Layar pustaka dan state-nya | `android/app/src/main/java/id/libratamentum/app/ui/screens/LibraryScreen.kt` | `LibraryScreen` |
-| Daftar pustaka dan footer | `android/app/src/main/java/id/libratamentum/app/ui/screens/LibraryList.kt` | `LibraryList` |
-| Kartu pengingat cadangan, lanjutkan, baris buku | `android/app/src/main/java/id/libratamentum/app/ui/screens/LibraryCards.kt` | `BackupReminderCard`, `ResumeCard`, `BookRow` |
-| Dialog buku baru/ubah dan sampul | `android/app/src/main/java/id/libratamentum/app/ui/screens/LibraryBookDialog.kt` | `BookEditorDialog`, `CoverPickRow`, `decodeCover`, `parseTags` |
-| Layar setelan dan state-nya | `android/app/src/main/java/id/libratamentum/app/ui/screens/SettingsScreen.kt` | `SettingsScreen` |
-| Bagian profil penulis | `android/app/src/main/java/id/libratamentum/app/ui/screens/SettingsProfileSection.kt` | `settingsProfileSection` |
-| Bagian tampilan dan frasa cepat | `android/app/src/main/java/id/libratamentum/app/ui/screens/SettingsAppearanceSection.kt` | `settingsAppearanceSection` |
-| Bagian huruf ekspor | `android/app/src/main/java/id/libratamentum/app/ui/screens/SettingsFontSection.kt` | `settingsFontSection` |
-| Bagian data, cadangan, sampah | `android/app/src/main/java/id/libratamentum/app/ui/screens/SettingsDataSection.kt` | `settingsDataSection` |
-| Bagian sinkronisasi, folder ekspor, zona bahaya, tentang | `android/app/src/main/java/id/libratamentum/app/ui/screens/SettingsMoreSection.kt` | `settingsMoreSection` |
-| Komponen kecil setelan | `android/app/src/main/java/id/libratamentum/app/ui/screens/SettingsComponents.kt` | `SettingCard`, `SettingSlider`, `SettingSwitch`, `SettingsSectionLabel`, `LinkRow`, `filterChipColors` |
-| Animasi masuk dan scroll-reveal Android | `android/app/src/main/java/id/libratamentum/app/ui/components/Motion.kt` | `Modifier.entrance`, `entranceAlpha`, `revealExitAlpha`, `isRevealVisible`, `rememberEntranceGate`, `rememberMotionEnabled` |
-| Lembar ekspor dan state-nya | `android/app/src/main/java/id/libratamentum/app/ui/components/ExportSheet.kt` | `ExportSheet` |
-| Langkah pilih format ekspor | `android/app/src/main/java/id/libratamentum/app/ui/components/ExportFormatStep.kt` | `ExportFormatStep`, `ExportRow`, `ExportFormat.icon`, `LibratamentumColors.toExportTheme` |
-| Langkah pilih huruf ekspor | `android/app/src/main/java/id/libratamentum/app/ui/components/ExportFontStep.kt` | `FontStep`, `FontRow` |
-| Dialog bantuan/tip ekspor | `android/app/src/main/java/id/libratamentum/app/ui/components/ExportDialogs.kt` | `ExportTipDialog`, `HelpDialog` |
-| Bilah atas dan tombol ikon | `android/app/src/main/java/id/libratamentum/app/ui/components/TopBar.kt` | `LibratamentumTopBar`, `IconAction` |
-| Tombol utama/sekunder/berbahaya | `android/app/src/main/java/id/libratamentum/app/ui/components/Buttons.kt` | `PrimaryButton`, `SecondaryButton`, `DangerButton`, `DONE_MILLIS` |
-| Kolom teks | `android/app/src/main/java/id/libratamentum/app/ui/components/TextFields.kt` | `LibratamentumTextField` |
-| Penghitung angka dan teks berganti | `android/app/src/main/java/id/libratamentum/app/ui/components/Counters.kt` | `AnimatedCount`, `SwapText` |
-| Sampul, tag, tombol bulat, label | `android/app/src/main/java/id/libratamentum/app/ui/components/Covers.kt` | `BookCover`, `CoverArt`, `TagPill`, `RoundAction`, `Dot`, `RowLabel` |
-| Snackbar urungkan, getaran, panel kosong | `android/app/src/main/java/id/libratamentum/app/ui/components/Feedback.kt` | `UndoSnackbar`, `ShakeBox`, `EmptyPanel` |
-| Dialog konfirmasi | `android/app/src/main/java/id/libratamentum/app/ui/components/Dialogs.kt` | `ConfirmDialog`, `TypeToConfirmDialog` |
+| State aplikasi, muat/simpan JSON, migrasi skema | `android/app/src/main/java/id/gydust/app/data/LibratamentumStore.kt` | `LibratamentumStore`, `load`, `saveNow`, `update`, `migrate`, `flush` |
+| Operasi buku, sampul, bagian/volume | `android/app/src/main/java/id/gydust/app/data/StoreBooks.kt` | `StoreBooks.createBook`, `updateBook`, `setBookCover`, `addVolume`, `renameVolume`, `deleteVolume`, `restoreBookSnapshot` |
+| Operasi bab: buat, ubah, pindah, urut, duplikat, sampah | `android/app/src/main/java/id/gydust/app/data/StoreChapters.kt` | `StoreChapters.createChapter`, `updateChapterBody`, `moveChapter`, `reorderChapters`, `duplicateChapter`, `deleteChapter`, `restoreChapter`, `openChapter` |
+| Snapshot, pulihkan versi, ganti teks massal | `android/app/src/main/java/id/gydust/app/data/StoreSnapshots.kt` | `StoreSnapshots.snapshotIfChanged`, `manualSnapshot`, `restoreSnapshot`, `replaceAll`, `undoReplace` |
+| Profil penulis, setelan, frasa cepat, nama penulis | `android/app/src/main/java/id/gydust/app/data/StoreSettings.kt` | `StoreSettings.updateProfile`, `updateSettings`, `addPhrase`, `removePhrase`, `authorFor` |
+| Statistik kata harian | `android/app/src/main/java/id/gydust/app/data/StoreStats.kt` | `StoreStats.addWords` |
+| Cadangan JSON, cadangan otomatis, sinkronisasi, reset | `android/app/src/main/java/id/gydust/app/data/StoreBackup.kt` | `StoreBackup.exportJson`, `importJson`, `backupNow`, `backupFresh`, `applySyncJson`, `resetAll` |
+| Layar buku dan state-nya | `android/app/src/main/java/id/gydust/app/ui/screens/BookScreen.kt` | `BookScreen` |
+| Isi daftar buku (header, bagian, bab) | `android/app/src/main/java/id/gydust/app/ui/screens/BookContent.kt` | `BookContent` |
+| Bilah atas dan menu buku | `android/app/src/main/java/id/gydust/app/ui/screens/BookTopBar.kt` | `BookTopBar` |
+| Header bagian dan baris bab | `android/app/src/main/java/id/gydust/app/ui/screens/BookSections.kt` | `StructureEntry`, `structureEntries`, `SectionHeader`, `ChapterRow`, `SecondaryAddButton` |
+| Dialog bab/bagian buku | `android/app/src/main/java/id/gydust/app/ui/screens/BookChapterDialogs.kt` | `AddChapterDialog`, `AuthorDialog`, `AddVolumeDialog`, `RenameVolumeDialog` |
+| Dialog pindah bab/buku | `android/app/src/main/java/id/gydust/app/ui/screens/BookMoveDialogs.kt` | `MoveChapterDialog`, `MoveToBookDialog` |
+| Layar pustaka dan state-nya | `android/app/src/main/java/id/gydust/app/ui/screens/LibraryScreen.kt` | `LibraryScreen` |
+| Daftar pustaka dan footer | `android/app/src/main/java/id/gydust/app/ui/screens/LibraryList.kt` | `LibraryList` |
+| Kartu pengingat cadangan, lanjutkan, baris buku | `android/app/src/main/java/id/gydust/app/ui/screens/LibraryCards.kt` | `BackupReminderCard`, `ResumeCard`, `BookRow` |
+| Dialog buku baru/ubah dan sampul | `android/app/src/main/java/id/gydust/app/ui/screens/LibraryBookDialog.kt` | `BookEditorDialog`, `CoverPickRow`, `decodeCover`, `parseTags` |
+| Layar setelan dan state-nya | `android/app/src/main/java/id/gydust/app/ui/screens/SettingsScreen.kt` | `SettingsScreen` |
+| Bagian profil penulis | `android/app/src/main/java/id/gydust/app/ui/screens/SettingsProfileSection.kt` | `settingsProfileSection` |
+| Bagian tampilan dan frasa cepat | `android/app/src/main/java/id/gydust/app/ui/screens/SettingsAppearanceSection.kt` | `settingsAppearanceSection` |
+| Bagian huruf ekspor | `android/app/src/main/java/id/gydust/app/ui/screens/SettingsFontSection.kt` | `settingsFontSection` |
+| Bagian data, cadangan, sampah | `android/app/src/main/java/id/gydust/app/ui/screens/SettingsDataSection.kt` | `settingsDataSection` |
+| Bagian sinkronisasi, folder ekspor, zona bahaya, tentang | `android/app/src/main/java/id/gydust/app/ui/screens/SettingsMoreSection.kt` | `settingsMoreSection` |
+| Komponen kecil setelan | `android/app/src/main/java/id/gydust/app/ui/screens/SettingsComponents.kt` | `SettingCard`, `SettingSlider`, `SettingSwitch`, `SettingsSectionLabel`, `LinkRow`, `filterChipColors` |
+| Animasi masuk dan scroll-reveal Android | `android/app/src/main/java/id/gydust/app/ui/components/Motion.kt` | `Modifier.entrance`, `entranceAlpha`, `revealExitAlpha`, `isRevealVisible`, `rememberEntranceGate`, `rememberMotionEnabled` |
+| Lembar ekspor dan state-nya | `android/app/src/main/java/id/gydust/app/ui/components/ExportSheet.kt` | `ExportSheet` |
+| Langkah pilih format ekspor | `android/app/src/main/java/id/gydust/app/ui/components/ExportFormatStep.kt` | `ExportFormatStep`, `ExportRow`, `ExportFormat.icon`, `LibratamentumColors.toExportTheme` |
+| Langkah pilih huruf ekspor | `android/app/src/main/java/id/gydust/app/ui/components/ExportFontStep.kt` | `FontStep`, `FontRow` |
+| Dialog bantuan/tip ekspor | `android/app/src/main/java/id/gydust/app/ui/components/ExportDialogs.kt` | `ExportTipDialog`, `HelpDialog` |
+| Bilah atas dan tombol ikon | `android/app/src/main/java/id/gydust/app/ui/components/TopBar.kt` | `LibratamentumTopBar`, `IconAction` |
+| Tombol utama/sekunder/berbahaya | `android/app/src/main/java/id/gydust/app/ui/components/Buttons.kt` | `PrimaryButton`, `SecondaryButton`, `DangerButton`, `DONE_MILLIS` |
+| Kolom teks | `android/app/src/main/java/id/gydust/app/ui/components/TextFields.kt` | `LibratamentumTextField` |
+| Penghitung angka dan teks berganti | `android/app/src/main/java/id/gydust/app/ui/components/Counters.kt` | `AnimatedCount`, `SwapText` |
+| Sampul, tag, tombol bulat, label | `android/app/src/main/java/id/gydust/app/ui/components/Covers.kt` | `BookCover`, `CoverArt`, `TagPill`, `RoundAction`, `Dot`, `RowLabel` |
+| Snackbar urungkan, getaran, panel kosong | `android/app/src/main/java/id/gydust/app/ui/components/Feedback.kt` | `UndoSnackbar`, `ShakeBox`, `EmptyPanel` |
+| Dialog konfirmasi | `android/app/src/main/java/id/gydust/app/ui/components/Dialogs.kt` | `ConfirmDialog`, `TypeToConfirmDialog` |
 
 ## Lokasi lama → baru
 
@@ -100,12 +100,12 @@ kode atau pemindahan file **wajib** memperbarui peta ini (lihat `RULE.md`).
 
 | File | Ringkasan dan batas |
 |---|---|
-| `android/app/src/main/java/id/libratamentum/app/ui/components/Motion.kt` | `entrance()` tidak lagi menyembunyikan item saat posisi belum diketahui atau deteksi viewport gagal; alpha aman 1 lewat `entranceAlpha`, visibilitas dihitung dari `boundsInWindow` + tinggi jendela, pudar keluar baru nol setelah item melewati atas penuh (`revealExitAlpha`); animasi dilanjutkan bila terputus; batas: hanya gerak, tidak mengubah konten. |
-| `android/app/src/test/java/id/libratamentum/app/ui/components/MotionVisibilityTest.kt` | Test unit alpha/visibilitas: posisi belum diketahui, animasi mati, pudar keluar, viewport kosong, daftar pendek; batas: logika murni `Motion.kt`. |
+| `android/app/src/main/java/id/gydust/app/ui/components/Motion.kt` | `entrance()` tidak lagi menyembunyikan item saat posisi belum diketahui atau deteksi viewport gagal; alpha aman 1 lewat `entranceAlpha`, visibilitas dihitung dari `boundsInWindow` + tinggi jendela, pudar keluar baru nol setelah item melewati atas penuh (`revealExitAlpha`); animasi dilanjutkan bila terputus; batas: hanya gerak, tidak mengubah konten. |
+| `android/app/src/test/java/id/gydust/app/ui/components/MotionVisibilityTest.kt` | Test unit alpha/visibilitas: posisi belum diketahui, animasi mati, pudar keluar, viewport kosong, daftar pendek; batas: logika murni `Motion.kt`. |
 | `src/styles/app.css` | Konten `.enter` terlihat secara bawaan; animasi masuk hanya lewat `.is-in` setelah IntersectionObserver menandai item, sehingga tidak ada konten tersembunyi bila observer belum jalan/tidak didukung; batas: hanya gaya gerak. |
 | `src/lib/motion.ts` | Dokumentasi perilaku aman `useScrollReveal` tanpa `reveal-ready` yang menyembunyikan konten; batas: hanya gerak. |
 | `android/app/build.gradle.kts` | `versionCode` 14 dan `versionName` "1.4.4"; batas: hanya konfigurasi build. |
-| `android/app/src/main/java/id/libratamentum/app/ui/screens/SettingsScreen.kt`, `SettingsMoreSection.kt` | Konstanta `LIBRATAMENTUM_VERSION = "1.4.4"` di `SettingsScreen.kt`; teks kartu Tentang memakai konstanta itu; batas: hanya versi tampilan. |
+| `android/app/src/main/java/id/gydust/app/ui/screens/SettingsScreen.kt`, `SettingsMoreSection.kt` | Konstanta `LIBRATAMENTUM_VERSION = "1.4.4"` di `SettingsScreen.kt`; teks kartu Tentang memakai konstanta itu; batas: hanya versi tampilan. |
 | `src/screens/Settings.tsx`, `src/components/Shell.tsx` | Teks versi menjadi 1.4.4; batas: hanya teks tampilan. |
 | `package.json`, `package-lock.json`, `.github/workflows/android.yml` | Versi 1.4.4 dan nama arsip sumber `libratamentum-1.4.4-source.zip`; batas: metadata rilis. |
 
@@ -113,8 +113,8 @@ kode atau pemindahan file **wajib** memperbarui peta ini (lihat `RULE.md`).
 
 | File | Ringkasan dan batas |
 |---|---|
-| `android/app/src/main/java/id/libratamentum/app/ui/components/Motion.kt` | Token gerak baru (`LIBRATAMENTUM_ENTER_MIN_MILLIS`–`LIBRATAMENTUM_ENTER_MAX_MILLIS` 450–600 ms, `LIBRATAMENTUM_EXIT_MILLIS` 200 ms, `LIBRATAMENTUM_STAGGER_MILLIS` 28 ms, `LibratamentumEaseExit`); `entrance()` kini scroll-reveal (fade + naik saat masuk viewport, pudar bertahap saat keluar lewat atas, memakai `boundsInParent` + `graphicsLayer`, tanpa recomposition per frame, tetap menghormati `ANIMATOR_DURATION_SCALE=0`); `rememberEntranceGate`, `dialogEntrance`, `GrowFromBottom` memakai durasi lebih panjang; batas: hanya gerak, tidak mengubah konten. |
-| `android/app/src/main/java/id/libratamentum/app/ui/screens/SettingsMoreSection.kt` | Teks versi kartu Tentang menjadi "Libratamentum 1.4.3"; batas: hanya teks tampilan. |
+| `android/app/src/main/java/id/gydust/app/ui/components/Motion.kt` | Token gerak baru (`LIBRATAMENTUM_ENTER_MIN_MILLIS`–`LIBRATAMENTUM_ENTER_MAX_MILLIS` 450–600 ms, `LIBRATAMENTUM_EXIT_MILLIS` 200 ms, `LIBRATAMENTUM_STAGGER_MILLIS` 28 ms, `LibratamentumEaseExit`); `entrance()` kini scroll-reveal (fade + naik saat masuk viewport, pudar bertahap saat keluar lewat atas, memakai `boundsInParent` + `graphicsLayer`, tanpa recomposition per frame, tetap menghormati `ANIMATOR_DURATION_SCALE=0`); `rememberEntranceGate`, `dialogEntrance`, `GrowFromBottom` memakai durasi lebih panjang; batas: hanya gerak, tidak mengubah konten. |
+| `android/app/src/main/java/id/gydust/app/ui/screens/SettingsMoreSection.kt` | Teks versi kartu Tentang menjadi "Libratamentum 1.4.3"; batas: hanya teks tampilan. |
 | `android/app/build.gradle.kts` | `versionCode` 13 dan `versionName` "1.4.3"; batas: hanya konfigurasi build. |
 | `src/lib/motion.ts` | Token durasi masuk 450–600 ms, keluar 200 ms, stagger 28 ms; `entranceStyle` mengunci durasi; hook baru `useScrollReveal` memakai `IntersectionObserver` (fade + rise + stagger) dan listener scroll pasif rAF untuk pudar bertahap saat keluar lewat atas; menghormati `prefers-reduced-motion`; batas: hanya gerak, bukan tata letak. |
 | `src/App.tsx` | Memanggil `useScrollReveal(route.name)` agar semua elemen `.enter` di layar yang bisa digulir ikut scroll-reveal; batas: hanya orkestrasi gerak. |
@@ -128,7 +128,7 @@ kode atau pemindahan file **wajib** memperbarui peta ini (lihat `RULE.md`).
 | File | Ringkasan dan batas |
 |---|---|
 | `android/app/build.gradle.kts` | Naikkan `versionCode` ke 12 dan `versionName` ke "1.4.2"; batas: hanya konfigurasi build, bukan perilaku aplikasi. |
-| `android/app/src/main/java/id/libratamentum/app/ui/screens/SettingsMoreSection.kt` | Teks versi di kartu Tentang menjadi "Libratamentum 1.4.2"; batas: hanya teks tampilan, logika setelan tidak berubah. |
+| `android/app/src/main/java/id/gydust/app/ui/screens/SettingsMoreSection.kt` | Teks versi di kartu Tentang menjadi "Libratamentum 1.4.2"; batas: hanya teks tampilan, logika setelan tidak berubah. |
 | `.github/workflows/android.yml` | Nama arsip sumber menjadi `libratamentum-1.4.2-source.zip`; batas: hanya CI rilis, tidak memengaruhi aplikasi. |
 
 ## Peta web (`src/` dan aset) — Tahap 4
@@ -256,8 +256,8 @@ Web sekarang memakai model data skema 2 yang sama dengan Android 1.4.1+, disimpa
 | `android/.../MainActivity.kt` | Memasang `store.onLocalChange` dan memanggil `SyncManager.onForeground`/`onBackground`; batas: siklus hidup saja. |
 | `android/.../ui/screens/SyncScreen.kt` | Kartu utama Google Drive satu tombol (Masuk dengan Google, status Tersambung/Menyinkronkan, Sinkronkan sekarang, Masuk ulang, Putuskan akun), daftar konflik lokal dengan Tutup/Tutup semua, penyedia lama dilipat di "Pilihan lain (lanjutan)", Client ID dari `BuildConfig.GOOGLE_CLIENT_ID`; batas: UI, logika di SyncManager. |
 | `android/app/build.gradle.kts` | `versionCode` 15, `versionName` "1.5.0", `buildConfigField` `GOOGLE_CLIENT_ID` dari `libratamentum.googleClientId`/env `LIBRATAMENTUM_GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` dari `libratamentum.googleClientSecret`/env `LIBRATAMENTUM_GOOGLE_CLIENT_SECRET`; batas: konfigurasi build. |
-| `android/app/src/test/java/id/libratamentum/app/sync/SyncEngineTest.kt` | Baru. Test transport dan jam palsu: 412 diulang lalu berhasil, 412 tiga kali gagal, offline lalu online, 401 refresh token, fallback berkas per perangkat, revoke; batas: unit test JVM. |
-| `android/app/src/test/java/id/libratamentum/app/data/SyncDataTest.kt` | Baru. Test migrasi skema 2 -> 3, migrasi markdown skema 1, skema 3 tetap, ekspor tanpa token/Client ID/penanda terakhir; batas: unit test JVM. |
+| `android/app/src/test/java/id/gydust/app/sync/SyncEngineTest.kt` | Baru. Test transport dan jam palsu: 412 diulang lalu berhasil, 412 tiga kali gagal, offline lalu online, 401 refresh token, fallback berkas per perangkat, revoke; batas: unit test JVM. |
+| `android/app/src/test/java/id/gydust/app/data/SyncDataTest.kt` | Baru. Test migrasi skema 2 -> 3, migrasi markdown skema 1, skema 3 tetap, ekspor tanpa token/Client ID/penanda terakhir; batas: unit test JVM. |
 | `src/lib/syncEngine.ts`, `src/lib/store.tsx`, `src/screens/Sync.tsx`, `src/App.tsx`, `src/styles/app.css` | Daftar konflik lokal web (`libratamentum.konflik`), penyedia lama dalam `<details>`, error login `access_denied` ditangani, Google Drive tidak lewat jalur lama saat buka/tutup, gaya ringkasan lanjutan dan baris konflik; batas: web Google Drive saja. |
 | `src/lib/backup.ts` | `exportJson` ikut mengosongkan `clientId` selain token dan rahasia; batas: ekspor. |
 | `src/lib/backup.test.ts`, `src/lib/syncEngine.test.ts` | Baru. 22 test Vitest: merge per bab, konflik, tombstone, setelan portabel, ekspor tanpa token, PKCE tanpa secret, state OAuth salah, izin dibatalkan, putuskan akun revoke, CAS 412 diulang, offline lalu online, 401 refresh, polling berhenti saat tab tersembunyi; batas: test unit. |
@@ -269,7 +269,7 @@ Web sekarang memakai model data skema 2 yang sama dengan Android 1.4.1+, disimpa
 
 | File | Ringkasan dan batas |
 |---|---|
-| `android/gradle.properties` | `libratamentum.googleClientId` diisi Client ID OAuth client Desktop app (`1009059076571-e0cqu8kp5m7mth8fkv0fiohugltajtjt.apps.googleusercontent.com`); batas: konfigurasi build, bukan Client ID web. |
+| `android/gradle.properties` | `libratamentum.googleClientId` diisi Client ID OAuth client Desktop app (`555058152873-iq5o4alpi2hrlalfusddve3p85mghqnv.apps.googleusercontent.com`); batas: konfigurasi build, bukan Client ID web. |
 | `android/app/build.gradle.kts` | Helper `configValue`/`buildConfigString`; `BuildConfig.GOOGLE_CLIENT_SECRET` dari `libratamentum.googleClientSecret` atau env `LIBRATAMENTUM_GOOGLE_CLIENT_SECRET`; batas: konfigurasi build. |
 | `android/.../sync/SyncManager.kt` | `connectGoogle`, refresh di `engineFor`, dan `test` meneruskan `BuildConfig.GOOGLE_CLIENT_SECRET` ke `OAuth.exchange`/`OAuth.refresh`; batas: hanya alur Google Android. |
 | `.github/workflows/android.yml` | Meneruskan secret `LIBRATAMENTUM_GOOGLE_CLIENT_ID` dan `LIBRATAMENTUM_GOOGLE_CLIENT_SECRET` ke langkah build, peringatan bila secret kosong, cek Client ID ada di APK; batas: CI rilis. |
@@ -296,7 +296,7 @@ Penyebab: `SyncScreen.loginGoogle` memanggil `SyncManager.connectGoogle` dari sc
 | `android/.../sync/OAuth.kt` | `waitForCode` listen `127.0.0.1:53682` sebelum `openBrowser` dengan callback `onListening`, backlog 8, timeout dihitung dari sisa waktu, tutup server di `finally`; halaman sukses dengan `window.close()`; galat Google menampilkan `error` dan `error_description`; `oauthErrorBody` untuk badan galat token; pesan `Waktu menunggu izin Google habis`; batas: alur loopback OAuth. |
 | `android/.../sync/SyncManager.kt` | `connectGoogle` menjalankan `performGoogleLogin` di scope aplikasi (IO) sehingga tidak ikut batal saat Activity pause/browser dibuka; status `Menyiapkan sambungan...` → `Menunggu izin Google...` → sukses/galat; panggilan ganda memakai job yang sama; batas: orkestrasi login Google/Dropbox. |
 | `android/.../ui/screens/SyncScreen.kt` | Tidak lagi memakai `runCatching` yang menelan `CancellationException`; menampilkan status menunggu "Menunggu izin Google..." selama login; toast gagal hanya setelah galat nyata; batas: UI layar Sinkronisasi. |
-| `android/app/src/test/java/id/libratamentum/app/sync/OAuthTest.kt` | Test loopback nyata: listen sebelum browser, halaman sukses dan kode, halaman galat + `error_description`, permintaan tanpa kode diabaikan, timeout, port terpakai, state salah, parsing `error`/`error_description` tanpa token; batas: unit test JVM. |
+| `android/app/src/test/java/id/gydust/app/sync/OAuthTest.kt` | Test loopback nyata: listen sebelum browser, halaman sukses dan kode, halaman galat + `error_description`, permintaan tanpa kode diabaikan, timeout, port terpakai, state salah, parsing `error`/`error_description` tanpa token; batas: unit test JVM. |
 | `RULE.md`, `INDEX.md` | Aturan dan peta diperbarui untuk login loopback di thread latar; batas: dokumentasi. |
 
 ### Revisi rilis 1.5.0: aturan gabung konflik sinkronisasi (web + Android)
@@ -309,7 +309,7 @@ Penyebab: penggabungan lama menganggap setiap perbedaan bab sebagai konflik dan 
 | `src/lib/store.tsx` | `SYNC_BASE_KEY` `libratamentum.syncbase` menyimpan keadaan cloud terakhir yang dibaca (`exportJson(remote)` di `applySync`, tanpa token/rahasia), dipakai sebagai `base` saat gabung berikutnya; batas: data dasar lokal saja, tidak ikut ekspor/sinkron. |
 | `android/.../sync/Merge.kt` | Logika sama dengan web: `mergeWith(local, remote, now, base)` dan `merge(local, remote, base)`, `chooseChapter`, `chapterByTime` (jendela 1 menit, `Text.wordCount`), metadata buku `updatedAt` terbaru; batas: logika gabung murni. |
 | `android/.../data/StoreBackup.kt` | `readSyncBase`/`writeSyncBase` menyimpan keadaan cloud terakhir di `libratamentum-syncbase.json` (disaring `sanitizeForExport`) dan meneruskannya ke `Merge.mergeWith` di `applySyncJson`; batas: data dasar lokal saja, tidak ikut ekspor/sinkron. |
-| `src/lib/backup.test.ts`, `android/app/src/test/java/id/libratamentum/app/sync/MergeTest.kt` | Test aturan: buku/bab satu sisi digabung, bab kosong kalah tanpa konflik, satu sisi tidak berubah dari data dasar bukan konflik, dua sisi berubah → waktu terbaru menang + riwayat konflik, selisih di bawah 1 menit → jumlah kata menentukan, selisih lebih dari 1 menit → waktu terbaru menang, metadata buku terbaru menang; batas: unit test. |
+| `src/lib/backup.test.ts`, `android/app/src/test/java/id/gydust/app/sync/MergeTest.kt` | Test aturan: buku/bab satu sisi digabung, bab kosong kalah tanpa konflik, satu sisi tidak berubah dari data dasar bukan konflik, dua sisi berubah → waktu terbaru menang + riwayat konflik, selisih di bawah 1 menit → jumlah kata menentukan, selisih lebih dari 1 menit → waktu terbaru menang, metadata buku terbaru menang; batas: unit test. |
 | `RULE.md`, `INDEX.md` | Aturan gabung sinkronisasi dan peta file diperbarui; batas: dokumentasi. |
 
 ### Revisi rilis 1.5.0: login Google Android dengan akun yang sudah punya izin
@@ -322,7 +322,7 @@ Penyebab: `OAuthProvider.GOOGLE` memaksa `prompt=consent` setiap login. Bila aku
 | `android/.../sync/SyncManager.kt` | `performGoogleLogin` memakai `runInterruptible` + timeout 300 detik, membawa aplikasi ke depan lewat `returnToApp` saat balasan loopback diterima, `onForeground` membatalkan login yang masih menunggu bila pengguna kembali tanpa balasan (tab ditutup/Batal), status "Masuk dibatalkan."; token disimpan lewat `mergeTokens`; batas: orkestrasi login Google. |
 | `android/.../ui/screens/SyncScreen.kt` | Menangani pembatalan login: reset `googleBusy`, tampilkan toast "Masuk dibatalkan.", teks menunggu menyebut kembali ke aplikasi untuk membatalkan; batas: UI layar Sinkronisasi. |
 | `android/app/src/main/AndroidManifest.xml` | `MainActivity` `launchMode=singleTask` dan intent-filter `libratamentum://oauth` untuk tautan kembali dari halaman balasan; batas: manifest. |
-| `android/app/src/test/java/id/libratamentum/app/sync/OAuthTest.kt` | Test `prompt=select_account` tanpa `consent`, `onCallback` pada kode/galat/Batal/state salah, koneksi spekulatif putus lalu tetap menunggu, callback lambat, tautan kembali, `mergeTokens`; batas: unit test JVM. |
+| `android/app/src/test/java/id/gydust/app/sync/OAuthTest.kt` | Test `prompt=select_account` tanpa `consent`, `onCallback` pada kode/galat/Batal/state salah, koneksi spekulatif putus lalu tetap menunggu, callback lambat, tautan kembali, `mergeTokens`; batas: unit test JVM. |
 | `RULE.md`, `INDEX.md` | Aturan dan peta diperbarui untuk login Google tanpa `prompt=consent` dan jalan kembali ke aplikasi; batas: dokumentasi. |
 
 ### Revisi rilis 1.5.0: sesi Google web bertahan, putus akun hanya lokal, sinkron selalu berakhir
@@ -339,7 +339,7 @@ Penyebab: token Google web hanya disimpan di memori tab (hilang saat tab dimuat 
 | `android/.../sync/DriveFile.kt` | `writeCanonical` dan `writeDevice` menghapus salinan kembar berjudul sama setelah unggah sukses; batas: klien Drive API v2. |
 | `android/.../ui/screens/SyncScreen.kt` | Toast putus akun: "Akun Google diputuskan di perangkat ini."; batas: teks UI. |
 | `src/lib/syncEngine.test.ts` | Test regresi: token tersimpan di IndexedDB dan pulih setelah reload tanpa popup, token kedaluwarsa disambung ulang senyap `prompt: ""`, gagal senyap tidak memaksa tersambung, putus akun tidak memanggil revoke Google, buku "Test 1" yang tertunda saat mesin belum aktif tetap terunggah, data lokal berbeda tetap didorong walau penanda antrean hilang; total 38 test dengan `backup.test.ts`; batas: unit test. |
-| `android/app/src/test/java/id/libratamentum/app/sync/SyncEngineTest.kt` | Test regresi: sinkron melebihi batas waktu gagal dengan pesan dan `busy` false, `busy` tetap dilepas pada galat tak terduga; batas: unit test JVM. |
+| `android/app/src/test/java/id/gydust/app/sync/SyncEngineTest.kt` | Test regresi: sinkron melebihi batas waktu gagal dengan pesan dan `busy` false, `busy` tetap dilepas pada galat tak terduga; batas: unit test JVM. |
 | `RULE.md`, `INDEX.md` | Aturan sesi web, putus akun lokal, dan batas waktu sinkron ditambahkan; batas: dokumentasi. |
 
 ### Revisi rilis 1.5.0: tombol Back web, fokus dialog, dan huruf turun editor Android
@@ -354,7 +354,7 @@ Penyebab: tombol Back di editor web memakai `navigate` sehingga mendorong entri 
 | `android/.../ui/editor/RichText.kt` | Helper `editorTextStyle` memakai `LineHeightStyle(alignment = Proportional, trim = Trim.None)` dan `PlatformTextStyle(includeFontPadding = false)` agar ekor huruf di baris terakhir tidak terpotong; batas: gaya teks editor. |
 | `android/.../ui/screens/EditorScreen.kt` | Judul dan isi editor memakai `editorTextStyle`; batas: pengaturan gaya teks field editor. |
 | `src/lib/router.test.ts` | Test regresi: Back dari editor ke buku lalu pustaka tanpa menambah riwayat, halaman yang dibuka langsung memakai `replaceState`, navigasi ke hash sama tidak menambah entri; batas: unit test. |
-| `android/app/src/test/java/id/libratamentum/app/ui/editor/EditorTextStyleTest.kt` | Test regresi: gaya editor memakai `Trim.None` dan `includeFontPadding = false`, ukuran judul dan garis sesuai; batas: unit test JVM. |
+| `android/app/src/test/java/id/gydust/app/ui/editor/EditorTextStyleTest.kt` | Test regresi: gaya editor memakai `Trim.None` dan `includeFontPadding = false`, ukuran judul dan garis sesuai; batas: unit test JVM. |
 
 ### Revisi rilis 1.5.0: teks lembar ekspor Android, rute Pustaka/Beranda web, dan editor Android lancar
 
@@ -371,8 +371,8 @@ Penyebab: langkah pilih huruf pada `ExportSheet` membungkus `FontStep` dengan `B
 | `android/.../ui/editor/RichText.kt` | `normalizeSpans` mengelompokkan rentang sekali dan mencari posisi baris dengan pencarian biner; `activeLineStyle` hanya membaca baris kursor; `spansAfterEdit` memakai jalur cepat untuk teks tanpa gaya dan memakai ulang posisi baris baru; `richTransformed` mengelompokkan gaya baris sekali per awal baris; batas: logika penyunting, hasil gaya tidak berubah. |
 | `android/.../MainActivity.kt` | Aktivitas hanya mengamati perubahan tema (bukan seluruh data), sehingga penyimpanan naskah tidak menggambar ulang kerangka aplikasi; batas: siklus hidup dan tema. |
 | `src/lib/router.test.ts` | Test regresi: `#/`, `#/pustaka`, dan `#/beranda` adalah rak buku yang sama, `navigate("pustaka")`/`navigate("beranda")` ke `#/` tanpa entri ganda, `libraryAliasTarget` hanya mengubah alias lama; batas: unit test. |
-| `android/app/src/test/java/id/libratamentum/app/util/TextTest.kt` | Test regresi: `wordCount` untuk teks kosong, spasi ganda, baris baru, tab, spasi non-ASCII, dan naskah 2000 kata; batas: unit test JVM. |
-| `android/app/src/test/java/id/libratamentum/app/ui/editor/RichTextTest.kt` | Test regresi: gaya baris kursor di baris terakhir naskah 3000 baris, ketikan di akhir naskah panjang menjaga gaya lain, jalur cepat tanpa gaya, dan beberapa gaya baris pada pratinjau; batas: unit test JVM. |
+| `android/app/src/test/java/id/gydust/app/util/TextTest.kt` | Test regresi: `wordCount` untuk teks kosong, spasi ganda, baris baru, tab, spasi non-ASCII, dan naskah 2000 kata; batas: unit test JVM. |
+| `android/app/src/test/java/id/gydust/app/ui/editor/RichTextTest.kt` | Test regresi: gaya baris kursor di baris terakhir naskah 3000 baris, ketikan di akhir naskah panjang menjaga gaya lain, jalur cepat tanpa gaya, dan beberapa gaya baris pada pratinjau; batas: unit test JVM. |
 
 ### Revisi rilis 1.5.0: ekspor PDF/gambar web, tebal EPUB, dan folder ekspor Android
 
@@ -385,7 +385,7 @@ Penyebab: `wrapRuns` di `canvas.ts` memasukkan run asli (teks masih satu paragra
 | `android/.../export/ExportFolder.kt` | `createDocument` memakai document URI induk dari `DocumentsContract.buildDocumentUriUsingTree(tree, getTreeDocumentId(tree))`; berkas bernama sama dipakai ulang lalu ditimpa sehingga tidak ada duplikat; tahap gagal dibedakan (`NO_FOLDER`, `PARENT`, `LIST`, `CREATE`, `OPEN_STREAM`, `WRITE`) dengan pesan masing-masing lewat `ExportDocumentResolver` yang murni; batas: penulisan folder SAF. |
 | `src/lib/canvas.test.ts` | Test regresi `wrapRuns`: spasi memakai potongannya sendiri, setiap kata muncul sekali, gaya tebal tetap, kata panjang dipecah per karakter; batas: unit test dengan canvas palsu. |
 | `src/lib/epub.test.ts` | Test regresi EPUB: CSS menonaktifkan tebal tiruan saat font disisipkan, tidak mengubah bobot tanpa font, semua item manifest OPF ada di dalam ZIP, dan XHTML tetap seimbang; batas: unit test. |
-| `android/app/src/test/java/id/libratamentum/app/export/ExportFolderTest.kt` | Test regresi tanpa perangkat: berkas bernama sama dipakai ulang tanpa membuat salinan, folder kosong membuat berkas dengan document URI induk (bukan tree URI), dan tiap tahap gagal memberi tahap/pesan berbeda; batas: unit test JVM. |
+| `android/app/src/test/java/id/gydust/app/export/ExportFolderTest.kt` | Test regresi tanpa perangkat: berkas bernama sama dipakai ulang tanpa membuat salinan, folder kosong membuat berkas dengan document URI induk (bukan tree URI), dan tiap tahap gagal memberi tahap/pesan berbeda; batas: unit test JVM. |
 
 ### Revisi rilis 1.5.0: sesi Google pasif, izin folder cadangan, langkah ekspor web, menu kartu, dan ganti font editor
 
@@ -427,7 +427,7 @@ Penyebab: perbaikan EPUB web (`font-weight:400`, `font-synthesis:none`, aturan p
 | File | Ringkasan dan batas |
 |---|---|
 | `android/.../export/EpubExport.kt` | `style(embedded)` kini sama dengan web: saat font disipan, `@font-face` memakai `font-weight:400`, `body` mendapat `font-weight:400;font-synthesis:none;-webkit-font-synthesis:none;`, dan ada aturan `h1,h2,h3,h4,strong,b{font-weight:400;font-synthesis:none;-webkit-font-synthesis:none;}`; tanpa font sisipan CSS tidak berubah; markup XHTML/OPF tidak diubah; batas: gaya EPUB Android. |
-| `android/app/src/test/java/id/libratamentum/app/export/ExportFormatsTest.kt` | 2 test regresi baru: CSS dengan font sisipan memuat `@font-face` `font-weight:400`, penjaga `body`, dan penjaga heading/`strong`; CSS tanpa font tidak memuat `@font-face`/`font-synthesis`/`font-weight:400` dan tetap memakai tumpukan Georgia; batas: unit test JVM. |
+| `android/app/src/test/java/id/gydust/app/export/ExportFormatsTest.kt` | 2 test regresi baru: CSS dengan font sisipan memuat `@font-face` `font-weight:400`, penjaga `body`, dan penjaga heading/`strong`; CSS tanpa font tidak memuat `@font-face`/`font-synthesis`/`font-weight:400` dan tetap memakai tumpukan Georgia; batas: unit test JVM. |
 
 ## Tahap 0 impor buku 7 format (rilis 1.6.0, web + Android)
 
@@ -440,7 +440,7 @@ Penyebab: perbaikan EPUB web (`font-weight:400`, `font-synthesis:none`, aturan p
 | `android/.../import/ImportModels.kt` | Baru. Cermin kontrak web: `ImportLimits`, `ImportException`, `ImportChapter`, `ImportBookInput`, `ImportDraft`, `importFormatFromFilename`, `importMaxBytes`, `importTitleFromFilename`, `cleanBookTitle`, `normalizeImportChapter(s)`, `makeImportDraft`, `buildImportedData` (buku + bab berurutan + `lastDocId`, tanpa menambah statistik harian); batas: logika murni tanpa Android. |
 | `android/.../data/StoreImport.kt` | Baru. `StoreImport.importBook`: satu `store.update` menyimpan buku dan semua bab, lalu sampul opsional lewat `setBookCover`; kegagalan sampul tidak membatalkan buku; batas: penyimpanan saja. |
 | `android/.../data/LibratamentumStore.kt` | Tambah `importBook(input: ImportBookInput): String` lewat `StoreImport`; batas: facade store, operasi lain tidak berubah. |
-| `android/app/src/test/java/id/libratamentum/app/import/ImportContractTest.kt` | Baru. Test kerangka Android: deteksi format, batas ukuran, judul, normalisasi gaya bab, penolakan naskah kosong/terlalu panjang, `buildImportedData` menghasilkan buku biasa dengan bab berurutan dan `lastDocId`; batas: unit test JVM. |
+| `android/app/src/test/java/id/gydust/app/import/ImportContractTest.kt` | Baru. Test kerangka Android: deteksi format, batas ukuran, judul, normalisasi gaya bab, penolakan naskah kosong/terlalu panjang, `buildImportedData` menghasilkan buku biasa dengan bab berurutan dan `lastDocId`; batas: unit test JVM. |
 
 ## Tahap 1 impor buku 7 format (rilis 1.6.0, web + Android): TXT, Markdown, HTML
 
@@ -460,7 +460,7 @@ Penyebab: perbaikan EPUB web (`font-weight:400`, `font-synthesis:none`, aturan p
 | `android/.../import/ImportReader.kt` | Baru. `importFingerprint` (SHA-256), `readImport(fileName, bytes, fingerprint)`: validasi format/ukuran/0 byte lalu arahkan ke pembaca TXT/Markdown/HTML; format lain menyusul; batas: orkestrasi pembaca Android. |
 | `android/app/build.gradle.kts` | Tambah dependensi `org.jsoup:jsoup:1.18.3` (MIT) untuk pembaca HTML; batas: dependensi saja, signing tidak berubah. |
 | `android/app/src/test/resources/import/sample.*` | Fixture contoh TXT, Markdown, HTML untuk test Android; batas: data uji. |
-| `android/app/src/test/java/id/libratamentum/app/import/ImportReadersTest.kt` | Baru. Test TXT, Markdown, HTML Android setara web, termasuk BOM/Windows-1252, berkas kosong/terlalu besar, ekstensi asing; batas: unit test JVM. |
+| `android/app/src/test/java/id/gydust/app/import/ImportReadersTest.kt` | Baru. Test TXT, Markdown, HTML Android setara web, termasuk BOM/Windows-1252, berkas kosong/terlalu besar, ekstensi asing; batas: unit test JVM. |
 
 ## Tahap 2 impor buku 7 format (rilis 1.6.0, web + Android): DOCX, EPUB, sampul
 
@@ -478,7 +478,7 @@ Penyebab: perbaikan EPUB web (`font-weight:400`, `font-synthesis:none`, aturan p
 | `android/.../import/ImportDocx.kt` | Baru. `readDocxImport`: aturan sama dengan DOCX web (heading, butir, tebal/miring/kode, judul/penulis core.xml, thumbnail sampul); batas: sama dengan web. |
 | `android/.../import/ImportEpub.kt` | Baru. `readEpubImport`: aturan sama dengan EPUB web (tolak DRM, OFP/manifest/spine/sampul, XHTML per bab atau pecah heading bila satu spine); batas: sama dengan web. |
 | `android/.../import/ImportReader.kt` | Arahkan `docx` dan `epub` ke pembaca baru; PDF dan gambar menyusul. |
-| `android/app/src/test/java/id/libratamentum/app/import/ImportBinaryTest.kt` | Baru. Test DOCX/EPUB Android (ZIP dibentuk dengan ZipOutputStream): metadata, bab, heading, butir, gaya, sampul, EPUB satu spine, DRM, paket rusak; batas: unit test JVM. |
+| `android/app/src/test/java/id/gydust/app/import/ImportBinaryTest.kt` | Baru. Test DOCX/EPUB Android (ZIP dibentuk dengan ZipOutputStream): metadata, bab, heading, butir, gaya, sampul, EPUB satu spine, DRM, paket rusak; batas: unit test JVM. |
 
 ## Tahap 3 impor buku 7 format (rilis 1.6.0, web + Android): PDF + sampul
 
@@ -492,7 +492,7 @@ Penyebab: perbaikan EPUB web (`font-weight:400`, `font-synthesis:none`, aturan p
 | `android/.../import/ImportReader.kt` | Tambah parameter `context` opsional dan arahkan `pdf` ke `readPdfImport`; pemanggil JVM tetap bisa memakai default null. |
 | `android/.../MainActivity.kt` | Panggil `PDFBoxResourceLoader.init(applicationContext)` sekali saat aktivitas dibuat; batas: inisialisasi sumber daya PdfBox saja. |
 | `android/app/build.gradle.kts` | Tambah `com.tom-roush:pdfbox-android:2.0.27.0` (Apache-2.0); signing tidak diubah. |
-| `android/app/src/test/java/id/libratamentum/app/import/ImportPdfTest.kt` | Baru. Test logika PDF Android: pecah bab, satu bab tanpa penanda, tolak teks kosong, teruskan sampul; batas: ekstraksi PdfBox/PdfRenderer diuji di perangkat. |
+| `android/app/src/test/java/id/gydust/app/import/ImportPdfTest.kt` | Baru. Test logika PDF Android: pecah bab, satu bab tanpa penanda, tolak teks kosong, teruskan sampul; batas: ekstraksi PdfBox/PdfRenderer diuji di perangkat. |
 
 ## Tahap 4 impor buku 7 format (rilis 1.6.0, web + Android): OCR gambar lokal
 
@@ -505,7 +505,7 @@ Penyebab: perbaikan EPUB web (`font-weight:400`, `font-synthesis:none`, aturan p
 | `android/.../import/ImportOcr.kt` | Baru. `assertImageMagic`, `buildOcrImportDraft` (logika murni), `readImageImport` dan `readImagesImport` (maks. 30 gambar) memakai ML Kit Text Recognition v2 model Latin bundled (lisensi ML Kit, offline, tanpa jaringan); batas: tulisan tangan/non-Latin tidak dikenali, pipeline ML Kit diuji di perangkat. |
 | `android/.../import/ImportReader.kt` | Arahkan `image` ke `readImageImport` dengan konteks aplikasi; batas: orkestrasi format. |
 | `android/app/build.gradle.kts` | Tambah `com.google.mlkit:text-recognition:16.0.1`; signing tidak diubah. |
-| `android/app/src/test/java/id/libratamentum/app/import/ImportOcrTest.kt` | Baru. Test logika OCR Android: pecah bab, satu bab tanpa penanda, teks kosong ditolak, magic bytes PNG/JPG dan penolakan berkas lain; batas: ML Kit diuji di perangkat. |
+| `android/app/src/test/java/id/gydust/app/import/ImportOcrTest.kt` | Baru. Test logika OCR Android: pecah bab, satu bab tanpa penanda, teks kosong ditolak, magic bytes PNG/JPG dan penolakan berkas lain; batas: ML Kit diuji di perangkat. |
 | `docs/impor-ocr-android.md` | Baru. Catatan metode, bukti benchmark publik (SIBGRAPI 2025, perbandingan perangkat yang sama Dynamsoft, dokumentasi ML Kit), keterbatasan (tidak diuji di perangkat, benchmark tidak khusus Indonesia, lisensi ML Kit), dan cara ganti ke Tesseract4Android; batas: dokumentasi keputusan. |
 
 ## Tahap 5 impor buku 7 format (rilis 1.6.0, web + Android): UI impor

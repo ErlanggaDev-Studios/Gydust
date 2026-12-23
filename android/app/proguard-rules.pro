@@ -1,9 +1,9 @@
 -keepattributes *Annotation*, InnerClasses
 -dontnote kotlinx.serialization.**
 
--keepclassmembers class id.libratamentum.app.data.** {
+-keepclassmembers class id.gydust.app.data.** {
     *** Companion;
 }
--keepclasseswithmembers class id.libratamentum.app.data.** {
+-keepclasseswithmembers class id.gydust.app.data.** {
     kotlinx.serialization.KSerializer serializer(...);
 }

@@ -85,7 +85,7 @@ sesuai aturan proyek (tanpa jaringan, APK kecil).
 
 ## 3. Tempat penempatan yang disarankan
 
-### 3.1 Paket baru `id.libratamentum.app.export/`
+### 3.1 Paket baru `id.gydust.app.export/`
 
 Satu paket, satu tugas per file. Layar tidak menyimpan logika format.
 
