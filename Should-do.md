@@ -143,3 +143,31 @@ Cari sisa kata "Libratamentum" dan pastikan yang tersisa hanya di identifier, ko
 LANGKAH PERTAMA WAJIB:
 Tambahkan seluruh isi pesan ini persis kata per kata, 100% sama, dari baris pertama sampai terakhir, ke akhir `Should-do.md` (jangan ubah isi lama), lalu commit file itu saja dan push ke `origin/main` dulu. Baru kerjakan sisanya.
 Di akhir lapor: daftar tempat yang diganti, daftar sisa kata "Libratamentum" yang sengaja dibiarkan beserta alasannya, perbaikan #21, file berubah, hasil test/build/CI, hash commit, link Actions, dan langkah uji untuk Putra di browser HP dan APK.
+
+Kerjakan langsung sekarang sampai selesai dan CI hijau, jangan berhenti di rencana. Repo `ErlanggaDev-Studios/Libratamentum`, branch `main` (saat ini `e233273`, CI hijau).
+
+Tujuan: ganti nama aplikasi menjadi "Gydust" secara tuntas di seluruh kode aplikasi (web dan Android), termasuk identifier Kotlin, bukan cuma teks UI. Sekarang rename internal juga boleh dan memang diminta.
+
+Yang HARUS diubah:
+1. Ganti semua sisa nama "Libratamentum" yang masih ada sebagai nama aplikasi/fitur di kode web dan Android menjadi "Gydust": teks UI, judul, header, halaman, dialog, komentar, dan identifier Kotlin (fungsi, class, composeable, import, variabel, konstanta, nama file, nama drawable/resource non-build). Contoh konkret: `LibratamentumTopBar` di `android/app/src/main/java/id/libratamentum/app/ui/components/TopBar.kt` dan semua import/pemanggilan di layar lain (`SettingsScreen.kt`, `BookScreen.kt`, `BookTopBar.kt`, `EditorScreen.kt`, `BookChapterDialogs.kt`, `BookMoveDialogs.kt`, `BookSections.kt`, dll.) diganti jadi `GydustTopBar`. Sebelumnya import di Settings sudah dikembalikan ke `LibratamentumTopBar` di commit `e233273`; sekarang ganti sekaligus di definisi dan seluruh pemanggilnya supaya konsisten dan tetap bisa di-compile.
+2. Ganti juga nama file Kotlin di folder `ui/` yang mengandung "Libratamentum" (misalnya `TopBar.kt` isinya bebas, tapi kalau ada file atau composable bernama `Libratamentum*`, ganti ke `Gydust*` dan update semua referensinya), variabel warna/tema seperti `LocalLibratamentumColors`, dan teks/konstanta nama aplikasi lain di UI.
+3. Web: ganti sisa kata "Libratamentum" yang tampil atau dipakai sebagai nama aplikasi di `src/` jadi "Gydust".
+
+Yang TIDAK BOLEH DISENTUH sama sekali (batasan keras):
+- `android/app/build.gradle.kts` bagian signing: keystore, secret, password, keyAlias, storeFile, pemanggilan keystore. Jangan buat keystore baru, jangan ubah signing.
+- `.github/workflows/`, variabel secret, file keystore.
+- `applicationId` dan namespace serta nama package Kotlin (`id.libratamentum.app`) tetap. Jangan rename package atau pindah folder package.
+- URL `libratamentum.vercel.app`, nama project Vercel, `drive.appdata`, dan hal yang berhubungan dengan OAuth/sync.
+- Jangan jalankan `assembleDebug`.
+- Jangan ubah logika sync, fitur, atau tampilan lain di luar nama aplikasi.
+
+Versi: naikkan bersamaan ke 1.6.3 / versionCode 19 di `android/app/build.gradle.kts`, `package.json`, `package-lock.json`, dan teks versi UI Setelan web dan Android.
+
+Langkah pertama wajib: tempel seluruh isi pesan ini persis kata per kata ke akhir `Should-do.md` (jangan ubah isi lama), commit file itu saja, push ke `origin/main`. Lalu baru kerjakan sisanya.
+
+Verifikasi sebelum push:
+- Cari sisa "Libratamentum" di `android/app/src` dan `src`; sisanya hanya boleh ada di package `id.libratamentum.app`, identifier yang terikat build/package, signing, URL, dokumentasi internal, atau file yang memang dilarang di atas.
+- Jalankan compile check Kotlin (`compileDebugKotlin`, jangan `assembleDebug`) dan pastikan tidak ada error import atau referensi. Periksa manual bahwa setiap fungsi/composable yang di-rename punya definisi dan semua pemanggilnya ikut diganti.
+- Jalankan `npm run build` dan `npm test` untuk web.
+
+Lalu commit dan push hanya ke `main` (tanpa force push, tanpa branch baru di remote), pantau GitHub Actions sampai sukses. Kalau satu perintah gagal dua kali, berhenti dan laporkan errornya. Di akhir laporkan: daftar identifier/file yang di-rename, file yang diubah, hash commit, link Actions, dan langkah uji.
