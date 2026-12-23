@@ -269,7 +269,7 @@ Web sekarang memakai model data skema 2 yang sama dengan Android 1.4.1+, disimpa
 
 | File | Ringkasan dan batas |
 |---|---|
-| `android/gradle.properties` | `libratamentum.googleClientId` diisi Client ID OAuth client Desktop app (`555058152873-iq5o4alpi2hrlalfusddve3p85mghqnv.apps.googleusercontent.com`); batas: konfigurasi build, bukan Client ID web. |
+| `android/gradle.properties` | `libratamentum.googleClientId` diisi Client ID OAuth client Desktop app (`555058152873-fminkkdrvm8kfl53a1jjpk5cdhvvo2ld.apps.googleusercontent.com`); batas: konfigurasi build, bukan Client ID web. |
 | `android/app/build.gradle.kts` | Helper `configValue`/`buildConfigString`; `BuildConfig.GOOGLE_CLIENT_SECRET` dari `libratamentum.googleClientSecret` atau env `LIBRATAMENTUM_GOOGLE_CLIENT_SECRET`; batas: konfigurasi build. |
 | `android/.../sync/SyncManager.kt` | `connectGoogle`, refresh di `engineFor`, dan `test` meneruskan `BuildConfig.GOOGLE_CLIENT_SECRET` ke `OAuth.exchange`/`OAuth.refresh`; batas: hanya alur Google Android. |
 | `.github/workflows/android.yml` | Meneruskan secret `LIBRATAMENTUM_GOOGLE_CLIENT_ID` dan `LIBRATAMENTUM_GOOGLE_CLIENT_SECRET` ke langkah build, peringatan bila secret kosong, cek Client ID ada di APK; batas: CI rilis. |
