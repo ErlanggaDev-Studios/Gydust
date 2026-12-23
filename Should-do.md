@@ -189,3 +189,34 @@ Versi: naikkan bersamaan ke 1.6.4 / versionCode 20 di `android/app/build.gradle.
 Langkah pertama wajib: tempel seluruh isi pesan ini persis kata per kata ke akhir `Should-do.md` (jangan ubah isi lama), commit file itu saja, push ke `origin/main`.
 
 Verifikasi: jalankan `npm run build` dan `npm test`, tambahkan test kalau memungkinkan untuk memastikan editor tidak remount/fade ulang saat data bab dimuat. Jangan jalankan `assembleDebug`. Push ke `main` saja tanpa force push, pantau GitHub Actions sampai sukses. Kalau satu perintah gagal dua kali, berhenti dan laporkan errornya. Di akhir laporkan penyebab, file yang diubah, hash commit, link Actions, dan langkah uji.
+
+Lanjut tiga perubahan berikut di repo `ErlanggaDev-Studios/Gydust` (nama repo sudah diganti dari Libratamentum), main terbaru `2d68586`, versi 1.6.4/20. Kerjakan semuanya, lalu push ke `main` dan pastikan CI hijau.
+
+BATASAN KERAS, JANGAN DILANGGAR: jangan sentuh konfigurasi signing di `android/app/build.gradle.kts` (keystore, storeFile, keyAlias, password, pemanggilan keystore), file keystore, `.github/workflows/`, nama secret `LIBRATAMENTUM_*`, URL `gydust.vercel.app`, `drive.appdata`, dan nama file data/sync/OAuth (`libratamentum.json`, `libratamentum-cadangan.json`, prefs, skema `libratamentum://`, `_libratamentum._tcp`). Jangan jalankan `assembleDebug`.
+
+1) README.md
+- Ganti judul dan semua teks yang menyebut aplikasi "Libratamentum" menjadi "Gydust".
+- JANGAN ganti nama secret `LIBRATAMENTUM_KEYSTORE_BASE64`, `LIBRATAMENTUM_STORE_PASSWORD`, `LIBRATAMENTUM_KEY_ALIAS`, `LIBRATAMENTUM_KEY_PASSWORD`, `LIBRATAMENTUM_GOOGLE_CLIENT_ID`, `LIBRATAMENTUM_GOOGLE_CLIENT_SECRET`, dan nama artifact `libratamentum-android-release` / `libratamentum-source`, karena itu masih dipakai.
+- Betulkan link di README yang salah menunjuk ke repo `ErlanggaDev-Studios/Pure-writer` supaya mengarah ke repo Gydust yang benar.
+
+2) Ganti package dan applicationId Android
+- `applicationId` dan `namespace` dari `id.libratamentum.app` menjadi `id.gydust.app`.
+- Pindahkan seluruh source Kotlin dari `android/app/src/main/java/id/libratamentum/app/` ke `android/app/src/main/java/id/gydust/app/`, lalu update semua `package` dan `import id.libratamentum...` menjadi `id.gydust...`. Pastikan tidak ada file yang tertinggal di folder lama.
+- Update `android/app/src/main/AndroidManifest.xml` (nama activity, theme, intent filter) dan resource yang menyebut package lama kalau ada.
+- Update `test` sumber (unit test) yang mengimpor package lama.
+- Nama file data, prefs, skema deep link, dan URL tetap seperti sekarang, hanya package yang berubah.
+
+3) Client ID Google untuk Android
+- Di `android/gradle.properties`, ganti `libratamentum.googleClientId` menjadi `555058152873-iq5o4alpi2hrlalfusddve3p85mghqnv.apps.googleusercontent.com` (OAuth client Desktop baru di project Google Cloud "Gydust"). Jangan taruh client secret di repo.
+- Update dokumentasi yang masih menulis Client ID lama kalau ada.
+
+Versi: naikkan bersamaan ke 1.6.5 / versionCode 21 di `android/app/build.gradle.kts`, `package.json`, `package-lock.json`, teks versi UI Setelan web dan Android.
+
+Langkah pertama wajib: tempel seluruh isi pesan ini persis kata per kata ke akhir `Should-do.md` (jangan ubah isi lama), commit file itu saja, push ke `origin/main`.
+
+Verifikasi sebelum push:
+- `./gradlew compileDebugKotlin --no-daemon` dan `./gradlew :app:testDebugUnitTest --no-daemon` sukses.
+- `npm run build` dan `npm test` sukses.
+- Cari sisa `id.libratamentum` di kode dan manifest; harus nol.
+
+Push hanya ke `main` tanpa force push, pantau GitHub Actions sampai sukses. Kalau satu perintah gagal dua kali, berhenti dan laporkan errornya. Di akhir laporkan file yang diubah, hash commit, link Actions, dan langkah uji.
