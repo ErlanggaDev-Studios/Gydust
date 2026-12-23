@@ -244,3 +244,18 @@ Versi: naikkan bersamaan ke 1.6.6 / versionCode 22 di `android/app/build.gradle.
 Langkah pertama wajib: tempel seluruh isi pesan ini persis kata per kata ke akhir `Should-do.md` (jangan ubah isi lama), commit file itu saja, push ke `origin/main`.
 
 Verifikasi: `curl`/unit test untuk logika auto-sync kalau memungkinkan, `npm run build`, `npm test`, `./gradlew compileDebugKotlin --no-daemon`, `./gradlew :app:testDebugUnitTest --no-daemon`. Push ke `main` tanpa force push, pantau CI sampai sukses. Kalau satu perintah gagal dua kali, berhenti dan laporkan. Laporan akhir singkat: penyebab auto-sync, file berubah, hash commit, link Actions.
+
+Tugas kecil: ganti Client ID Google untuk Android di repo `ErlanggaDev-Studios/Gydust` (main terbaru `675e9fc`, versi 1.6.6/22), lalu push ke `main` dan pastikan CI hijau. Efisien, kalau CI hijau langsung selesai dan lapor singkat.
+
+1) Di `android/gradle.properties`, ganti `libratamentum.googleClientId` menjadi:
+`555058152873-fminkkdrvm8kfl53a1jjpk5cdhvvo2ld.apps.googleusercontent.com`
+(client OAuth Desktop app baru di project Google Cloud "Gydust"; client lama sudah tidak valid sehingga login Google di APK gagal dengan `invalid_client`).
+2) Jangan taruh client secret di repo. Secret baru sudah diisi di GitHub Actions secret `LIBRATAMENTUM_GOOGLE_CLIENT_SECRET`.
+3) Update dokumentasi yang masih menulis Client ID lama (`555058152873-iq5o4...` atau `1009059076571-...`) kalau ada, secukupnya, tanpa mengubah penjelasan lain.
+4) Naikkan versi bersamaan ke 1.6.7 / versionCode 23 di `android/app/build.gradle.kts`, `package.json`, `package-lock.json`, dan teks versi UI Setelan web dan Android.
+
+BATASAN: jangan sentuh signing, keystore, `.github/workflows/`, nama secret `LIBRATAMENTUM_*`, package `id.gydust.app`, URL, atau file data/sync. Jangan jalankan `assembleDebug`.
+
+Langkah pertama wajib: tempel seluruh isi pesan ini persis kata per kata ke akhir `Should-do.md` (jangan ubah isi lama), commit file itu saja, push ke `origin/main`.
+
+Verifikasi: `./gradlew compileDebugKotlin --no-daemon` dan `npm run build` sukses, lalu push ke `main` tanpa force push dan pantau CI sampai sukses. Konfirmasi di laporan bahwa APK hasil CI memuat Client ID baru (workflow punya langkah cek Client ID di APK). Laporan singkat: hash commit dan link Actions.
