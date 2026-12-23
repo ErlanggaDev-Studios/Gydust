@@ -85,7 +85,7 @@ belum memperbarui aplikasi.
    ```
 2. Ubah `PACK_TAG` di `make_packs.py` menjadi `fontpack-v2`, bangun ulang lagi.
 3. Ubah `CATALOG_URL` di
-   `android/app/src/main/java/id/libratamentum/app/export/FontPacks.kt` ke tag baru.
+   `android/app/src/main/java/id/gydust/app/export/FontPacks.kt` ke tag baru.
 4. Naikkan versi aplikasi.
 5. Commit dan push ke `main`, lalu buat rilis `fontpack-v2` dengan berkas baru.
 6. Biarkan rilis `fontpack-v1` tetap ada.

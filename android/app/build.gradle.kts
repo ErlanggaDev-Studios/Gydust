@@ -41,15 +41,15 @@ val googleClientId = configValue("libratamentum.googleClientId", "LIBRATAMENTUM_
 val googleClientSecret = configValue("libratamentum.googleClientSecret", "LIBRATAMENTUM_GOOGLE_CLIENT_SECRET")
 
 android {
-    namespace = "id.libratamentum.app"
+    namespace = "id.gydust.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "id.libratamentum.app"
+        applicationId = "id.gydust.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20
-        versionName = "1.6.4"
+        versionCode = 21
+        versionName = "1.6.5"
         buildConfigField("String", "GOOGLE_CLIENT_ID", buildConfigString(googleClientId))
         buildConfigField("String", "GOOGLE_CLIENT_SECRET", buildConfigString(googleClientSecret))
         vectorDrawables.useSupportLibrary = true

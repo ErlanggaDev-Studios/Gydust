@@ -80,7 +80,7 @@ berbeda: buat ulang keempat secret sekaligus dari satu keystore dengan
 ## Struktur
 
 ```
-app/src/main/java/id/libratamentum/app/
+app/src/main/java/id/gydust/app/
   MainActivity.kt          activity + Compose root
   data/                    model, seed, LibratamentumStore (JSON + StateFlow)
   ui/LibratamentumApp.kt           Navigation Compose routes

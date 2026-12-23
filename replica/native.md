@@ -35,7 +35,7 @@ prototype and must not be read as native evidence.
 - `./gradlew :app:assembleDebug` → **BUILD SUCCESSFUL**.
 - `./gradlew :app:lintDebug` → **BUILD SUCCESSFUL**, 0 lint errors (warnings only:
   dependency updates, adaptive-icon monochrome, unused color).
-- `aapt dump badging` → package `id.libratamentum.app`, versionName `1.0.0`, minSdk 26, target 35,
+- `aapt dump badging` → package `id.gydust.app`, versionName `1.0.0`, minSdk 26, target 35,
   label Libratamentum.
 - `apksigner verify --print-certs` → debug certificate `CN=Android Debug`.
 - APK contains `classes.dex`, `AndroidManifest.xml`, `resources.arsc`.
