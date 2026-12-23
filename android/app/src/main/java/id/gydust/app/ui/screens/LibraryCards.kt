@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -109,39 +110,51 @@ internal const val BACKUP_REMINDER_DAYS = 5L
 internal const val DAY_MILLIS = 24L * 60L * 60L * 1000L
 
 @Composable
-internal fun BackupReminderCard(lastBackupAt: Long, onBackup: () -> Unit) {
+internal fun BackupReminderCard(lastBackupAt: Long, onBackup: () -> Unit, onDismiss: () -> Unit) {
     val colors = LocalGydustColors.current
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(colors.accentSoft)
-            .padding(16.dp)
-    ) {
-        Text(
-            "Cadangkan tulisanmu",
-            style = MaterialTheme.typography.titleMedium,
-            color = colors.accent,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            if (lastBackupAt == 0L) {
-                "Belum pernah ada cadangan. Satu berkas cadangan menyelamatkan seluruh tulisan " +
-                    "bila aplikasi di-uninstall atau data aplikasi dibersihkan."
-            } else {
-                "Cadangan terakhir: ${Text.relative(lastBackupAt)}. Sudah lebih dari " +
-                    "$BACKUP_REMINDER_DAYS hari. Simpan cadangan lagi sekarang."
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.muted,
-        )
-        Spacer(Modifier.height(12.dp))
-        PrimaryButton(
-            text = "Cadangkan sekarang",
-            onClick = onBackup,
-            modifier = Modifier.fillMaxWidth(),
-        )
+    Box(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(colors.accentSoft)
+                .padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 44.dp)
+        ) {
+            Text(
+                "Cadangkan tulisanmu",
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.accent,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (lastBackupAt == 0L) {
+                    "Belum pernah ada cadangan. Satu berkas cadangan menyelamatkan seluruh tulisan " +
+                        "bila aplikasi di-uninstall atau data aplikasi dibersihkan."
+                } else {
+                    "Cadangan terakhir: ${Text.relative(lastBackupAt)}. Sudah lebih dari " +
+                        "$BACKUP_REMINDER_DAYS hari. Simpan cadangan lagi sekarang."
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.muted,
+            )
+            Spacer(Modifier.height(12.dp))
+            PrimaryButton(
+                text = "Cadangkan sekarang",
+                onClick = onBackup,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        IconButton(
+            onClick = onDismiss,
+            modifier = Modifier.align(Alignment.TopEnd).padding(2.dp),
+        ) {
+            Icon(
+                Icons.Default.Close,
+                contentDescription = "Tutup pengingat cadangan",
+                tint = colors.muted,
+            )
+        }
     }
 }
 

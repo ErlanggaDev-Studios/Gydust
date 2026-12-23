@@ -288,22 +288,30 @@ describe("login Google (Identity Services token model)", () => {
     expect(gis.requestAccessToken).not.toHaveBeenCalled();
   });
 
-  it("token kedaluwarsa tidak memanggil GIS saat mesin dimuat atau tab kembali tampil", async () => {
-    const { documentStub } = installBrowser();
+  it("token kedaluwarsa diperbarui senyap otomatis saat mesin dimuat", async () => {
+    installBrowser();
     vault.set("google", { accessToken: "kedaluwarsa", refreshToken: "", expiresAt: Date.now() - 1_000 });
     resetEngineForTest();
+    const text = exportJson(appData([chapter("sama", 10)]));
+    storage.set("libratamentum.drive.etag", "e1");
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (method === "GET" && url.includes("/drive/v2/files?")) {
+        return json({ items: [{ id: "f1", etag: "e1" }] });
+      }
+      if (method === "GET" && url.includes("alt=media")) {
+        return new Response(text, { status: 200 });
+      }
+      throw new Error(`Tak terduga: ${method} ${url}`);
+    });
     const gis = installGis((_config, respond) => respond({ access_token: "segar", expires_in: 3600 }));
-    startEngine(engineDeps(appData([chapter("lokal", 20)])).deps);
-    await vi.waitFor(() => expect(engineState().message).toBe("Sesi Google habis, tekan Masuk ulang."));
-    documentStub.visibilityState = "hidden";
-    documentStub.dispatch("visibilitychange");
-    documentStub.visibilityState = "visible";
-    documentStub.dispatch("visibilitychange");
-    await vi.waitFor(() => expect(gis.initTokenClient).not.toHaveBeenCalled());
-    expect(gis.requestAccessToken).not.toHaveBeenCalled();
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(await isGoogleConnected()).toBe(false);
-    expect(engineState().connected).toBe(false);
+    startEngine(engineDeps(appData([chapter("sama", 10)])).deps);
+    await vi.waitFor(() => expect(engineState().connected).toBe(true));
+    expect(gis.requestAccessToken).toHaveBeenCalledWith({ prompt: "" });
+    expect(vault.get("google")?.accessToken).toBe("segar");
+    expect(await isGoogleConnected()).toBe(true);
+    await vi.waitFor(() => expect(engineState().lastSyncAt).toBeGreaterThan(0));
   });
 
   it("sambung ulang hanya terjadi lewat aksi pengguna", async () => {
@@ -619,7 +627,7 @@ describe("sinkronisasi Drive", () => {
     expect(fetchMock).toHaveBeenCalled();
   });
 
-  it("tarik latar tanpa perubahan tidak mengubah label sinkron", async () => {
+  it("tarik latar tanpa perubahan tetap memperbarui waktu sinkron tanpa status sibuk", async () => {
     installBrowser();
     vi.useFakeTimers();
     vi.setSystemTime(1_000_000);
@@ -637,7 +645,8 @@ describe("sinkronisasi Drive", () => {
       }
       throw new Error(`Tak terduga: ${method} ${url}`);
     });
-    startEngine(engineDeps(appData([chapter("sama", 10)])).deps);
+    const local = engineDeps(appData([chapter("sama", 10)]));
+    startEngine(local.deps);
     await vi.advanceTimersByTimeAsync(0);
     await syncNow();
     const settled = engineState();
@@ -648,7 +657,8 @@ describe("sinkronisasi Drive", () => {
     unsubscribe();
     expect(seen).not.toContain("Menyinkronkan…");
     expect(engineState().message).toBe("Tersinkron.");
-    expect(engineState().lastSyncAt).toBe(settled.lastSyncAt);
+    expect(engineState().lastSyncAt).toBeGreaterThan(settled.lastSyncAt);
+    expect(local.patches.at(-1)?.lastSyncAt).toBe(engineState().lastSyncAt);
     expect(engineState().busy).toBe(false);
   });
 

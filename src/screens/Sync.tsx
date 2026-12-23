@@ -255,7 +255,7 @@ export function SyncScreen() {
               {engine.lastError ? <p className="hint status-text--danger">{engine.lastError}</p> : null}
               <button
                 type="button"
-                className="btn btn-primary btn-block"
+                className="btn btn-primary btn-block sync-now-btn"
                 disabled={engine.busy}
                 onClick={() => void syncEngineNow()}
               >

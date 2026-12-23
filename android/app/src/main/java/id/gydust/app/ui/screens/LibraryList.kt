@@ -42,8 +42,9 @@ internal fun LibraryList(
     lastChapter: Chapter?,
     lastBook: Book?,
     lastBackupAt: Long,
-    backupOverdue: Boolean,
+    showBackupCard: Boolean,
     onBackup: () -> Unit,
+    onDismissBackup: () -> Unit,
     onOpenBook: (String) -> Unit,
     onOpenChapter: (String) -> Unit,
     onCreateBook: () -> Unit,
@@ -60,7 +61,7 @@ internal fun LibraryList(
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (backupOverdue) {
+        if (showBackupCard) {
             item {
                 Box(
                     Modifier.entrance(
@@ -77,6 +78,7 @@ internal fun LibraryList(
                     BackupReminderCard(
                         lastBackupAt = lastBackupAt,
                         onBackup = onBackup,
+                        onDismiss = onDismissBackup,
                     )
                 }
             }

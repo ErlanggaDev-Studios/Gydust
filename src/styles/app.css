@@ -503,6 +503,23 @@ img {
   background: var(--accent-hover);
 }
 
+/* Denyut hanya saat tombol ditekan, bukan terus-menerus. */
+.sync-now-btn:active:not(:disabled) {
+  animation: syncPressPulse 180ms var(--ease-standard);
+}
+
+@keyframes syncPressPulse {
+  0% {
+    transform: scale(1);
+  }
+  55% {
+    transform: scale(0.96);
+  }
+  100% {
+    transform: scale(0.985);
+  }
+}
+
 .btn-secondary {
   background: var(--surface);
   border-color: var(--border-strong);
@@ -1559,10 +1576,37 @@ img {
 /* ---------- Pustaka ---------- */
 
 .backup-card {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+  padding-right: 46px;
+}
+
+.backup-card-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.backup-card-close:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.backup-card-close:active {
+  transform: scale(0.94);
 }
 
 .backup-card-icon {
@@ -3830,7 +3874,7 @@ img {
 }
 
 [data-display="desktop"] .backup-card {
-  padding: 18px 20px;
+  padding: 18px 46px 18px 20px;
 }
 
 /* ---------- Hormati prefers-reduced-motion ---------- */

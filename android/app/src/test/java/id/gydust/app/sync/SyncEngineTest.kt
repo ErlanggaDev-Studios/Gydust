@@ -65,6 +65,7 @@ class SyncEngineTest {
 
     private class RealHost(private val codec: Json, var data: AppData, var clock: Long = 10_000L) : EngineHost {
         var patches = 0
+        var lastSyncAt = 0L
         override fun exportJson(): String =
             codec.encodeToString(AppData.serializer(), sanitizeForExport(data))
 
@@ -78,6 +79,7 @@ class SyncEngineTest {
 
         override fun updateSync(patch: (SyncSettings) -> SyncSettings) {
             patches += 1
+            lastSyncAt = patch(SyncSettings()).lastSyncAt
         }
 
         override fun now(): Long = clock
@@ -322,6 +324,20 @@ class SyncEngineTest {
             // Galat tak terduga boleh naik, tetapi kunci busy harus sudah dilepas.
         }
         assertFalse(engine.state.busy)
+    }
+
+    @Test
+    fun `pollOnce tanpa perubahan tetap memperbarui waktu sinkron`() {
+        val drive = FakeDrive()
+        drive.files += FakeDrive.File("f1", Providers.FILE_NAME, "etag-1", jsonOf(data(chapter("c1", "sama", 10L))))
+        val store = MemoryStore().also { it.put("etag:f1", "etag-1") }
+        val host = RealHost(json, data(chapter("c1", "sama", 10L)), clock = 20_000L)
+        val engine = engine(drive, host, store = store)
+        engine.pollOnce()
+        assertFalse(engine.state.busy)
+        assertEquals(20_000L, engine.state.lastSyncAt)
+        assertEquals(20_000L, host.lastSyncAt)
+        assertEquals("", engine.state.lastError)
     }
 
     @Test

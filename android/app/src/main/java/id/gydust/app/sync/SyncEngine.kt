@@ -120,19 +120,19 @@ internal class SyncEngine(
                 syncNow()
                 return changed
             }
-            if (changed != null) {
-                val stamp = host.now()
-                host.updateSync { it.copy(lastSyncAt = stamp, lastError = "") }
-                update {
-                    it.copy(
-                        connected = true,
-                        lastSyncAt = stamp,
-                        lastError = "",
-                        message = "Perubahan baru digabung.",
-                    )
-                }
-            } else {
-                update { it.copy(connected = true) }
+            val stamp = host.now()
+            // Tandai tulisan mesin sebelum menyimpan waktu sinkron supaya
+            // perubahan setelan ini tidak dianggap perubahan pengguna dan
+            // tidak memicu unggahan berulang tiap putaran polling.
+            markEngineWrite()
+            host.updateSync { it.copy(lastSyncAt = stamp, lastError = "") }
+            update {
+                it.copy(
+                    connected = true,
+                    lastSyncAt = stamp,
+                    lastError = "",
+                    message = if (changed != null) "Perubahan baru digabung." else "Tersinkron.",
+                )
             }
         } catch (_: Exception) {
             // Galat jaringan saat polling latar diabaikan; dicoba lagi di putaran berikutnya.

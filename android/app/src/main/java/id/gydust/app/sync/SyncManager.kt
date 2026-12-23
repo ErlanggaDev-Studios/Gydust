@@ -433,7 +433,10 @@ object SyncManager {
             val current = engineFor(context, store)
             current.markConnected(true)
             _status.value = _status.value.copy(message = "Akun Google tersambung.", lastError = "")
-            if (foreground) startPolling(context, store)
+            if (foreground) {
+                startPolling(context, store)
+                scope.launch { current.pollOnce() }
+            }
         } catch (error: kotlinx.coroutines.CancellationException) {
             googleWaitingForBrowser = false
             _status.value = _status.value.copy(message = "Masuk dibatalkan.", lastError = "")
