@@ -220,3 +220,27 @@ Verifikasi sebelum push:
 - Cari sisa `id.libratamentum` di kode dan manifest; harus nol.
 
 Push hanya ke `main` tanpa force push, pantau GitHub Actions sampai sukses. Kalau satu perintah gagal dua kali, berhenti dan laporkan errornya. Di akhir laporkan file yang diubah, hash commit, link Actions, dan langkah uji.
+
+Kerjakan tiga perbaikan UI/sync berikut di web dan Android repo `ErlanggaDev-Studios/Gydust` (main terbaru `84d5523`, versi 1.6.5/21), lalu push ke `main` dan pastikan CI hijau. Efisien: kalau CI sudah hijau, langsung selesai dan lapor singkat.
+
+BATASAN KERAS: jangan sentuh signing, keystore, `.github/workflows/`, nama secret `LIBRATAMENTUM_*`, package `id.gydust.app`, URL `gydust.vercel.app`, `drive.appdata`, atau nama file data/sync/OAuth (`libratamentum.json`, dll). Jangan jalankan `assembleDebug`.
+
+1) Tombol tutup "x" pada kartu "Cadangkan tulisanmu"
+- Saat ini kartu "Cadangkan tulisanmu / Cadangkan sekarang" di halaman Pustaka (web dan Android) selalu tampil dan ganggu, padahal Google Drive sudah tersambung.
+- Tambahkan tombol "x" kecil di pojok kanan atas kartu itu supaya bisa ditutup.
+- Kalau Google Drive tersambung, kartu cadangan manual ini tidak perlu muncul sama sekali (atau minimal bisa ditutup permanen dan ingat pilihan itu).
+- Simpan status tutup di penyimpanan lokal (localStorage web, prefs Android), jangan hilang saat reload.
+
+2) Sinkronisasi Google Drive otomatis
+- Pemilik merasa masih harus menekan "Sinkronkan sekarang" secara manual; di kartu tertulis "Terakhir sinkron 5 menit lalu" padahal teks bantuan bilang tarik otomatis tiap 8 detik selama tab terbuka.
+- Perbaiki supaya sinkronisasi Drive benar-benar berjalan otomatis tanpa tap: tarik dan dorong otomatis saat tersambung dan tab/aplikasi aktif, status "Terakhir sinkron ..." ikut terupdate.
+- Telusuri penyebab auto-sync tidak jalan (misalnya timer berhenti, sesi dianggap habis, atau update waktu tidak tersimpan) dan perbaiki di web dan Android.
+
+3) Animasi tombol "Sinkronkan sekarang"
+- Animasi/pulse pada tombol itu hanya saat pengguna menekannya, jangan beranimasi terus-menerus.
+
+Versi: naikkan bersamaan ke 1.6.6 / versionCode 22 di `android/app/build.gradle.kts`, `package.json`, `package-lock.json`, teks versi UI Setelan web dan Android.
+
+Langkah pertama wajib: tempel seluruh isi pesan ini persis kata per kata ke akhir `Should-do.md` (jangan ubah isi lama), commit file itu saja, push ke `origin/main`.
+
+Verifikasi: `curl`/unit test untuk logika auto-sync kalau memungkinkan, `npm run build`, `npm test`, `./gradlew compileDebugKotlin --no-daemon`, `./gradlew :app:testDebugUnitTest --no-daemon`. Push ke `main` tanpa force push, pantau CI sampai sukses. Kalau satu perintah gagal dua kali, berhenti dan laporkan. Laporan akhir singkat: penyebab auto-sync, file berubah, hash commit, link Actions.
