@@ -259,3 +259,34 @@ BATASAN: jangan sentuh signing, keystore, `.github/workflows/`, nama secret `LIB
 Langkah pertama wajib: tempel seluruh isi pesan ini persis kata per kata ke akhir `Should-do.md` (jangan ubah isi lama), commit file itu saja, push ke `origin/main`.
 
 Verifikasi: `./gradlew compileDebugKotlin --no-daemon` dan `npm run build` sukses, lalu push ke `main` tanpa force push dan pantau CI sampai sukses. Konfirmasi di laporan bahwa APK hasil CI memuat Client ID baru (workflow punya langkah cek Client ID di APK). Laporan singkat: hash commit dan link Actions.
+
+Kerjakan tugas berikut di repo `ErlanggaDev-Studios/Gydust` (main terbaru, cek dulu `git fetch`), lalu push ke `main` dan pastikan CI hijau. Efisien: kalau CI sudah hijau, langsung selesai dan lapor singkat.
+
+LANGKAH 0 (diusahakan, best effort): coba pasang Android emulator di lingkungan ini untuk smoke test aplikasi Gydust langsung (misalnya `sdkmanager` + `avdmanager` dengan system image tanpa Play Store, atau cara lain yang cocok). Kalau perlu unduhan besar, izin tidak tersedia, atau gagal dalam usaha wajar, SKIP saja dan lanjut ke tugas utama. Jangan habiskan waktu di sini. Kalau berhasil jalan, pakai untuk mengecek perubahan UI di bawah.
+
+TUGAS UTAMA:
+
+1) Bug: hapus buku di Android langsung hilang, tidak masuk Sampah
+- Saat pengguna menghapus buku di Android, buku itu hilang permanen dan tidak bisa dipulihkan.
+- Perbaiki supaya buku yang dihapus masuk Sampah (soft delete dengan `deletedAt`), bisa dipulihkan dan dihapus permanen dari layar Sampah, seperti bab. Pastikan daftar Sampah menampilkan buku juga (atau naskah yang dihapus) dan hitungannya benar.
+- Perilaku hapus bab yang sudah ada tidak boleh rusak.
+
+2) Sinkronisasi hapus buku dan bab (web + Android), aturan strict newest
+- Saat ini merge sinkronisasi tidak menghapus tulisan di perangkat lain (Merge.kt: gabungkan tanpa menghapus). Tambahkan supaya penghapusan ikut tersinkron.
+- Aturan strict: bandingkan berdasarkan data sinkronisasi terakhir. Untuk id yang sama, yang menang murni waktu terbaru: kalau `deletedAt` lebih baru dari `updatedAt` di sisi lain, hapus yang menang; kalau versi tulisan lebih baru, tulisan yang menang dan tidak jadi dihapus.
+- Berlaku untuk buku dan bab, di web (`syncEngine.ts` / `sync.ts` / merge) dan Android (`Merge.kt`, `Merge` terkait, `SyncEngine.kt`, `SyncManager.kt`). Tombstone tetap punya masa simpan (90 hari) supaya penghapusan tidak menyebar terus.
+- Yang kalah karena terhapus harus tetap bisa dipulihkan dari Sampah di perangkat tempat penghapusan menang, dan di perangkat lain buku/bab yang dihapus masuk Sampah juga (bukan hilang tanpa jejak), supaya bisa dipulihkan kalau pengguna mengubah pikiran.
+- Tambahkan unit test untuk kasus: hapus lebih baru dari edit, edit lebih baru dari hapus, hapus di satu sisi saat sisi lain tidak punya data, dan pemulihan dari Sampah.
+
+3) Tekan lama kartu buku di Pustaka Android
+- Di layar Pustaka Android, tekan lama (long-press) pada kartu buku memunculkan menu yang sama dengan menekan tombol titik tiga (Ubah buku, Pasang gambar sampul, Ekspor buku, Hapus buku).
+- Tap biasa tetap membuka buku seperti sekarang.
+- Pastikan haptic/feedback standar wajar dan tidak bentrok dengan tombol titik tiga.
+
+BATASAN KERAS: jangan sentuh signing, keystore, `.github/workflows/`, nama secret `LIBRATAMENTUM_*`, package `id.gydust.app`, URL `gydust.vercel.app`, `drive.appdata`, nama file data/sync/OAuth (`libratamentum.json`, dll), dan Client ID di `android/gradle.properties`. Jangan jalankan `assembleDebug`.
+
+Versi: naikkan bersamaan ke 1.6.8 / versionCode 24 di `android/app/build.gradle.kts`, `package.json`, `package-lock.json`, teks versi UI Setelan web dan Android.
+
+Langkah pertama wajib: tempel seluruh isi pesan ini persis kata per kata ke akhir `Should-do.md` (jangan ubah isi lama), commit file itu saja, push ke `origin/main`.
+
+Verifikasi: `npm run build`, `npm test`, `./gradlew compileDebugKotlin --no-daemon`, `./gradlew :app:testDebugUnitTest --no-daemon`. Push ke `main` tanpa force push, pantau CI sampai sukses. Kalau satu perintah gagal dua kali, berhenti dan laporkan. Laporan akhir singkat: hasil percobaan emulator (berhasil/skip), file berubah, hash commit, link Actions.
