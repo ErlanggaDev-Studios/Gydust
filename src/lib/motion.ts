@@ -109,6 +109,13 @@ export function useEntranceGate(
   return open && !reduced;
 }
 
+/** Kelas bungkus editor: animasi masuk sekali saat mount, bukan scroll-reveal. */
+export function editorWrapClassName(preview: boolean, reduced: boolean): string {
+  return ["editor-wrap", preview ? "editor-wrap--preview" : "", reduced ? "" : "editor-enter"]
+    .filter(Boolean)
+    .join(" ");
+}
+
 /** Gaya CSS untuk satu elemen yang ikut animasi masuk. */
 export function entranceStyle(
   play: boolean,

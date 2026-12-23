@@ -1,7 +1,7 @@
 {
   "name": "libratamentum",
   "private": true,
-  "version": "1.6.3",
+  "version": "1.6.4",
   "type": "module",
   "description": "Gydust — ruang menulis lokal-first. Semua fitur terbuka, gratis selamanya.",
   "scripts": {
