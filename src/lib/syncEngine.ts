@@ -24,6 +24,8 @@ export const POLL_MS = 8_000;
 export const POLL_JITTER_MS = 2_000;
 export const PUSH_DEBOUNCE_MS = 2_000;
 export const MAX_CAS_ATTEMPTS = 3;
+const SILENT_REFRESH_TIMEOUT_MS = 12_000;
+const SILENT_REFRESH_COOLDOWN_MS = 60_000;
 
 const GIS_SCRIPT = "https://accounts.google.com/gsi/client";
 const SCOPE = "https://www.googleapis.com/auth/drive.appdata";
@@ -143,6 +145,8 @@ function failGoogle(response: GoogleTokenResponse, fallback: string): SyncError 
 let googleToken: GoogleToken | null = null;
 let tokenLoaded = false;
 let loginInFlight: Promise<void> | null = null;
+let silentRefreshInFlight: Promise<GoogleToken | null> | null = null;
+let lastSilentRefreshAt = 0;
 
 async function loadStoredToken(): Promise<GoogleToken | null> {
   if (googleToken) return googleToken;
@@ -218,6 +222,32 @@ function requestToken(prompt: string, timeoutMs: number): Promise<GoogleToken> {
 }
 
 /**
+ * Coba perbarui access token secara senyap memakai sesi Google yang masih ada.
+ * Tidak menampilkan prompt izin; bila gagal, mesin menampilkan status pasif.
+ */
+async function trySilentRefresh(): Promise<GoogleToken | null> {
+  if (silentRefreshInFlight) return silentRefreshInFlight;
+  if (typeof window === "undefined" || !googleClientId()) return null;
+  const now = Date.now();
+  if (now - lastSilentRefreshAt < SILENT_REFRESH_COOLDOWN_MS) return null;
+  lastSilentRefreshAt = now;
+  const run = (async () => {
+    try {
+      const token = await requestToken("", SILENT_REFRESH_TIMEOUT_MS);
+      await storeToken(token);
+      setState({ connected: true, lastError: "", message: "" });
+      return token;
+    } catch {
+      return null;
+    }
+  })().finally(() => {
+    silentRefreshInFlight = null;
+  });
+  silentRefreshInFlight = run;
+  return run;
+}
+
+/**
  * Minta access token lewat Google Identity Services (token model).
  * Satu permintaan berjalan dalam satu waktu; panggilan ganda memakai janji yang sama.
  */
@@ -226,6 +256,7 @@ export function beginGoogleLogin(): Promise<void> {
   const run = (async () => {
     const token = await requestToken("consent", LOGIN_TIMEOUT_MS);
     await storeToken(token);
+    lastSilentRefreshAt = Date.now();
     setState({ connected: true, lastError: "" });
   })();
   loginInFlight = run.finally(() => {
@@ -254,9 +285,13 @@ export async function isGoogleConnected(): Promise<boolean> {
 async function googleAccessToken(): Promise<string> {
   const token = await loadStoredToken();
   if (token && token.expiresAt > Date.now() + 30_000) return token.accessToken;
+  if (token) {
+    const refreshed = await trySilentRefresh();
+    if (refreshed && refreshed.expiresAt > Date.now() + 30_000) return refreshed.accessToken;
+    throw await expireGoogleToken(refreshed ?? token);
+  }
   setState({ connected: false });
-  if (!token) throw new SyncError("Akun Google belum tersambung. Tekan Masuk dengan Google.");
-  throw await expireGoogleToken(token);
+  throw new SyncError("Akun Google belum tersambung. Tekan Masuk dengan Google.");
 }
 
 /** Hanya untuk pengujian: pasang token Google tanpa popup GIS dan simpan ke IndexedDB. */
@@ -277,6 +312,7 @@ export function setGoogleTokenForTest(accessToken: string, expiresInSeconds = 3_
 export async function disconnectGoogle(): Promise<void> {
   googleToken = null;
   tokenLoaded = true;
+  lastSilentRefreshAt = 0;
   await clearTokens("google");
   try {
     localStorage.removeItem(ETAG_KEY);
@@ -539,11 +575,11 @@ async function runSync(userInitiated: boolean): Promise<void> {
         writePending(false);
         setState({ pending: false });
       }
-      if (hadWork || userInitiated) {
-        const stamp = Date.now();
-        current.updateSync({ lastSyncAt: stamp, lastError: "" });
-        setState({ lastSyncAt: stamp, message: "Tersinkron." });
-      }
+      // Setiap putaran yang berhasil memperbarui waktu sinkron, termasuk saat
+      // tidak ada perubahan, supaya label "Terakhir sinkron …" tetap segar.
+      const stamp = Date.now();
+      current.updateSync({ lastSyncAt: stamp, lastError: "" });
+      setState({ connected: true, lastSyncAt: stamp, lastError: "", message: "Tersinkron." });
     } catch (error) {
       // Tarik latar yang tidak mengubah apa pun tidak boleh mengubah label status.
       if (userInitiated || announced) {
@@ -590,13 +626,16 @@ async function pushWithCas(current: EngineDeps): Promise<void> {
 
 async function refreshConnected(): Promise<void> {
   const token = await loadStoredToken();
-  const connected = Boolean(token && token.expiresAt > Date.now() + 30_000);
-  if (connected) {
+  if (token && token.expiresAt > Date.now() + 30_000) {
     setState({ connected: true, message: "" });
     return;
   }
   if (token) {
-    // Pasif saja: jangan panggil GIS otomatis saat halaman dimuat atau kembali tampil.
+    const refreshed = await trySilentRefresh();
+    if (refreshed && refreshed.expiresAt > Date.now() + 30_000) {
+      setState({ connected: true, message: "", lastError: "" });
+      return;
+    }
     setState({ connected: false, message: GOOGLE_SESSION_EXPIRED_MESSAGE });
     throw new SyncError(GOOGLE_SESSION_EXPIRED_MESSAGE);
   }
@@ -641,20 +680,31 @@ export async function pollOnce(): Promise<void> {
   try {
     const current = deps;
     const remote = await readRemote();
-    if (!remote) return;
+    if (!remote) {
+      void syncInBackground();
+      return;
+    }
     if (state.pending) {
       void syncInBackground();
       return;
     }
-    if (remote.etag === lastEtag() && lastEtag()) return;
+    if (remote.etag === lastEtag() && lastEtag()) {
+      const stamp = Date.now();
+      current.updateSync({ lastSyncAt: stamp, lastError: "" });
+      setState({ connected: true, lastSyncAt: stamp, lastError: "", message: "Tersinkron." });
+      return;
+    }
     markEngineWrite();
     const report = current.applySync(remote.text);
     rememberEtag(remote.etag);
+    const stamp = Date.now();
     if (report.changed) {
-      const stamp = Date.now();
       setState({ busy: true, message: "Menyinkronkan…", lastError: "" });
       current.updateSync({ lastSyncAt: stamp, lastError: "" });
-      setState({ lastSyncAt: stamp, message: "Tersinkron.", busy: false });
+      setState({ connected: true, lastSyncAt: stamp, message: "Tersinkron.", busy: false, lastError: "" });
+    } else {
+      current.updateSync({ lastSyncAt: stamp, lastError: "" });
+      setState({ connected: true, lastSyncAt: stamp, message: "Tersinkron.", lastError: "" });
     }
   } catch {
     // Galat jaringan saat polling latar diabaikan; coba lagi di putaran berikutnya.
@@ -686,8 +736,10 @@ export function startEngine(next: EngineDeps): () => void {
   if (readPending()) setState({ pending: true });
   void refreshConnected()
     .then(() => {
-      if (state.pending) return syncInBackground();
-      return undefined;
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        return undefined;
+      }
+      return syncInBackground();
     })
     .catch(() => undefined);
   schedulePoll();
@@ -718,6 +770,8 @@ export function resetEngineForTest(): void {
   tokenLoaded = false;
   loginInFlight = null;
   gisLoading = null;
+  silentRefreshInFlight = null;
+  lastSilentRefreshAt = 0;
   state = { busy: false, connected: false, pending: false, lastSyncAt: 0, lastError: "", message: "" };
   listeners.clear();
 }

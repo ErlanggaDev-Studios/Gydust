@@ -48,8 +48,8 @@ android {
         applicationId = "id.gydust.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 21
-        versionName = "1.6.5"
+        versionCode = 22
+        versionName = "1.6.6"
         buildConfigField("String", "GOOGLE_CLIENT_ID", buildConfigString(googleClientId))
         buildConfigField("String", "GOOGLE_CLIENT_SECRET", buildConfigString(googleClientSecret))
         vectorDrawables.useSupportLibrary = true

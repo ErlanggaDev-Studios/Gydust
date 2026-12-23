@@ -2,6 +2,7 @@ package id.gydust.app.ui.screens
 
 // Layar pustaka Gydust: state layar, pemilih sampul, dan pemanggilan dialog buku.
 
+import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -29,6 +30,7 @@ import id.gydust.app.data.Book
 import id.gydust.app.data.GydustStore
 import id.gydust.app.export.BookExport
 import id.gydust.app.export.ExportCoverStore
+import id.gydust.app.sync.SyncManager
 import id.gydust.app.ui.components.ConfirmDialog
 import id.gydust.app.ui.components.CoverCropDialog
 import id.gydust.app.ui.components.ExportSheet
@@ -74,6 +76,8 @@ fun LibraryScreen(
     }
 
     val context = LocalContext.current
+    val backupPrefs = remember { context.getSharedPreferences("libratamentum-backup", Context.MODE_PRIVATE) }
+    var backupDismissed by remember { mutableStateOf(backupPrefs.getBoolean("reminderDismissed", false)) }
     var backupText by remember { mutableStateOf("") }
     val backupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -95,6 +99,10 @@ fun LibraryScreen(
     val lastBackupAt = data.settings.lastBackupAt
     val backupOverdue = lastBackupAt == 0L ||
         System.currentTimeMillis() - lastBackupAt >= BACKUP_REMINDER_DAYS * DAY_MILLIS
+    val driveConnected = data.settings.sync.enabled &&
+        data.settings.sync.provider == "drive" &&
+        SyncManager.hasGoogleAccount(context)
+    val showBackupReminder = backupOverdue && !backupDismissed && !driveConnected
 
     fun backupNow() {
         if (data.settings.backupFolder.isNotBlank() && store.backupFresh()) {
@@ -170,8 +178,12 @@ fun LibraryScreen(
                 lastChapter = lastChapter,
                 lastBook = lastBook,
                 lastBackupAt = lastBackupAt,
-                backupOverdue = backupOverdue,
+                showBackupCard = showBackupReminder,
                 onBackup = { backupNow() },
+                onDismissBackup = {
+                    backupDismissed = true
+                    backupPrefs.edit().putBoolean("reminderDismissed", true).apply()
+                },
                 onOpenBook = onOpenBook,
                 onOpenChapter = onOpenChapter,
                 onCreateBook = { showCreate = true },

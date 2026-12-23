@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BarChart3,
   Clock3,
@@ -9,6 +9,7 @@ import {
   Plus,
   Search,
   Settings as SettingsIcon,
+  X,
 } from "lucide-react";
 import { BookCover } from "../components/Cover";
 import { CoverCropDialog } from "../components/CoverCropDialog";
@@ -43,8 +44,10 @@ import {
   relative,
 } from "../lib/text";
 import { showSnackbar, toast } from "../lib/toast";
+import { isGoogleConnected } from "../lib/syncEngine";
 
 const BACKUP_DAYS = 5;
+const BACKUP_CARD_DISMISSED_KEY = "libratamentum.backupCardDismissed";
 
 export function LibraryScreen() {
   const { data, deleteBook, restoreBook, setBookCover, removeBookCover, updateSettings } = useStore();
@@ -60,6 +63,14 @@ export function LibraryScreen() {
   const [importOpen, setImportOpen] = useState(false);
   const [crop, setCrop] = useState<{ bookId: string; source: string } | null>(null);
   const [backupBusy, setBackupBusy] = useState(false);
+  const [backupDismissed, setBackupDismissed] = useState(() => {
+    try {
+      return localStorage.getItem(BACKUP_CARD_DISMISSED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [driveConnected, setDriveConnected] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingBookRef = useRef<string | null>(null);
 
@@ -83,11 +94,43 @@ export function LibraryScreen() {
     : undefined;
   const resumeBook = resume ? data.books.find((book) => book.id === resume.bookId) : undefined;
 
+  const sync = data.settings.sync;
+  useEffect(() => {
+    let alive = true;
+    if (!sync.enabled || sync.provider !== "drive") {
+      setDriveConnected(false);
+      return () => {
+        alive = false;
+      };
+    }
+    void isGoogleConnected()
+      .then((value) => {
+        if (alive) setDriveConnected(value);
+      })
+      .catch(() => {
+        if (alive) setDriveConnected(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [sync.enabled, sync.provider, sync.lastSyncAt]);
+
   const lastBackupAt = data.settings.lastBackupAt;
   const showBackupReminder =
     data.books.length > 0 &&
     activeChapters.length > 0 &&
+    !backupDismissed &&
+    !driveConnected &&
     (lastBackupAt === 0 || Date.now() - lastBackupAt >= BACKUP_DAYS * 86_400_000);
+
+  const dismissBackupReminder = () => {
+    setBackupDismissed(true);
+    try {
+      localStorage.setItem(BACKUP_CARD_DISMISSED_KEY, "1");
+    } catch {
+      // Penyimpanan diblokir: kartu tetap tertutup selama tab ini terbuka.
+    }
+  };
 
   const backupNow = async () => {
     if (backupBusy) return;
@@ -176,6 +219,14 @@ export function LibraryScreen() {
               stagger: 16,
             })}
           >
+            <button
+              type="button"
+              className="backup-card-close"
+              aria-label="Tutup pengingat cadangan"
+              onClick={dismissBackupReminder}
+            >
+              <X size={16} />
+            </button>
             <div className="backup-card-icon">
               <CloudUpload size={20} />
             </div>
