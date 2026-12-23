@@ -19,7 +19,14 @@ import {
 } from "../lib/editorFont";
 import { documentForChapter } from "../lib/export";
 import { customFonts, loadExportFontCss } from "../lib/fonts";
-import { EASE_OUT, EASE_SOFT, EASE_STANDARD, entranceStyle, useReducedMotion } from "../lib/motion";
+import {
+  EASE_OUT,
+  EASE_SOFT,
+  EASE_STANDARD,
+  editorWrapClassName,
+  entranceStyle,
+  useReducedMotion,
+} from "../lib/motion";
 import { back, navigate } from "../lib/router";
 import { useStore } from "../lib/store";
 import { countWords, formatNumber, readingMinutes } from "../lib/text";
@@ -322,7 +329,7 @@ export function EditorScreen({ chapterId }: { chapterId: string }) {
       )}
 
       <div
-        className={`editor-wrap enter${preview ? " editor-wrap--preview" : ""}`}
+        className={editorWrapClassName(preview, reduced)}
         style={enterStyle({
           index: 0,
           from: "START",

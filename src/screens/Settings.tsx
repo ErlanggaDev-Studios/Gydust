@@ -856,7 +856,7 @@ export function SettingsScreen() {
         </SettingsSection>
 
         <SettingsSection label="TENTANG" labelIndex={15} cardIndex={16} {...sectionProps}>
-          <h3 className="card-title">Gydust 1.6.3</h3>
+          <h3 className="card-title">Gydust 1.6.4</h3>
           <p className="card-text">
             Editor menulis untuk naskah panjang. Tulis buku, cerpen, puisi, atau catatan harian tanpa gangguan.
           </p>

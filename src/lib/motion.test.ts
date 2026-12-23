@@ -5,6 +5,7 @@ import {
   ENTER_MIN_MS,
   ENTER_MS,
   EXIT_MS,
+  editorWrapClassName,
   entranceStyle,
 } from "./motion";
 import { planRevealEnter, planRevealExit } from "./reveal";
@@ -46,5 +47,14 @@ describe("scroll-reveal", () => {
     expect(planRevealExit(true, true, true)).toBe("seen");
     expect(planRevealExit(true, false, true)).toBe("seen");
     expect(planRevealExit(false, true, true)).toBe("hidden");
+  });
+
+  it("bungkus editor tidak memakai scroll-reveal .enter dan kelasnya stabil", () => {
+    const normal = editorWrapClassName(false, false);
+    expect(normal.split(" ")).not.toContain("enter");
+    expect(normal.split(" ")).toContain("editor-enter");
+    expect(editorWrapClassName(false, false)).toBe(normal);
+    expect(editorWrapClassName(true, false).split(" ")).toContain("editor-wrap--preview");
+    expect(editorWrapClassName(false, true).split(" ")).not.toContain("editor-enter");
   });
 });

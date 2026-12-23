@@ -1019,6 +1019,13 @@ img {
     transition: opacity 200ms var(--ease-exit) 0ms, transform 200ms var(--ease-exit) 0ms;
   }
 
+  /* Bungkus editor hanya memakai animasi masuk sekali saat mount. Kelas ini
+     tidak ikut useScrollReveal, jadi naskah tidak memudar saat data bab atau
+     status simpan berubah. */
+  .editor-enter {
+    animation: gydustEnter var(--enter-duration, 450ms) var(--ease-soft) var(--enter-delay, 0ms) both;
+  }
+
   /* Kartu Setelan tidak memudar sendiri saat keluar layar; pudarnya diatur
      mask tepi (.settings-edge-fade) supaya tetap penuh selama masih terbaca. */
   .reveal-ready .enter--stay.is-leaving,

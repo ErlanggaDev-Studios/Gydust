@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { Toasts } from "./components/Toasts";
 import { Shell } from "./components/Shell";
 import { exportJson } from "./lib/backup";
@@ -76,7 +76,7 @@ export default function App() {
       ?.setAttribute("content", dark ? "#121616" : settings.theme === "sepia" ? "#EBDFC9" : "#F4EFE4");
   }, [settings.theme]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
   }, [route]);
 
