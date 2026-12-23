@@ -171,3 +171,21 @@ Verifikasi sebelum push:
 - Jalankan `npm run build` dan `npm test` untuk web.
 
 Lalu commit dan push hanya ke `main` (tanpa force push, tanpa branch baru di remote), pantau GitHub Actions sampai sukses. Kalau satu perintah gagal dua kali, berhenti dan laporkan errornya. Di akhir laporkan: daftar identifier/file yang di-rename, file yang diubah, hash commit, link Actions, dan langkah uji.
+
+Bug baru di web Gydust, langsung perbaiki sampai CI hijau. Repo `ErlanggaDev-Studios/Libratamentum`, main terbaru `bdb0b03` (versi 1.6.3/19).
+
+Gejala (di web, browser HP): saat membuka naskah buku (route `#/tulis/...`), isi bab sempat tampil normal, lalu seluruh teks memudar sampai hampir hilang/kosong sebentar, baru header judul bab (misalnya "Bab 1 — Kereta Terlambat") dan teks muncul lagi. Jadi ada kedip/fade kosong saat mount halaman editor. Urutan yang terekam di layar: teks tampil, muncul status "Tersimpan", teks memudar ke kosong, header bab muncul, teks tampil lagi. Semua terjadi dalam sekitar 2-4 detik.
+
+Dugaan awal: animasi masuk (`rememberEntranceGate` atau fade/transisi mount) di layar editor/reader web main dua kali atau ter-reset oleh perubahan state (misalnya saat data bab selesai dimuat atau status simpan berubah), sehingga konten di-fade ulang. Cek juga apakah konten dirender ulang dengan key berbeda saat bab dimuat.
+
+Yang harus dikerjakan:
+1. Telusuri layar editor/naskah web dan animasi masuknya, cari penyebab teks memudar kosong saat membuka bab.
+2. Perbaiki supaya naskah langsung tampil stabil tanpa kedip/fade kosong. Kalau perlu, animasi masuk hanya sekali saat halaman pertama dibuka, dan tidak diulang saat data bab atau status simpan berubah.
+3. Pastikan tidak merusak transisi antar bab, scroll, atau editor Android (Android tidak boleh diubah perilakunya).
+4. Jangan sentuh signing, keystore, `.github/workflows/`, `applicationId`, package `id.libratamentum.app`, URL, atau hal sync/OAuth.
+
+Versi: naikkan bersamaan ke 1.6.4 / versionCode 20 di `android/app/build.gradle.kts`, `package.json`, `package-lock.json`, dan teks versi UI Setelan web dan Android.
+
+Langkah pertama wajib: tempel seluruh isi pesan ini persis kata per kata ke akhir `Should-do.md` (jangan ubah isi lama), commit file itu saja, push ke `origin/main`.
+
+Verifikasi: jalankan `npm run build` dan `npm test`, tambahkan test kalau memungkinkan untuk memastikan editor tidak remount/fade ulang saat data bab dimuat. Jangan jalankan `assembleDebug`. Push ke `main` saja tanpa force push, pantau GitHub Actions sampai sukses. Kalau satu perintah gagal dua kali, berhenti dan laporkan errornya. Di akhir laporkan penyebab, file yang diubah, hash commit, link Actions, dan langkah uji.
