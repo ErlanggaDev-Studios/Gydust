@@ -33,12 +33,16 @@ internal class StoreChapters(private val store: GydustStore) {
     }
 
     fun updateChapterTitle(id: String, title: String) {
-        if (store.chapterOf(store.currentData(), id) == null) return
+        val chapter = store.chapterOf(store.currentData(), id) ?: return
+        val next = title.ifBlank { "Bab tanpa judul" }
+        // Judul yang tidak berubah tidak boleh menaikkan updatedAt; membuka bab
+        // saja tidak boleh membuat versi lama menang saat sinkronisasi.
+        if (chapter.title == next) return
         val stamp = store.now()
         store.update { data ->
             data.copy(
                 chapters = data.chapters.map {
-                    if (it.id == id) it.copy(title = title.ifBlank { "Bab tanpa judul" }, updatedAt = stamp) else it
+                    if (it.id == id) it.copy(title = next, updatedAt = stamp) else it
                 },
                 books = data.books.map {
                     if (it.id == store.chapterOf(data, id)?.bookId) it.copy(updatedAt = stamp) else it

@@ -265,7 +265,7 @@ img {
   border-top: 1px solid var(--border);
 }
 
-[data-display="desktop-mobile"] .bottom-nav {
+:root[data-display="desktop-mobile"] .bottom-nav {
   left: 50%;
   right: auto;
   transform: translateX(-50%);
