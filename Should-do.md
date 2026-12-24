@@ -290,3 +290,26 @@ Versi: naikkan bersamaan ke 1.6.8 / versionCode 24 di `android/app/build.gradle.
 Langkah pertama wajib: tempel seluruh isi pesan ini persis kata per kata ke akhir `Should-do.md` (jangan ubah isi lama), commit file itu saja, push ke `origin/main`.
 
 Verifikasi: `npm run build`, `npm test`, `./gradlew compileDebugKotlin --no-daemon`, `./gradlew :app:testDebugUnitTest --no-daemon`. Push ke `main` tanpa force push, pantau CI sampai sukses. Kalau satu perintah gagal dua kali, berhenti dan laporkan. Laporan akhir singkat: hasil percobaan emulator (berhasil/skip), file berubah, hash commit, link Actions.
+
+Lanjutan. `main` sekarang di `8c4ed2f` (versi 1.6.8/24, CI hijau). Emulator sudah terbukti tidak bisa (tidak ada `/dev/kvm`), jadi jangan coba lagi.
+
+Langkah pertama wajib: tempel seluruh isi pesan ini persis kata per kata ke akhir `Should-do.md` (jangan ubah isi lama), commit file itu saja, push ke `origin/main`, baru kerjakan sisanya.
+
+Yang harus dikerjakan sekarang: uji dan rapikan, secukupnya, jangan ekstrem dan jangan buang waktu.
+
+1) Tes stress singkat dan efektif
+- Web: jalankan aplikasi (dev server/preview) lalu skrip/uji otomatis kalau bisa, atau minimal unit test, untuk: menulis ratusan paragraf dalam satu bab, simpan, buka ulang, ekspor semua format (PDF, DOCX, EPUB, HTML, MD, TXT), impor balik, hapus buku lalu pulihkan dari Sampah, dan sync (merge strict newest). Pastikan tidak ada data hilang atau crash.
+- Android: cukup uji unit untuk logika store/merge/sampah kalau belum cukup cakupannya. Jangan jalankan `assembleDebug`. `compileDebugKotlin` dan `:app:testDebugUnitTest` wajib lulus.
+
+2) Tes visual secukupnya: cari bug scroll, navigasi, dan animasi
+- Fokus: (a) scroll di Pustaka dan di editor (termasuk saat keyboard muncul), (b) navigasi antar layar dan tombol back, (c) animasi yang patah, dobel, atau nge-lag, termasuk animasi buka bab di editor dan animasi tombol saat ditekan.
+- Untuk web, cek di browser sungguhan: buka tiap layar, scroll cepat dan lambat, buka-tutup bab berkali-kali, tekan tombol sync, buka Sampah, dan perhatikan apakah ada kedip kosong, lompatan posisi, atau animasi dobel.
+- Untuk Android, karena tidak ada emulator, audit kode di layar yang baru diubah (`LibraryScreen.kt`, `LibraryCards.kt`, `LibraryList.kt`, `BookScreen.kt`, `EditorScreen.kt`, `TrashScreen.kt`, `SettingsScreen.kt`) untuk pola animasi/scroll yang berisiko (misalnya animasi dipicu ulang saat recompose, `LaunchedEffect` dengan key salah, `animateItemPlacement`, nested scroll, atau konten yang dirender dua kali). Perbaiki yang jelas berisiko.
+
+3) Perbaiki temuan yang dirasa cukup. Kalau setelah pengecekan ternyata tidak ada bug berarti, cukup katakan begitu dan jangan mengarang perubahan.
+
+4) Setelah semua beres: naikkan versi ke 1.7.0 / versionCode 25 di `android/app/build.gradle.kts`, `package.json`, `package-lock.json`, dan teks versi Setelan web serta Android.
+
+BATASAN KERAS tetap: jangan sentuh signing, keystore, `.github/workflows/`, nama secret `LIBRATAMENTUM_*`, package `id.gydust.app`, URL `gydust.vercel.app`, `drive.appdata`, nama file data/sync/OAuth, dan Client ID di `android/gradle.properties`. Jangan force push, jangan bikin branch baru di remote.
+
+Verifikasi akhir: `npm run build`, `npm test`, `./gradlew compileDebugKotlin --no-daemon`, `./gradlew :app:testDebugUnitTest --no-daemon`. Push ke `main` dan pastikan CI hijau. Laporan akhir singkat: apa yang dites, bug apa yang ditemukan dan diperbaiki, yang sengaja tidak diperbaiki, hash commit, link Actions. Kalau CI hijau, langsung selesai.
