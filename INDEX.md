@@ -536,3 +536,18 @@ Penyebab: perbaikan EPUB web (`font-weight:400`, `font-synthesis:none`, aturan p
 | `src/screens/Settings.tsx`, `src/styles/app.css` | Kartu dan label Setelan memakai `enter enter--stay` (#20). Tambah lapisan pudar tepi tetap `.settings-edge-fade` atas dan bawah dengan tinggi 20px, warna latar tema `--bg`, tanpa menangkap sentuhan; pudar atas baru tampil setelah halaman digulir, transisi dimatikan saat reduced motion (#19). Batas: hanya layar Setelan web. |
 | `package.json`, `package-lock.json`, `android/app/build.gradle.kts`, `src/screens/Settings.tsx`, `src/components/Shell.tsx`, `android/.../SettingsScreen.kt` | Versi 1.6.1 dan `versionCode` 17; signing tidak berubah. |
 | `INDEX.md` | Tambah bagian perbaikan bug #19 dan #20. |
+
+
+## Uji stress, audit visual, dan rilis 1.7.0
+
+| File | Ringkasan dan batas |
+|---|---|
+| `src/lib/store.tsx`, `src/lib/backup.ts`, `src/lib/export.ts`, `src/lib/import/*` | Tidak diubah. Diuji di peramban sungguhan: 300 paragraf satu bab, simpan, muat ulang, ekspor Markdown/TXT/HTML/DOCX/EPUB/PDF, impor balik kelima format berteks utuh, hapus buku ke Sampah lalu pulihkan, dan merge strict newest (hapus menang, suntingan lebih baru menang, pulihkan menang atas tombstone). PDF ekspor berupa gambar tanpa lapisan teks, jadi impor balik PDF ditolak dengan pesan OCR; tidak diubah. |
+| `src/styles/app.css` | Perbaikan navigasi bawah: aturan `:root[data-display="desktop-mobile"] .bottom-nav` dinaikkan spesifisitasnya supaya `left: 50%` dan `transform: translateX(-50%)` tidak dikalahkan aturan dasar; sebelumnya bilah navigasi bergeser setengah lebar ke kiri di mode desktop-mobile. |
+| `android/.../data/StoreChapters.kt` | `updateChapterTitle` berhenti lebih awal bila judul sama, jadi membuka bab tidak menaikkan `updatedAt` bab/buku dan tidak membuat versi lama menang saat sinkronisasi strict newest. |
+| `android/app/build.gradle.kts`, `package.json`, `package-lock.json`, `src/screens/Settings.tsx`, `src/components/Shell.tsx`, `android/.../ui/screens/SettingsScreen.kt` | Versi 1.7.0 dan `versionCode` 25; signing dan konfigurasi lain tidak berubah. |
+| `INDEX.md` | Tambah bagian uji stress, audit visual, dan rilis 1.7.0. |
+
+### Audit Android tanpa emulator
+
+Layar `LibraryScreen.kt`, `LibraryCards.kt`, `LibraryList.kt`, `BookScreen.kt`, `EditorScreen.kt`, `TrashScreen.kt`, `SettingsScreen.kt` diperiksa: `entrance` memakai `graphicsLayer` dan `LaunchedEffect(motion, positionKnown, inViewport)` dengan status `rememberSaveable` per item `LazyColumn`, tidak ada `animateItemPlacement` maupun animasi yang dipicu ulang oleh recompose; temuan yang diperbaiki hanya `updateChapterTitle` di atas.
