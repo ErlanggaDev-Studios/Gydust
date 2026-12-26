@@ -313,3 +313,22 @@ Yang harus dikerjakan sekarang: uji dan rapikan, secukupnya, jangan ekstrem dan 
 BATASAN KERAS tetap: jangan sentuh signing, keystore, `.github/workflows/`, nama secret `LIBRATAMENTUM_*`, package `id.gydust.app`, URL `gydust.vercel.app`, `drive.appdata`, nama file data/sync/OAuth, dan Client ID di `android/gradle.properties`. Jangan force push, jangan bikin branch baru di remote.
 
 Verifikasi akhir: `npm run build`, `npm test`, `./gradlew compileDebugKotlin --no-daemon`, `./gradlew :app:testDebugUnitTest --no-daemon`. Push ke `main` dan pastikan CI hijau. Laporan akhir singkat: apa yang dites, bug apa yang ditemukan dan diperbaiki, yang sengaja tidak diperbaiki, hash commit, link Actions. Kalau CI hijau, langsung selesai.
+
+Tugas kecil di repo `ErlanggaDev-Studios/Gydust` (main terbaru, cek `git fetch` dulu), lalu push ke `main` dan pastikan CI hijau. Prompt ini tetap untuk repo Gydust; Gydust Reader adalah aplikasi pembaca pendamping yang memakai project Google Cloud yang sama.
+
+Aturan kerja:
+- Simpan prompt ini verbatim di `Should-do.md`, tapi JANGAN push hanya untuk file itu. Kerjakan tugasnya dulu, lalu commit dan push sekali bersama perbaikannya, supaya CI tidak jalan sia-sia.
+- Jangan sentuh keystore, signing, `.github/workflows/`, nama secret `LIBRATAMENTUM_*`, package `id.gydust.app`, URL `gydust.vercel.app`, maupun file data/sync/OAuth yang tidak berkaitan.
+- Commit dan push hanya ke `main`, tanpa force push.
+- Naikkan `versionName` dan `versionCode` bersamaan: 1.7.1 / 26.
+- Pakai build rilis bertanda tangan, bukan debug. Jangan pakai `assembleDebug` untuk paket rilis.
+- Jangan menulis nilai secret apa pun di kode atau laporan.
+
+Tugas:
+1. Ganti `libratamentum.googleClientId` di `android/gradle.properties` dari `555058152873-fminkkdrvm8kfl53a1jjpk5cdhvvo2ld.apps.googleusercontent.com` ke `555058152873-1pbum84tleg639lbso1gsupg2ec5h3jp.apps.googleusercontent.com`.
+2. Cari sisa pemakaian client ID Desktop lama (`...fminkk...`) di kode Android yang dipakai login Google, lalu ganti semuanya ke ID baru. Client Web (`...fsbav6...`) jangan diubah.
+3. Pastikan login Google lewat peramban di Android memakai client ID baru dan tetap membaca secret dari tempat yang sama (`LIBRATAMENTUM_GOOGLE_CLIENT_SECRET`). Nama secret dan cara pembacaan secret di workflow jangan diubah.
+4. Jalankan compile check dan tes yang ada sebelum push.
+5. Pastikan CI hijau dan rilis APK versi 1.7.1 terbit.
+
+Laporan singkat: commit, file yang diubah, hasil tes, link APK rilis 1.7.1, dan hal yang perlu dites Putra di HP.
