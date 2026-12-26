@@ -269,7 +269,7 @@ Web sekarang memakai model data skema 2 yang sama dengan Android 1.4.1+, disimpa
 
 | File | Ringkasan dan batas |
 |---|---|
-| `android/gradle.properties` | `libratamentum.googleClientId` diisi Client ID OAuth client Desktop app (`555058152873-1pbum84tleg639lbso1gsupg2ec5h3jp.apps.googleusercontent.com`); batas: konfigurasi build, bukan Client ID web. |
+| `android/gradle.properties` | `libratamentum.googleClientId` diisi Client ID OAuth client Desktop app (`91905330576-4ku4q4qaeo1jc46uekca44rgeoek3fch.apps.googleusercontent.com`); batas: konfigurasi build, bukan Client ID web. |
 | `android/app/build.gradle.kts` | Helper `configValue`/`buildConfigString`; `BuildConfig.GOOGLE_CLIENT_SECRET` dari `libratamentum.googleClientSecret` atau env `LIBRATAMENTUM_GOOGLE_CLIENT_SECRET`; batas: konfigurasi build. |
 | `android/.../sync/SyncManager.kt` | `connectGoogle`, refresh di `engineFor`, dan `test` meneruskan `BuildConfig.GOOGLE_CLIENT_SECRET` ke `OAuth.exchange`/`OAuth.refresh`; batas: hanya alur Google Android. |
 | `.github/workflows/android.yml` | Meneruskan secret `LIBRATAMENTUM_GOOGLE_CLIENT_ID` dan `LIBRATAMENTUM_GOOGLE_CLIENT_SECRET` ke langkah build, peringatan bila secret kosong, cek Client ID ada di APK; batas: CI rilis. |
@@ -556,6 +556,14 @@ Layar `LibraryScreen.kt`, `LibraryCards.kt`, `LibraryList.kt`, `BookScreen.kt`, 
 
 | File | Ringkasan dan batas |
 |---|---|
-| `android/gradle.properties` | `libratamentum.googleClientId` diganti ke Client ID OAuth Desktop app baru `555058152873-1pbum84tleg639lbso1gsupg2ec5h3jp.apps.googleusercontent.com`. Login Google Android membaca ID lewat `BuildConfig.GOOGLE_CLIENT_ID`; secret tetap dari `LIBRATAMENTUM_GOOGLE_CLIENT_SECRET`. Client ID web tidak diubah. |
+| `android/gradle.properties` | `libratamentum.googleClientId` diganti ke Client ID OAuth Desktop app baru `555058152873-1pbum84tleg639lbso1gsupg2ec5h3jp.apps.googleusercontent.com` (lalu ke `91905330576-4ku4q4qaeo1jc46uekca44rgeoek3fch.apps.googleusercontent.com` di 1.7.2). Login Google Android membaca ID lewat `BuildConfig.GOOGLE_CLIENT_ID`; secret tetap dari `LIBRATAMENTUM_GOOGLE_CLIENT_SECRET`. Client ID web tidak diubah. |
 | `android/app/build.gradle.kts`, `package.json`, `package-lock.json`, `src/screens/Settings.tsx`, `src/components/Shell.tsx`, `android/.../ui/screens/SettingsScreen.kt` | Versi 1.7.1 dan `versionCode` 26; signing dan konfigurasi lain tidak berubah. |
 | `INDEX.md` | Tambah bagian ganti Client ID Google Android dan rilis 1.7.1. |
+
+## Pindah ke OAuth client Desktop project "Gydust Projects" dan rilis 1.7.2
+
+| File | Ringkasan dan batas |
+|---|---|
+| `android/gradle.properties` | `libratamentum.googleClientId` diganti ke `91905330576-4ku4q4qaeo1jc46uekca44rgeoek3fch.apps.googleusercontent.com` (OAuth Desktop app project "Gydust Projects"). Secret tetap dari GitHub secret `LIBRATAMENTUM_GOOGLE_CLIENT_SECRET` lewat workflow yang sama. Client ID web tidak diubah. |
+| `android/app/build.gradle.kts`, `package.json`, `package-lock.json`, `src/screens/Settings.tsx`, `src/components/Shell.tsx`, `android/.../ui/screens/SettingsScreen.kt` | Versi 1.7.2 dan `versionCode` 27; signing dan konfigurasi lain tidak berubah. |
+| `INDEX.md` | Tambah bagian pindah ke OAuth client Desktop project baru dan rilis 1.7.2. |

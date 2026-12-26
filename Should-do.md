@@ -332,3 +332,21 @@ Tugas:
 5. Pastikan CI hijau dan rilis APK versi 1.7.1 terbit.
 
 Laporan singkat: commit, file yang diubah, hasil tes, link APK rilis 1.7.1, dan hal yang perlu dites Putra di HP.
+
+---
+
+Konteks repo: kamu bekerja di repo `ErlanggaDev-Studios/Gydust` (main terbaru, commit `3b81bac`, versi 1.7.1/26). Gydust adalah editor naskah Android (Kotlin/Compose) + web (React/TS), sinkronisasi Drive lewat `drive.appdata`, tanpa akun/iklan. Pemilik repo baru membuat project Google Cloud baru "Gydust Projects" untuk Gydust dan alat pasangannya Gydust Reader (https://github.com/ErlanggaDev-Studios/Gydust-reader).
+
+Aturan kerja:
+- Tulis prompt ini ke `Should-do.md`, commit lokal dulu, lalu kerjakan langsung. Jangan push commit yang isinya cuma dokumen; push sekali bersama perbaikan.
+- Jangan sentuh keystore, signing, `.github/workflows/`, nama secret `LIBRATAMENTUM_*`, package `id.gydust.app`, URL `gydust.vercel.app`, nama file data/sync/OAuth, atau client secret di repo.
+- Pakai build release bertanda tangan. Sebelum push: compile check dan tes. Sesudah push: cek CI hijau.
+- Naikkan `versionName` dan `versionCode` bersamaan. Commit/push hanya ke `main`, tanpa force push.
+
+Tugas: pindahkan Gydust Android ke OAuth client Desktop project baru.
+1. Di `android/gradle.properties`, ganti `libratamentum.googleClientId` dari `555058152873-1pbum84tleg639lbso1gsupg2ec5h3jp.apps.googleusercontent.com` ke `91905330576-4ku4q4qaeo1jc46uekca44rgeoek3fch.apps.googleusercontent.com`. Secret client barunya sudah dipasang pemilik di GitHub secret `LIBRATAMENTUM_GOOGLE_CLIENT_SECRET`; workflow sudah membacanya, jangan diubah.
+2. Perbarui `INDEX.md` dan catatan lain yang menyebut client ID Desktop lama, secukupnya.
+3. Naikkan versi ke 1.7.2 / 27 di `android/app/build.gradle.kts`, `package.json`, `package-lock.json`, `src/screens/Settings.tsx`, `src/components/Shell.tsx`, `SettingsScreen.kt`.
+4. Jangan ubah client ID web di kode repo ini; web diatur lewat env Vercel oleh pemilik.
+
+Akhiri dengan: commit hash, hasil build/tes, link run CI hijau dan nama artefak APK rilis, plus hal yang perlu dicek pemilik di HP.
