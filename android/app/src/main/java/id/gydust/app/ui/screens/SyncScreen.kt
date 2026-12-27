@@ -113,6 +113,10 @@ fun SyncScreen(store: GydustStore, onBack: () -> Unit) {
         store.updateSettings { it.copy(sync = transform(it.sync)) }
     }
 
+    LaunchedEffect(settings.enabled, settings.provider) {
+        SyncManager.onForeground(context.applicationContext, store)
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             discovery?.let { LanSync.stopDiscovery(context, it) }

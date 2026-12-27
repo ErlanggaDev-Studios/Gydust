@@ -174,7 +174,7 @@ object SyncManager {
                 delay(POLL_MS + Random.nextLong(0L, JITTER_MS))
                 if (!foreground) break
                 val settings = store.state.value.settings.sync
-                if (!settings.enabled || SyncProvider.of(settings.provider) != SyncProvider.DRIVE) break
+                if (!settings.enabled || SyncProvider.of(settings.provider) != SyncProvider.DRIVE) continue
                 current.pollOnce()
             }
         }
