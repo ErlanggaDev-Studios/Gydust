@@ -134,8 +134,10 @@ internal class SyncEngine(
                     message = if (changed != null) "Perubahan baru digabung." else "Tersinkron.",
                 )
             }
-        } catch (_: Exception) {
-            // Galat jaringan saat polling latar diabaikan; dicoba lagi di putaran berikutnya.
+        } catch (error: Exception) {
+            if (error is SyncException && (error.code == 400 || error.code == 401)) {
+                update { it.copy(connected = false, lastError = error.message.orEmpty()) }
+            }
         }
         return changed
     }

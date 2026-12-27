@@ -206,7 +206,7 @@ fun SyncScreen(store: GydustStore, onBack: () -> Unit) {
                     if (googleConnected) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "Tersambung",
+                                if (status.connected) "Tersambung" else "Terputus",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = colors.accent,
                                 modifier = Modifier.weight(1f),
