@@ -39,7 +39,11 @@ internal class SyncEngine(
         private set
 
     private val syncLock = Any()
-    private var lastEngineWriteAt = 0L
+    /** Aktif hanya di thread mesin selama ia menulis data, bukan berdasarkan jeda waktu. */
+    private val engineWriting = ThreadLocal<Boolean>()
+
+    /** Naik setiap ada perubahan pengguna; mencegah antrean terhapus saat unggahan berjalan. */
+    @Volatile private var localRevision = 0
 
     private fun update(transform: (EngineState) -> EngineState) {
         state = transform(state)
@@ -57,13 +61,19 @@ internal class SyncEngine(
 
     /** Tandai perubahan lokal; SyncManager mengunggahnya setelah jeda 2 detik. */
     fun markLocalChange() {
-        if (host.now() - lastEngineWriteAt < ENGINE_WRITE_WINDOW_MS) return
+        if (engineWriting.get() == true) return
+        localRevision++
         store.put(KEY_PENDING, "1")
         update { it.copy(pending = true) }
     }
 
-    private fun markEngineWrite() {
-        lastEngineWriteAt = host.now()
+    private fun <T> engineWrite(block: () -> T): T {
+        engineWriting.set(true)
+        try {
+            return block()
+        } finally {
+            engineWriting.set(false)
+        }
     }
 
     /**
@@ -76,19 +86,20 @@ internal class SyncEngine(
             update { it.copy(busy = true, message = "Menyinkronkan…", lastError = "") }
         }
         val startedAt = host.now()
+        val revisionAtStart = localRevision
         try {
             checkDeadline(startedAt)
             pullFiles()
             checkDeadline(startedAt)
             pushWithCas(startedAt)
             val stamp = host.now()
-            store.remove(KEY_PENDING)
-            markEngineWrite()
-            host.updateSync { it.copy(lastSyncAt = stamp, lastError = "") }
+            val changedMeanwhile = localRevision != revisionAtStart
+            if (!changedMeanwhile) store.remove(KEY_PENDING)
+            engineWrite { host.updateSync { it.copy(lastSyncAt = stamp, lastError = "") } }
             update {
                 it.copy(
                     busy = false,
-                    pending = false,
+                    pending = changedMeanwhile,
                     lastSyncAt = stamp,
                     lastError = "",
                     message = "Tersinkron.",
@@ -96,7 +107,7 @@ internal class SyncEngine(
             }
         } catch (error: Exception) {
             val message = messageOf(error)
-            runCatching { host.updateSync { it.copy(lastError = message) } }
+            runCatching { engineWrite { host.updateSync { it.copy(lastError = message) } } }
             update { it.copy(busy = false, lastError = message, message = message) }
         } finally {
             // Jamin tombol aktif lagi walau terjadi galat tak terduga.
@@ -121,11 +132,7 @@ internal class SyncEngine(
                 return changed
             }
             val stamp = host.now()
-            // Tandai tulisan mesin sebelum menyimpan waktu sinkron supaya
-            // perubahan setelan ini tidak dianggap perubahan pengguna dan
-            // tidak memicu unggahan berulang tiap putaran polling.
-            markEngineWrite()
-            host.updateSync { it.copy(lastSyncAt = stamp, lastError = "") }
+            engineWrite { host.updateSync { it.copy(lastSyncAt = stamp, lastError = "") } }
             update {
                 it.copy(
                     connected = true,
@@ -147,8 +154,7 @@ internal class SyncEngine(
         var changed: MergeReport? = null
         for (file in files) {
             if (store.get(etagKey(file.id)) == file.etag) continue
-            markEngineWrite()
-            val report = host.applySyncJson(file.text)
+            val report = engineWrite { host.applySyncJson(file.text) }
             store.put(etagKey(file.id), file.etag)
             if (report.changed) changed = report
         }
@@ -160,8 +166,7 @@ internal class SyncEngine(
             checkDeadline(startedAt)
             val files = drive.readAll()
             for (file in files) {
-                markEngineWrite()
-                host.applySyncJson(file.text)
+                engineWrite { host.applySyncJson(file.text) }
                 store.put(etagKey(file.id), file.etag)
             }
             val text = host.exportJson()
@@ -175,7 +180,6 @@ internal class SyncEngine(
             }
             when (result) {
                 WriteResult.OK -> {
-                    markEngineWrite()
                     return
                 }
                 WriteResult.CONFLICT -> {
@@ -200,7 +204,6 @@ internal class SyncEngine(
     internal companion object {
         const val MAX_CAS_ATTEMPTS = 3
         const val SYNC_TIMEOUT_MS = 45_000L
-        const val ENGINE_WRITE_WINDOW_MS = 2_000L
         const val KEY_FALLBACK = "fallback"
         const val KEY_PENDING = "pending"
     }
