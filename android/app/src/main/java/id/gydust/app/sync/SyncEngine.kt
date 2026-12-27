@@ -158,7 +158,6 @@ internal class SyncEngine(
             checkDeadline(startedAt)
             val files = drive.readAll()
             for (file in files) {
-                if (store.get(etagKey(file.id)) == file.etag) continue
                 markEngineWrite()
                 host.applySyncJson(file.text)
                 store.put(etagKey(file.id), file.etag)
@@ -174,7 +173,7 @@ internal class SyncEngine(
             }
             when (result) {
                 WriteResult.OK -> {
-                    refreshEtags()
+                    markEngineWrite()
                     return
                 }
                 WriteResult.CONFLICT -> {
@@ -186,16 +185,6 @@ internal class SyncEngine(
             }
         }
         throw SyncException("Berkas di Google Drive sering berubah. Coba lagi sebentar.")
-    }
-
-    private fun refreshEtags() {
-        runCatching {
-            val files = drive.readAll()
-            files.forEach { file ->
-                store.put(etagKey(file.id), file.etag)
-            }
-            markEngineWrite()
-        }
     }
 
     private fun etagKey(id: String): String = "etag:$id"

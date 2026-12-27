@@ -341,6 +341,24 @@ class SyncEngineTest {
     }
 
     @Test
+    fun `APK upload remote berubah dari web tidak ditimpa`() {
+        val drive = FakeDrive()
+        val baseBook = book()
+        val testBook = Book(id = "b2", title = "Test 1", createdAt = 2L, updatedAt = 2L)
+        val remoteText = jsonOf(AppData(books = listOf(baseBook, testBook), chapters = emptyList(), settings = Settings()))
+        drive.files += FakeDrive.File("f1", Providers.FILE_NAME, "etag-web", remoteText)
+        // Etag disimpan cocok dengan remote supaya tarikan biasa terlewat, tetapi
+        // dorongan tetap harus menggabungkan isi remote sebelum menulis.
+        val store = MemoryStore().also { it.put("etag:f1", "etag-web") }
+        val host = RealHost(json, AppData(books = listOf(baseBook), chapters = emptyList(), settings = Settings()), clock = 20_000L)
+        val engine = engine(drive, host, store = store)
+        engine.syncNow()
+        val remote = drive.files.first { it.title == Providers.FILE_NAME }
+        assertTrue(remote.text.contains("Test 1"))
+        assertTrue(host.data.books.any { it.title == "Test 1" })
+    }
+
+    @Test
     fun `revoke memanggil endpoint Google dan token kosong diabaikan`() {
         var seen = ""
         val transport = HttpTransport { method, url, _, _ ->
