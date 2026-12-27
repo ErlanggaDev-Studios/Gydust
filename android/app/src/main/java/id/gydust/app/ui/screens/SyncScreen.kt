@@ -233,7 +233,13 @@ fun SyncScreen(store: GydustStore, onBack: () -> Unit) {
                         Spacer(Modifier.height(10.dp))
                         PrimaryButton(
                             if (status.running) "Menyinkronkan..." else "Sinkronkan sekarang",
-                            onClick = { SyncManager.sync(context, store) },
+                            onClick = {
+                                if (!settings.enabled || settings.provider != "drive") {
+                                    update { it.copy(enabled = true, provider = "drive") }
+                                    SyncManager.onForeground(context.applicationContext, store)
+                                }
+                                SyncManager.sync(context, store)
+                            },
                             enabled = !status.running,
                             modifier = Modifier.fillMaxWidth(),
                         )

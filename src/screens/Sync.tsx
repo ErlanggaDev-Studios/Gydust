@@ -257,7 +257,10 @@ export function SyncScreen() {
                 type="button"
                 className="btn btn-primary btn-block sync-now-btn"
                 disabled={engine.busy}
-                onClick={() => void syncEngineNow()}
+                onClick={() => {
+                  update({ enabled: true, provider: "drive" });
+                  void syncEngineNow();
+                }}
               >
                 {engine.busy ? "Menyinkronkan..." : "Sinkronkan sekarang"}
               </button>
