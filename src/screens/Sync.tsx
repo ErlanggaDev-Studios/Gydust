@@ -282,8 +282,7 @@ export function SyncScreen() {
               </button>
               <p className="hint">
                 Data disimpan di folder aplikasi Google Drive milikmu. Tarik otomatis tiap 8 detik selama tab ini
-                terbuka. Sesi tetap tersimpan saat tab dimuat ulang dan disambung ulang otomatis bila masih ada
-                sesi Google; bila sesi benar-benar habis, tekan Masuk ulang.
+                terbuka. Sesi tetap tersimpan saat tab dimuat ulang. Bila sesi habis, tekan Masuk ulang.
               </p>
             </>
           ) : (
