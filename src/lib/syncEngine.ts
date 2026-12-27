@@ -608,15 +608,20 @@ async function refreshConnected(): Promise<void> {
  * tab baru dimuat sebelum sesi pulih).
  */
 export function markLocalChange(): void {
-  if (Date.now() - lastEngineWriteAt < 2_000) return;
-  writePending(true);
-  setState({ pending: true });
+  // Tepat sesudah mesin menulis, perubahan ini bisa saja pantulan: jangan tandai antrean,
+  // tetapi tetap periksa. runSync hanya mengunggah bila isinya memang beda dari Drive.
+  if (Date.now() - lastEngineWriteAt >= 2_000) {
+    writePending(true);
+    setState({ pending: true });
+  }
   if (!active) return;
   if (pushTimer) clearTimeout(pushTimer);
   pushTimer = setTimeout(() => {
     pushTimer = null;
     if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-    void syncInBackground();
+    // Bila unggahan sedang berjalan, periksa lagi sesudahnya supaya perubahan baru ikut terkirim.
+    if (running) void running.catch(() => {}).then(() => syncInBackground());
+    else void syncInBackground();
   }, PUSH_DEBOUNCE_MS);
 }
 
