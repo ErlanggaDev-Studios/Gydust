@@ -24,8 +24,6 @@ export const POLL_MS = 8_000;
 export const POLL_JITTER_MS = 2_000;
 export const PUSH_DEBOUNCE_MS = 2_000;
 export const MAX_CAS_ATTEMPTS = 3;
-const SILENT_REFRESH_TIMEOUT_MS = 12_000;
-const SILENT_REFRESH_COOLDOWN_MS = 60_000;
 
 const GIS_SCRIPT = "https://accounts.google.com/gsi/client";
 const SCOPE = "https://www.googleapis.com/auth/drive.appdata";
@@ -145,8 +143,6 @@ function failGoogle(response: GoogleTokenResponse, fallback: string): SyncError 
 let googleToken: GoogleToken | null = null;
 let tokenLoaded = false;
 let loginInFlight: Promise<void> | null = null;
-let silentRefreshInFlight: Promise<GoogleToken | null> | null = null;
-let lastSilentRefreshAt = 0;
 
 async function loadStoredToken(): Promise<GoogleToken | null> {
   if (googleToken) return googleToken;
@@ -222,32 +218,6 @@ function requestToken(prompt: string, timeoutMs: number): Promise<GoogleToken> {
 }
 
 /**
- * Coba perbarui access token secara senyap memakai sesi Google yang masih ada.
- * Tidak menampilkan prompt izin; bila gagal, mesin menampilkan status pasif.
- */
-async function trySilentRefresh(): Promise<GoogleToken | null> {
-  if (silentRefreshInFlight) return silentRefreshInFlight;
-  if (typeof window === "undefined" || !googleClientId()) return null;
-  const now = Date.now();
-  if (now - lastSilentRefreshAt < SILENT_REFRESH_COOLDOWN_MS) return null;
-  lastSilentRefreshAt = now;
-  const run = (async () => {
-    try {
-      const token = await requestToken("", SILENT_REFRESH_TIMEOUT_MS);
-      await storeToken(token);
-      setState({ connected: true, lastError: "", message: "" });
-      return token;
-    } catch {
-      return null;
-    }
-  })().finally(() => {
-    silentRefreshInFlight = null;
-  });
-  silentRefreshInFlight = run;
-  return run;
-}
-
-/**
  * Minta access token lewat Google Identity Services (token model).
  * Satu permintaan berjalan dalam satu waktu; panggilan ganda memakai janji yang sama.
  */
@@ -256,7 +226,6 @@ export function beginGoogleLogin(): Promise<void> {
   const run = (async () => {
     const token = await requestToken("consent", LOGIN_TIMEOUT_MS);
     await storeToken(token);
-    lastSilentRefreshAt = Date.now();
     setState({ connected: true, lastError: "" });
   })();
   loginInFlight = run.finally(() => {
@@ -285,11 +254,7 @@ export async function isGoogleConnected(): Promise<boolean> {
 async function googleAccessToken(): Promise<string> {
   const token = await loadStoredToken();
   if (token && token.expiresAt > Date.now() + 30_000) return token.accessToken;
-  if (token) {
-    const refreshed = await trySilentRefresh();
-    if (refreshed && refreshed.expiresAt > Date.now() + 30_000) return refreshed.accessToken;
-    throw await expireGoogleToken(refreshed ?? token);
-  }
+  if (token) throw await expireGoogleToken(token);
   setState({ connected: false });
   throw new SyncError("Akun Google belum tersambung. Tekan Masuk dengan Google.");
 }
@@ -312,7 +277,6 @@ export function setGoogleTokenForTest(accessToken: string, expiresInSeconds = 3_
 export async function disconnectGoogle(): Promise<void> {
   googleToken = null;
   tokenLoaded = true;
-  lastSilentRefreshAt = 0;
   await clearTokens("google");
   try {
     localStorage.removeItem(ETAG_KEY);
@@ -631,11 +595,6 @@ async function refreshConnected(): Promise<void> {
     return;
   }
   if (token) {
-    const refreshed = await trySilentRefresh();
-    if (refreshed && refreshed.expiresAt > Date.now() + 30_000) {
-      setState({ connected: true, message: "", lastError: "" });
-      return;
-    }
     setState({ connected: false, message: GOOGLE_SESSION_EXPIRED_MESSAGE });
     throw new SyncError(GOOGLE_SESSION_EXPIRED_MESSAGE);
   }
@@ -770,8 +729,6 @@ export function resetEngineForTest(): void {
   tokenLoaded = false;
   loginInFlight = null;
   gisLoading = null;
-  silentRefreshInFlight = null;
-  lastSilentRefreshAt = 0;
   state = { busy: false, connected: false, pending: false, lastSyncAt: 0, lastError: "", message: "" };
   listeners.clear();
 }

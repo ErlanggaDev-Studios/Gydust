@@ -289,7 +289,7 @@ describe("login Google (Identity Services token model)", () => {
     expect(gis.requestAccessToken).not.toHaveBeenCalled();
   });
 
-  it("token kedaluwarsa diperbarui senyap otomatis saat mesin dimuat", async () => {
+  it("token kedaluwarsa menampilkan sesi habis tanpa refresh senyap", async () => {
     installBrowser();
     vault.set("google", { accessToken: "kedaluwarsa", refreshToken: "", expiresAt: Date.now() - 1_000 });
     resetEngineForTest();
@@ -308,11 +308,9 @@ describe("login Google (Identity Services token model)", () => {
     });
     const gis = installGis((_config, respond) => respond({ access_token: "segar", expires_in: 3600 }));
     startEngine(engineDeps(appData([chapter("sama", 10)])).deps);
-    await vi.waitFor(() => expect(engineState().connected).toBe(true));
-    expect(gis.requestAccessToken).toHaveBeenCalledWith({ prompt: "" });
-    expect(vault.get("google")?.accessToken).toBe("segar");
-    expect(await isGoogleConnected()).toBe(true);
-    await vi.waitFor(() => expect(engineState().lastSyncAt).toBeGreaterThan(0));
+    await vi.waitFor(() => expect(engineState().message).toBe("Sesi Google habis, tekan Masuk ulang."));
+    expect(gis.requestAccessToken).not.toHaveBeenCalled();
+    expect(engineState().connected).toBe(false);
   });
 
   it("sambung ulang hanya terjadi lewat aksi pengguna", async () => {
