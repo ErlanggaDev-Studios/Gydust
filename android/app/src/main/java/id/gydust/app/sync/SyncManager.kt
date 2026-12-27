@@ -3,6 +3,8 @@ package id.gydust.app.sync
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
+import androidx.browser.customtabs.CustomTabsIntent
 import id.gydust.app.BuildConfig
 import id.gydust.app.MainActivity
 import id.gydust.app.data.GydustStore
@@ -352,7 +354,7 @@ object SyncManager {
                 .addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or
                         Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP,
                 )
             context.startActivity(intent)
         }
@@ -579,10 +581,29 @@ object SyncManager {
         else -> error.message ?: "Sinkronisasi gagal."
     }
 
+    const val LOGIN_TAB_REQUEST = 1001
+    var host: java.lang.ref.WeakReference<android.app.Activity>? = null
+    @Volatile private var tabOpenedAt = 0L
+    /** Tab login ditutup sebelum selesai. Hasil yang langsung datang (peramban tanpa tab sebagian) diabaikan. */
+    fun onLoginTabClosed() {
+        if (SystemClock.elapsedRealtime() - tabOpenedAt > 2_000) cancelGoogleLoginIfWaiting()
+    }
+    /** Tab 85% layar: aplikasi tetap terlihat di belakangnya, sehingga tidak dibekukan. */
     private fun openBrowser(context: Context, url: String) {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
+        val activity = host?.get() ?: return context.startActivity(intent)
+        activity.runOnUiThread {
+            runCatching {
+                val height = (activity.resources.displayMetrics.heightPixels * 0.85).toInt()
+                val tab = CustomTabsIntent.Builder()
+                    .setInitialActivityHeightPx(height, CustomTabsIntent.ACTIVITY_HEIGHT_FIXED)
+                    .build()
+                tab.intent.data = Uri.parse(url)
+                tabOpenedAt = SystemClock.elapsedRealtime()
+                activity.startActivityForResult(tab.intent, LOGIN_TAB_REQUEST)
+            }.onFailure { runCatching { context.startActivity(intent) } }
+        }
     }
 
     /** Token OAuth penyedia lama dengan pembaruan otomatis dan simpan ke setelan. */

@@ -48,8 +48,8 @@ android {
         applicationId = "id.gydust.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 27
-        versionName = "1.7.2"
+        versionCode = 28
+        versionName = "1.7.3"
         buildConfigField("String", "GOOGLE_CLIENT_ID", buildConfigString(googleClientId))
         buildConfigField("String", "GOOGLE_CLIENT_SECRET", buildConfigString(googleClientSecret))
         vectorDrawables.useSupportLibrary = true
@@ -108,6 +108,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.browser:browser:1.8.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.navigation:navigation-compose:2.8.5")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")

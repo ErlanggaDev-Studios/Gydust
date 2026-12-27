@@ -149,6 +149,7 @@ object OAuth {
             }
             val deadline = System.currentTimeMillis() + timeoutMs
             while (true) {
+                if (Thread.currentThread().isInterrupted) throw InterruptedException()
                 val remaining = deadline - System.currentTimeMillis()
                 if (remaining <= 0) break
                 server.soTimeout = minOf(1_000L, remaining.coerceAtLeast(1L)).toInt()

@@ -1,5 +1,7 @@
 package id.gydust.app
 
+import android.content.Intent
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -24,6 +26,7 @@ class MainActivity : ComponentActivity() {
         // Sumber daya PdfBox untuk impor PDF; tanpa ini ekstraksi teks bisa gagal.
         runCatching { PDFBoxResourceLoader.init(applicationContext) }
         store = GydustStore(applicationContext)
+        SyncManager.host = java.lang.ref.WeakReference(this)
         store.onLocalChange = { SyncManager.notifyLocalChange(applicationContext, store) }
         val initialTheme = store.state.value.settings.theme
         setContent {
@@ -37,6 +40,12 @@ class MainActivity : ComponentActivity() {
                 GydustApp(store)
             }
         }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == SyncManager.LOGIN_TAB_REQUEST) SyncManager.onLoginTabClosed()
     }
 
     override fun onStart() {
