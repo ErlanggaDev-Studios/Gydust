@@ -130,13 +130,11 @@ export function SyncScreen() {
     if (googleBusy) return;
     setGoogleBusy(true);
     try {
+      // Halaman dialihkan ke Google; setelah kembali, App menyelesaikan login
+      // dan menampilkan pesan berhasil atau gagal.
       await beginGoogleLogin();
-      update({ enabled: true, provider: "drive", lastError: "" });
-      setGoogleConnected(true);
-      toast("Akun Google tersambung.", "success");
     } catch (error) {
       toast(error instanceof Error ? error.message : "Masuk gagal.", "danger");
-    } finally {
       setGoogleBusy(false);
     }
   };
@@ -282,7 +280,8 @@ export function SyncScreen() {
               </button>
               <p className="hint">
                 Data disimpan di folder aplikasi Google Drive milikmu. Tarik otomatis tiap 8 detik selama tab ini
-                terbuka. Sesi tetap tersimpan saat tab dimuat ulang. Bila sesi habis, tekan Masuk ulang.
+                terbuka. Sesi disimpan di cookie aman di peramban ini dan diperbarui otomatis lewat server Gydust
+                selama izin Google masih berlaku. Bila sesi habis, tekan Masuk ulang.
               </p>
             </>
           ) : (
@@ -305,7 +304,7 @@ export function SyncScreen() {
               </button>
               <p className="hint">
                 {googleReady
-                  ? "Setelah masuk, sesi tersimpan di peramban ini dan dipulihkan saat tab dimuat ulang. Bila sesi habis, sambung ulang hanya terjadi saat kamu menekan tombol di atas."
+                  ? "Setelah masuk, sesi disimpan di cookie aman dan dipulihkan saat tab dimuat ulang lewat server Gydust, jadi kamu tidak perlu masuk ulang tiap sesi. Bila sesi habis, tekan tombol di atas."
                   : "Client ID Google web belum diisi di konfigurasi build (VITE_GOOGLE_CLIENT_ID)."}
               </p>
             </>

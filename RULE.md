@@ -100,11 +100,15 @@ Jangan menaruh token atau kata sandi di log, pesan galat, atau commit.
   menjadi jalan kembali cadangan. Bila pengguna kembali ke aplikasi tanpa balasan (tab ditutup
   atau Batal), login yang menunggu dibatalkan.
   Token OAuth disimpan terenkripsi di Android Keystore (AES-GCM), bukan di `libratamentum.json`.
-- Web: Client ID di variabel build `VITE_GOOGLE_CLIENT_ID` (hanya Client ID, tanpa secret).
-  Client Web Google menolak penukaran kode tanpa client secret, jadi web memakai Google
-  Identity Services (token model): access token hanya di memori tab, tanpa refresh token,
-  sinkron selama tab terbuka, login ulang saat sesi habis atau tab dimuat ulang. Token
-  Dropbox lama tetap di IndexedDB `libratamentum-tokens`, bukan di `libratamentum.v1`.
+- Web: Client ID di variabel build `VITE_GOOGLE_CLIENT_ID` (hanya Client ID). Login Google
+  memakai Authorization Code + PKCE lewat redirect halaman; kode ditukar di backend
+  `api/auth/token` yang membaca client ID dan client secret dari env var Vercel (tanpa
+  awalan `VITE_`). Refresh token disimpan di cookie HttpOnly, Secure, SameSite=Lax yang
+  dienkripsi AES-256-GCM dengan kunci `GYDUST_SESSION_SECRET` (32 byte acak, base64), bukan
+  database. Access token hanya di memori tab; saat kedaluwarsa web memanggil
+  `api/auth/refresh`, dan 401 berarti pengguna harus masuk ulang. Client secret tidak pernah
+  dikirim ke atau dibaca JavaScript peramban. Token Dropbox lama tetap di IndexedDB
+  `libratamentum-tokens`, bukan di `libratamentum.v1`.
 - Token, client ID, dan rahasia tidak ikut ekspor JSON atau berkas cloud.
 - Putuskan akun mencabut token di Google lalu menghapus salinan lokal.
 - Berkas kanonik `libratamentum.json` di `appDataFolder` memakai Drive API v2 dengan
@@ -133,11 +137,14 @@ Logika sama di `src/lib/backup.ts` (`mergeDataWithConflicts`) dan
 
 ## Aturan sesi dan antrean sinkronisasi
 
-- Token Google web disimpan di IndexedDB (`libratamentum-tokens`), bukan di `libratamentum.v1`
-  dan tidak ikut ekspor JSON. Saat tab dimuat ulang token dipulihkan; bila kedaluwarsa,
-  coba sambung ulang senyap lewat GIS `prompt: ""` sebelum meminta "Masuk ulang".
-- "Putuskan akun" hanya memutus perangkat itu: hapus token/salinan lokal tanpa memanggil
-  endpoint revoke Google, supaya perangkat lain dengan akun yang sama tetap tersambung.
+- Sesi Google web: refresh token di cookie HttpOnly terenkripsi yang diatur backend
+  `/api/auth/*`; access token hanya di memori. Saat tab dimuat ulang atau access token
+  kedaluwarsa, web meminta `/api/auth/refresh`. Bila backend belum dikonfigurasi atau gagal
+  5xx, tampilkan pesan jelas dan jangan hentikan sinkronisasi diam-diam. Token tidak boleh
+  masuk `libratamentum.v1`, localStorage, atau ekspor JSON.
+- "Putuskan akun" hanya memutus perangkat itu: panggil `/api/auth/logout` untuk menghapus
+  cookie sesi, hapus salinan lokal, tanpa memanggil endpoint revoke Google, supaya perangkat
+  lain dengan akun yang sama tetap tersambung.
 - Perubahan lokal selalu tercatat di antrean (web: `libratamentum.drive.pending`; Android:
   SharedPreferences `pending`) walau mesin sedang tidak aktif, dan diunggah setelah sesi pulih.
 - `syncNow` wajib selalu berakhir sukses atau gagal dengan pesan jelas, punya batas waktu

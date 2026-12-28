@@ -13,7 +13,7 @@ import {
   pullSync,
   pushSync,
 } from "./lib/sync";
-import { markLocalChange, startEngine } from "./lib/syncEngine";
+import { GOOGLE_OAUTH_KEY, completeGoogleLogin, markLocalChange, startEngine } from "./lib/syncEngine";
 import { toast } from "./lib/toast";
 import { BookView } from "./screens/BookView";
 import { EditorScreen } from "./screens/Editor";
@@ -98,11 +98,32 @@ export default function App() {
     document.title = page === "Pustaka" ? "Gydust — menulis tanpa kehilangan" : `${page} — Gydust`;
   }, [route, data.books, data.chapters]);
 
-  // Selesaikan pengalihan OAuth Dropbox (penyedia lama). Google Drive web memakai
-  // Google Identity Services (token model) tanpa pengalihan halaman.
+  // Selesaikan pengalihan OAuth Dropbox (penyedia lama) dan login Google Drive
+  // (Authorization Code + PKCE lewat backend sesi).
   useEffect(() => {
     if (oauthHandled.current) return;
     oauthHandled.current = true;
+    let hasGoogle: boolean;
+    try {
+      hasGoogle = sessionStorage.getItem(GOOGLE_OAUTH_KEY) !== null;
+    } catch {
+      hasGoogle = false;
+    }
+    if (hasGoogle) {
+      completeGoogleLogin()
+        .then((connected) => {
+          if (!connected) return;
+          updateSync({ enabled: true, provider: "drive", lastError: "" });
+          toast("Akun Google tersambung.", "success");
+          navigate("sinkronisasi");
+        })
+        .catch((error: unknown) => {
+          const message = error instanceof Error ? error.message : "Masuk dengan Google gagal.";
+          updateSync({ lastError: message });
+          toast(message, "danger");
+        });
+      return;
+    }
     const params = new URLSearchParams(window.location.search);
     if (!params.get("code") || !params.get("state") || !sessionStorage.getItem("libratamentum.oauth")) return;
     completeOAuth(getData().settings.sync, updateSync)
@@ -118,8 +139,8 @@ export default function App() {
   }, [getData, updateSync]);
 
   // Mesin sinkronisasi Google Drive: tarik tiap 8 detik saat tab terlihat, antrean dorong 2 detik.
-  // Mesin selalu dimulai walau tab baru dimuat ulang; token dipulihkan dari
-  // IndexedDB dan sambung ulang senyap dicoba di dalam mesin.
+  // Mesin selalu dimulai walau tab baru dimuat ulang; access token diambil ulang
+  // dari cookie sesi server di dalam mesin.
   useEffect(() => {
     if (!settings.sync.enabled || settings.sync.provider !== "drive") return;
     stopEngine.current = startEngine({ getData, applySync, updateSync });

@@ -1,23 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { vault } = vi.hoisted(() => ({
-  vault: new Map<string, { accessToken: string; refreshToken: string; expiresAt: number }>(),
-}));
-
-vi.mock("./tokens", () => ({
-  readTokens: vi.fn(async (provider: string) => vault.get(provider) ?? null),
-  saveTokens: vi.fn(async (provider: string, tokens: { accessToken: string; refreshToken: string; expiresAt: number }) => {
-    vault.set(provider, tokens);
-  }),
-  clearTokens: vi.fn(async (provider: string) => {
-    vault.delete(provider);
-  }),
-}));
-
 import { exportJson, mergeDataWithConflicts, mergeReport, parseBackup } from "./backup";
 import { SCHEMA_VERSION } from "./defaults";
 import {
+  GOOGLE_OAUTH_KEY,
   beginGoogleLogin,
+  completeGoogleLogin,
   disconnectGoogle,
   engineState,
   googleErrorMessage,
@@ -206,7 +194,6 @@ let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   storage.clear();
   session.clear();
-  vault.clear();
   resetEngineForTest();
   vi.stubEnv("VITE_GOOGLE_CLIENT_ID", "test-client.apps.googleusercontent.com");
   fetchMock = vi.fn();
@@ -219,145 +206,176 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-type TokenResponse = {
-  access_token?: string;
-  expires_in?: number;
-  error?: string;
-  error_description?: string;
-};
+describe("login Google (Authorization Code + PKCE lewat backend)", () => {
+  function seedOAuth(state = "state-1", verifier = "verifier-1") {
+    session.set(
+      GOOGLE_OAUTH_KEY,
+      JSON.stringify({ verifier, state, redirectUri: "https://gydust.vercel.app/" }),
+    );
+  }
 
-function installGis(responder: (config: { client_id: string; scope: string }, respond: (res: TokenResponse) => void) => void) {
-  let config:
-    | {
-        client_id: string;
-        scope: string;
-        callback: (res: TokenResponse) => void;
-        error_callback?: (res: TokenResponse) => void;
-      }
-    | null = null;
-  const requestAccessToken = vi.fn(() => {
-    if (!config) throw new Error("initTokenClient belum dipanggil");
-    const current = config;
-    responder(current, (res) => current.callback(res));
-  });
-  const initTokenClient = vi.fn(
-    (cfg: {
-      client_id: string;
-      scope: string;
-      callback: (res: TokenResponse) => void;
-      error_callback?: (res: TokenResponse) => void;
-    }) => {
-      config = cfg;
-      return { requestAccessToken };
-    },
-  );
-  (globalThis.window as unknown as { google?: unknown }).google = {
-    accounts: { oauth2: { initTokenClient } },
-  };
-  return { initTokenClient, requestAccessToken, config: () => config };
-}
-
-describe("login Google (Identity Services token model)", () => {
-  it("meminta token tanpa client secret dan tanpa pengalihan halaman", async () => {
+  it("mengalihkan ke Google dengan PKCE tanpa client secret dan menyimpan verifier", async () => {
     const { location } = installBrowser();
-    const gis = installGis((_config, respond) => respond({ access_token: "akses", expires_in: 3600 }));
+    location.origin = "https://gydust.vercel.app";
+    location.pathname = "/";
+    location.hash = "#/sinkronisasi";
     await beginGoogleLogin();
-    expect(gis.initTokenClient).toHaveBeenCalledTimes(1);
-    const config = gis.config();
-    expect(config?.client_id).toBe("test-client.apps.googleusercontent.com");
-    expect(config?.scope).toBe("https://www.googleapis.com/auth/drive.appdata");
-    expect(Object.keys(config ?? {})).not.toContain("client_secret");
-    expect(gis.requestAccessToken).toHaveBeenCalledTimes(1);
-    expect(gis.requestAccessToken).toHaveBeenCalledWith({ prompt: "consent" });
-    expect(location.href).toBe("");
-    expect(await isGoogleConnected()).toBe(true);
-    // Token tersimpan di IndexedDB, tidak di berkas naskah/ekspor JSON.
-    expect(vault.get("google")?.accessToken).toBe("akses");
-    const exported = exportJson(appData([]));
-    expect(exported).not.toContain("akses");
-    // Muat ulang tab: memori dibersihkan, token dipulihkan dari IndexedDB tanpa popup.
-    resetEngineForTest();
-    expect(await isGoogleConnected()).toBe(true);
-    expect(gis.requestAccessToken).toHaveBeenCalledTimes(1);
+    const target = new URL(location.href);
+    expect(`${target.origin}${target.pathname}`).toBe("https://accounts.google.com/o/oauth2/v2/auth");
+    expect(target.searchParams.get("client_id")).toBe("test-client.apps.googleusercontent.com");
+    expect(target.searchParams.get("redirect_uri")).toBe("https://gydust.vercel.app/");
+    expect(target.searchParams.get("response_type")).toBe("code");
+    expect(target.searchParams.get("scope")).toBe("https://www.googleapis.com/auth/drive.appdata");
+    expect(target.searchParams.get("access_type")).toBe("offline");
+    expect(target.searchParams.get("prompt")).toBe("consent");
+    expect(target.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(target.searchParams.get("code_challenge")).toBeTruthy();
+    expect(target.searchParams.has("client_secret")).toBe(false);
+    const saved = JSON.parse(session.get(GOOGLE_OAUTH_KEY) ?? "{}") as {
+      verifier?: string;
+      state?: string;
+      redirectUri?: string;
+    };
+    expect(saved.state).toBe(target.searchParams.get("state"));
+    expect((saved.verifier ?? "").length).toBeGreaterThanOrEqual(43);
+    expect(saved.redirectUri).toBe("https://gydust.vercel.app/");
+    expect(storage.size).toBe(0);
   });
 
-  it("memulihkan sesi dari IndexedDB setelah tab dimuat ulang tanpa popup Google", async () => {
-    installBrowser();
-    vault.set("google", { accessToken: "tesimpan", refreshToken: "", expiresAt: Date.now() + 3_600_000 });
-    resetEngineForTest();
-    const gis = installGis((_config, respond) => respond({ access_token: "baru", expires_in: 3600 }));
-    expect(await isGoogleConnected()).toBe(true);
-    expect(gis.requestAccessToken).not.toHaveBeenCalled();
-  });
-
-  it("token kedaluwarsa menampilkan sesi habis tanpa refresh senyap", async () => {
-    installBrowser();
-    vault.set("google", { accessToken: "kedaluwarsa", refreshToken: "", expiresAt: Date.now() - 1_000 });
-    resetEngineForTest();
-    const text = exportJson(appData([chapter("sama", 10)]));
-    storage.set("libratamentum.drive.etag", "e1");
+  it("mengirim code + verifier ke /api/auth/token dan menyimpan access token di memori saja", async () => {
+    const { location } = installBrowser("?code=kode-1&state=state-1&iss=google");
+    location.origin = "https://gydust.vercel.app";
+    location.pathname = "/";
+    seedOAuth();
     fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      const method = init?.method ?? "GET";
-      if (method === "GET" && url.includes("/drive/v2/files?")) {
-        return json({ items: [{ id: "f1", etag: "e1" }] });
-      }
-      if (method === "GET" && url.includes("alt=media")) {
-        return new Response(text, { status: 200 });
-      }
-      throw new Error(`Tak terduga: ${method} ${url}`);
+      expect(String(input)).toBe("/api/auth/token");
+      expect(init?.method).toBe("POST");
+      expect(init?.credentials).toBe("same-origin");
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      expect(body).toEqual({
+        code: "kode-1",
+        redirectUri: "https://gydust.vercel.app/",
+        codeVerifier: "verifier-1",
+      });
+      expect(body).not.toHaveProperty("client_secret");
+      return json({ accessToken: "akses-baru", expiresAt: Date.now() + 3_600_000 });
     });
-    const gis = installGis((_config, respond) => respond({ access_token: "segar", expires_in: 3600 }));
-    startEngine(engineDeps(appData([chapter("sama", 10)])).deps);
-    await vi.waitFor(() => expect(engineState().message).toBe("Sesi Google habis, tekan Masuk ulang."));
-    expect(gis.requestAccessToken).not.toHaveBeenCalled();
-    expect(engineState().connected).toBe(false);
-  });
-
-  it("sambung ulang hanya terjadi lewat aksi pengguna", async () => {
-    installBrowser();
-    vault.set("google", { accessToken: "kedaluwarsa", refreshToken: "", expiresAt: Date.now() - 1_000 });
-    resetEngineForTest();
-    const gis = installGis((_config, respond) => respond({ access_token: "segar", expires_in: 3600 }));
-    expect(await isGoogleConnected()).toBe(false);
-    expect(gis.requestAccessToken).not.toHaveBeenCalled();
-    await beginGoogleLogin();
-    expect(gis.requestAccessToken).toHaveBeenCalledTimes(1);
-    expect(gis.requestAccessToken).toHaveBeenCalledWith({ prompt: "consent" });
-    expect(vault.get("google")?.accessToken).toBe("segar");
+    expect(await completeGoogleLogin()).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(await isGoogleConnected()).toBe(true);
+    expect(location.search).toBe("");
+    expect(session.has(GOOGLE_OAUTH_KEY)).toBe(false);
+    expect([...storage.values()].join("|")).not.toContain("akses-baru");
+    expect(exportJson(appData([]))).not.toContain("akses-baru");
+    expect(await completeGoogleLogin()).toBe(false);
   });
 
-  it("hanya meminta satu token walau login dipanggil ganda (StrictMode/render ulang)", async () => {
-    installBrowser();
-    let respondNow: ((res: TokenResponse) => void) | null = null;
-    const gis = installGis((_config, respond) => {
-      respondNow = respond;
-    });
-    const first = beginGoogleLogin();
-    const second = beginGoogleLogin();
-    await vi.waitFor(() => expect(respondNow).not.toBeNull());
-    respondNow!({ access_token: "akses", expires_in: 3600 });
-    await Promise.all([first, second]);
-    expect(gis.initTokenClient).toHaveBeenCalledTimes(1);
-    expect(gis.requestAccessToken).toHaveBeenCalledTimes(1);
+  it("menolak state yang tidak cocok tanpa memanggil backend", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    installBrowser("?code=kode-1&state=salah");
+    seedOAuth("benar");
+    await expect(completeGoogleLogin()).rejects.toThrow("Balasan peramban tidak cocok");
+    expect(fetchMock).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
   });
 
   it("menampilkan error dan error_description dari Google tanpa token", async () => {
-    installBrowser();
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    installGis((_config, respond) =>
-      respond({ error: "invalid_grant", error_description: "redirect_uri mismatch" }),
-    );
-    await expect(beginGoogleLogin()).rejects.toThrow(
-      "Google menolak: invalid_grant (redirect_uri mismatch)",
-    );
+    const { location } = installBrowser("?error=access_denied&state=state-1");
+    seedOAuth();
+    await expect(completeGoogleLogin()).rejects.toThrow("Izin akun dibatalkan.");
     expect(errorSpy).toHaveBeenCalledWith("Google menolak permintaan login", {
-      error: "invalid_grant",
-      error_description: "redirect_uri mismatch",
+      error: "access_denied",
+      error_description: "",
     });
+    expect(location.search).toBe("");
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(await isGoogleConnected()).toBe(false);
     errorSpy.mockRestore();
+  });
+
+  it("menampilkan pesan jelas saat backend belum dikonfigurasi (503)", async () => {
+    installBrowser("?code=kode-1&state=state-1");
+    seedOAuth();
+    const message = "Layanan sesi Google belum dikonfigurasi di server. Isi env var Vercel lalu deploy ulang.";
+    fetchMock.mockImplementation(async () =>
+      json({ error: "server_not_configured", message }, 503),
+    );
+    await expect(completeGoogleLogin()).rejects.toThrow(message);
+    expect(await isGoogleConnected()).toBe(false);
+  });
+
+  it("memulihkan sesi lewat /api/auth/refresh setelah tab dimuat ulang", async () => {
+    installBrowser();
+    fetchMock.mockImplementation(async () =>
+      json({ accessToken: "dari-cookie", expiresAt: Date.now() + 3_600_000 }),
+    );
+    resetEngineForTest();
+    expect(await isGoogleConnected()).toBe(true);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/auth/refresh",
+      expect.objectContaining({ method: "POST", credentials: "same-origin" }),
+    );
+    expect(await isGoogleConnected()).toBe(true);
+    // Panggilan kedua memakai access token di memori, bukan request baru.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("access token kedaluwarsa diperbarui lewat /api/auth/refresh", async () => {
+    installBrowser();
+    setGoogleTokenForTest("lama", -5);
+    fetchMock.mockImplementation(async () =>
+      json({ accessToken: "segar", expiresAt: Date.now() + 3_600_000 }),
+    );
+    expect(await isGoogleConnected()).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith("/api/auth/refresh", expect.anything());
+  });
+
+  it("401 dari /api/auth/refresh menandai sesi habis", async () => {
+    installBrowser();
+    setGoogleTokenForTest("lama", -5);
+    fetchMock.mockImplementation(async () =>
+      json({ error: "session_expired", message: "Sesi Google habis, tekan Masuk ulang." }, 401),
+    );
+    startEngine(engineDeps(appData([chapter("sama", 10)])).deps);
+    await vi.waitFor(() =>
+      expect(engineState().message).toBe("Sesi Google habis, tekan Masuk ulang."),
+    );
+    expect(engineState().connected).toBe(false);
+  });
+
+  it("backend 5xx menampilkan pesan jelas dan bisa pulih pada percobaan berikutnya", async () => {
+    installBrowser();
+    setGoogleTokenForTest("lama", -5);
+    const message = "Layanan sesi Google belum dikonfigurasi di server. Isi env var Vercel lalu deploy ulang.";
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      if (String(input) === "/api/auth/refresh") {
+        return json({ error: "server_error", message }, 503);
+      }
+      throw new Error(`Tak terduga: ${String(input)}`);
+    });
+    startEngine(engineDeps(appData([chapter("sama", 10)])).deps);
+    await vi.waitFor(() => expect(engineState().message).toBe(message));
+    expect(engineState().lastError).toBe(message);
+    // Backend pulih: sinkron berikutnya memakai token baru dan tidak berhenti permanen.
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/auth/refresh") {
+        return json({ accessToken: "segar", expiresAt: Date.now() + 3_600_000 });
+      }
+      if ((init?.method ?? "GET") === "GET" && url.includes("/drive/v2/files?")) {
+        return json({ items: [] });
+      }
+      if (url.includes("/upload/drive/v2/files")) {
+        return json({ id: "f1" });
+      }
+      throw new Error(`Tak terduga: ${url}`);
+    });
+    await syncNow();
+    expect(engineState().connected).toBe(true);
+    expect(engineState().lastError).toBe("");
+    expect(engineState().message).toBe("Tersinkron.");
   });
 
   it("memformat pesan galat Google", () => {
@@ -376,14 +394,22 @@ describe("login Google (Identity Services token model)", () => {
     expect(googleRedirectUri()).toBe("https://libratamentum.vercel.app/");
   });
 
-  it("putuskan akun hanya menghapus salinan lokal tanpa mencabut izin Google", async () => {
+  it("putuskan akun memanggil /api/auth/logout dan menghapus token memori", async () => {
     installBrowser();
     setGoogleTokenForTest("akses");
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      if (String(input) === "/api/auth/logout") return json({ ok: true });
+      if (String(input) === "/api/auth/refresh") {
+        return json({ error: "session_expired", message: "Sesi Google habis, tekan Masuk ulang." }, 401);
+      }
+      throw new Error(`Tak terduga: ${String(input)}`);
+    });
     await disconnectGoogle();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/auth/logout",
+      expect.objectContaining({ method: "POST", credentials: "same-origin" }),
+    );
     expect(await isGoogleConnected()).toBe(false);
-    expect(vault.has("google")).toBe(false);
-    // Izin di Google tidak dicabut supaya perangkat lain dengan akun yang sama tetap tersambung.
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
@@ -457,6 +483,9 @@ describe("sinkronisasi Drive", () => {
     fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const method = init?.method ?? "GET";
+      if (url === "/api/auth/refresh") {
+        return json({ error: "session_expired", message: "Sesi Google habis, tekan Masuk ulang." }, 401);
+      }
       if (method === "GET" && url.includes("/drive/v2/files?")) {
         listCalls += 1;
         expect((init?.headers as Record<string, string>)?.Authorization).toBe("Bearer lama");

@@ -43,6 +43,8 @@ kode atau pemindahan file **wajib** memperbarui peta ini (lihat `RULE.md`).
 | Sampul, tag, tombol bulat, label | `android/app/src/main/java/id/gydust/app/ui/components/Covers.kt` | `BookCover`, `CoverArt`, `TagPill`, `RoundAction`, `Dot`, `RowLabel` |
 | Snackbar urungkan, getaran, panel kosong | `android/app/src/main/java/id/gydust/app/ui/components/Feedback.kt` | `UndoSnackbar`, `ShakeBox`, `EmptyPanel` |
 | Dialog konfirmasi | `android/app/src/main/java/id/gydust/app/ui/components/Dialogs.kt` | `ConfirmDialog`, `TypeToConfirmDialog` |
+| Sesi login Google web, enkripsi cookie, refresh token server | `api/auth/token.ts`, `api/auth/refresh.ts`, `api/auth/logout.ts`, `api/_lib/session.ts`, `api/_lib/google.ts`, `api/_lib/env.ts`, `api/_lib/http.ts` | `handler`, `encryptRefreshToken`, `decryptRefreshToken`, `sessionCookieHeader`, `exchangeAuthorizationCode`, `refreshGoogleAccessToken` |
+| Login Google web, access token di memori, refresh otomatis | `src/lib/syncEngine.ts`, `src/App.tsx`, `src/screens/Sync.tsx` | `beginGoogleLogin`, `completeGoogleLogin`, `ensureAccessToken`, `isGoogleConnected`, `disconnectGoogle` |
 
 ## Lokasi lama → baru
 
@@ -567,3 +569,25 @@ Layar `LibraryScreen.kt`, `LibraryCards.kt`, `LibraryList.kt`, `BookScreen.kt`, 
 | `android/gradle.properties` | `libratamentum.googleClientId` diganti ke `91905330576-4ku4q4qaeo1jc46uekca44rgeoek3fch.apps.googleusercontent.com` (OAuth Desktop app project "Gydust Projects"). Secret tetap dari GitHub secret `LIBRATAMENTUM_GOOGLE_CLIENT_SECRET` lewat workflow yang sama. Client ID web tidak diubah. |
 | `android/app/build.gradle.kts`, `package.json`, `package-lock.json`, `src/screens/Settings.tsx`, `src/components/Shell.tsx`, `android/.../ui/screens/SettingsScreen.kt` | Versi 1.7.2 dan `versionCode` 27; signing dan konfigurasi lain tidak berubah. |
 | `INDEX.md` | Tambah bagian pindah ke OAuth client Desktop project baru dan rilis 1.7.2. |
+
+## Backend sesi Google web: refresh token di cookie HttpOnly (rilis 1.7.4)
+
+Penyebab: OAuth app masih berstatus Testing sehingga refresh token Google berumur 7 hari, dan client secret tidak boleh ada di JavaScript peramban. Login web pindah ke Authorization Code + PKCE lewat redirect, ditukar di Vercel Functions.
+
+| File | Ringkasan dan batas |
+|---|---|
+| `api/auth/token.ts` | Baru. `POST /api/auth/token`: terima `code`, `redirectUri`, `codeVerifier`; tukar ke Google memakai client ID/secret dari env var server; simpan refresh token di cookie `gydust_session` (HttpOnly, Secure, SameSite=Lax, Max-Age 30 hari) terenkripsi AES-256-GCM; balas `accessToken` + `expiresAt` saja; `Cache-Control: no-store`. |
+| `api/auth/refresh.ts` | Baru. `POST /api/auth/refresh`: baca dan dekripsi cookie, minta access token baru ke Google; simpan refresh token pengganti bila Google memutarnya; 401 + hapus cookie bila cookie tidak ada/rusak/ditolak Google; 502 tanpa hapus cookie bila Google 5xx; 503 bila env belum lengkap; hanya mengembalikan access token. |
+| `api/auth/logout.ts` | Baru. `POST /api/auth/logout`: hapus cookie sesi dengan `Max-Age=0`, `no-store`. |
+| `api/_lib/session.ts` | Baru. Enkripsi/dekripsi cookie AES-256-GCM (`v1.iv.cipher`), validasi `GYDUST_SESSION_SECRET` 32 byte base64, pembacaan/penulisan atribut cookie. |
+| `api/_lib/google.ts` | Baru. `exchangeAuthorizationCode`, `refreshGoogleAccessToken`, pesan galat Google yang aman; client secret hanya dikirim ke endpoint token Google dari server. |
+| `api/_lib/env.ts` | Baru. Membaca `GOOGLE_CLIENT_ID`/`VITE_GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`/`GYDUST_GOOGLE_CLIENT_SECRET`, dan `GYDUST_SESSION_SECRET`. |
+| `api/_lib/http.ts` | Baru. Respons JSON `Cache-Control: no-store`, tolak non-POST (405), tolak Origin asing (403). |
+| `src/lib/syncEngine.ts` | Login Google berubah ke Authorization Code + PKCE (`beginGoogleLogin` mengalihkan halaman, `completeGoogleLogin` menukar kode ke `/api/auth/token`); access token hanya di memori; token kedaluwarsa/401 memanggil `/api/auth/refresh`; 401 dari refresh menampilkan `GOOGLE_SESSION_EXPIRED_MESSAGE`; galat jaringan/5xx menjadi `ServiceError` yang ditampilkan, bukan diabaikan; `disconnectGoogle` memanggil `/api/auth/logout`; token lama di IndexedDB tidak dipakai lagi. |
+| `src/App.tsx` | Menyelesaikan login Google setelah redirect, mengaktifkan `provider: "drive"`, dan menampilkan galat backend di setelan; pengalihan Dropbox lama tetap. |
+| `src/screens/Sync.tsx` | Login Google mengalihkan halaman (tanpa GIS); teks status menjelaskan sesi cookie dan refresh otomatis lewat server. |
+| `tsconfig.json` | `include` ditambah `api` supaya fungsi server ikut typecheck. |
+| `.env.example` | Tambah contoh `GYDUST_SESSION_SECRET` dan `GOOGLE_CLIENT_SECRET` (server saja), plus catatan `VITE_GOOGLE_CLIENT_ID`. |
+| `src/lib/syncEngine.test.ts` | Test diubah ke alur PKCE + backend: redirect tanpa client secret, kirim code+verifier ke `/api/auth/token`, access token tidak masuk localStorage, state salah ditolak, 503 backend menampilkan pesan, pulih lewat `/api/auth/refresh`, 401 → sesi habis, logout memanggil `/api/auth/logout`; 26 test. |
+| `api/_tests/session.test.ts`, `api/_tests/auth.test.ts` | Baru. 23 test unit: enkripsi/dekripsi cookie, cookie rusak/kunci salah, atribut HttpOnly/Secure/SameSite, handler token/refresh/logout dengan jaringan Google tiruan, rotasi refresh token, 401/502/503, 405/403, tidak ada refresh token di balasan, `Cache-Control: no-store`. |
+| `RULE.md`, `INDEX.md` | Aturan sesi web dan peta file diperbarui untuk backend sesi Google. |
