@@ -29,7 +29,13 @@ interface TokenRequest {
   codeVerifier?: unknown;
 }
 
-export default async function handler(request: Request): Promise<Response> {
+export default {
+  fetch(request: Request): Promise<Response> {
+    return handleToken(request);
+  },
+};
+
+async function handleToken(request: Request): Promise<Response> {
   const methodError = rejectNonPost(request);
   if (methodError) return methodError;
   const originError = rejectCrossOrigin(request);

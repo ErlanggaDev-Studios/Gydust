@@ -3,7 +3,13 @@
 import { jsonResponse, rejectCrossOrigin, rejectNonPost } from "../_lib/http.js";
 import { clearSessionCookieHeader } from "../_lib/session.js";
 
-export default async function handler(request: Request): Promise<Response> {
+export default {
+  fetch(request: Request): Promise<Response> {
+    return handleLogout(request);
+  },
+};
+
+async function handleLogout(request: Request): Promise<Response> {
   const methodError = rejectNonPost(request);
   if (methodError) return methodError;
   const originError = rejectCrossOrigin(request);

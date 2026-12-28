@@ -56,7 +56,7 @@ describe("POST /api/auth/token", () => {
     fetchMock.mockResolvedValueOnce(
       googleResponse({ access_token: "akses-1", refresh_token: "refresh-1", expires_in: 3600 }),
     );
-    const response = await tokenHandler(
+    const response = await tokenHandler.fetch(
       tokenRequest({
         code: "kode-1",
         redirectUri: `${BASE}/`,
@@ -96,7 +96,7 @@ describe("POST /api/auth/token", () => {
 
   it("gagal jelas bila Google tidak mengirim refresh token", async () => {
     fetchMock.mockResolvedValueOnce(googleResponse({ access_token: "akses-1", expires_in: 3600 }));
-    const response = await tokenHandler(
+    const response = await tokenHandler.fetch(
       tokenRequest({ code: "kode-1", redirectUri: `${BASE}/`, codeVerifier: "verifier-1" }),
     );
     expect(response.status).toBe(400);
@@ -112,7 +112,7 @@ describe("POST /api/auth/token", () => {
     fetchMock.mockResolvedValueOnce(
       googleResponse({ error: "invalid_grant", error_description: "Bad Request" }, 400),
     );
-    const response = await tokenHandler(
+    const response = await tokenHandler.fetch(
       tokenRequest({ code: "kode-1", redirectUri: `${BASE}/`, codeVerifier: "verifier-1" }),
     );
     expect(response.status).toBe(400);
@@ -124,7 +124,7 @@ describe("POST /api/auth/token", () => {
   });
 
   it("menolak permintaan tanpa field wajib", async () => {
-    const response = await tokenHandler(tokenRequest({ code: "kode-1" }));
+    const response = await tokenHandler.fetch(tokenRequest({ code: "kode-1" }));
     expect(response.status).toBe(400);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(fetchMock).not.toHaveBeenCalled();
@@ -133,7 +133,7 @@ describe("POST /api/auth/token", () => {
   it("mengembalikan 503 jelas bila env var server belum diisi", async () => {
     vi.stubEnv("GYDUST_SESSION_SECRET", "");
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const response = await tokenHandler(
+    const response = await tokenHandler.fetch(
       tokenRequest({ code: "kode-1", redirectUri: `${BASE}/`, codeVerifier: "verifier-1" }),
     );
     expect(response.status).toBe(503);
@@ -148,7 +148,7 @@ describe("POST /api/auth/token", () => {
   it("menolak secret yang bukan 32 byte base64", async () => {
     vi.stubEnv("GYDUST_SESSION_SECRET", btoa("pendek"));
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const response = await tokenHandler(
+    const response = await tokenHandler.fetch(
       tokenRequest({ code: "kode-1", redirectUri: `${BASE}/`, codeVerifier: "verifier-1" }),
     );
     expect(response.status).toBe(503);
@@ -158,10 +158,10 @@ describe("POST /api/auth/token", () => {
   });
 
   it("menolak metode selain POST dan asal lain", async () => {
-    const get = await tokenHandler(new Request(`${BASE}/api/auth/token`));
+    const get = await tokenHandler.fetch(new Request(`${BASE}/api/auth/token`));
     expect(get.status).toBe(405);
     expect(get.headers.get("cache-control")).toBe("no-store");
-    const cross = await tokenHandler(
+    const cross = await tokenHandler.fetch(
       tokenRequest(
         { code: "kode-1", redirectUri: `${BASE}/`, codeVerifier: "verifier-1" },
         { Origin: "https://evil.example" },
@@ -178,7 +178,7 @@ describe("POST /api/auth/refresh", () => {
     fetchMock.mockResolvedValueOnce(
       googleResponse({ access_token: "akses-1", refresh_token: refreshToken, expires_in: 3600 }),
     );
-    const response = await tokenHandler(
+    const response = await tokenHandler.fetch(
       tokenRequest({ code: "kode-1", redirectUri: `${BASE}/`, codeVerifier: "verifier-1" }),
     );
     return cookieFrom(response);
@@ -188,7 +188,7 @@ describe("POST /api/auth/refresh", () => {
     const cookie = await loginCookie("refresh-1");
     fetchMock.mockReset();
     fetchMock.mockResolvedValueOnce(googleResponse({ access_token: "akses-2", expires_in: 3600 }));
-    const response = await refreshHandler(refreshRequest(cookie));
+    const response = await refreshHandler.fetch(refreshRequest(cookie));
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
     const body = (await response.json()) as Record<string, unknown>;
@@ -212,7 +212,7 @@ describe("POST /api/auth/refresh", () => {
     fetchMock.mockResolvedValueOnce(
       googleResponse({ access_token: "akses-2", refresh_token: "refresh-2", expires_in: 3600 }),
     );
-    const response = await refreshHandler(refreshRequest(cookie));
+    const response = await refreshHandler.fetch(refreshRequest(cookie));
     expect(response.status).toBe(200);
     const setCookie = response.headers.get("set-cookie") ?? "";
     expect(setCookie).toContain("HttpOnly");
@@ -225,7 +225,7 @@ describe("POST /api/auth/refresh", () => {
   });
 
   it("401 bila cookie tidak ada", async () => {
-    const response = await refreshHandler(refreshRequest());
+    const response = await refreshHandler.fetch(refreshRequest());
     expect(response.status).toBe(401);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
@@ -235,7 +235,7 @@ describe("POST /api/auth/refresh", () => {
   });
 
   it("401 bila cookie rusak atau kunci berbeda", async () => {
-    const response = await refreshHandler(refreshRequest(`${SESSION_COOKIE}=v1.rusak.sekali`));
+    const response = await refreshHandler.fetch(refreshRequest(`${SESSION_COOKIE}=v1.rusak.sekali`));
     expect(response.status).toBe(401);
     expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
     expect(fetchMock).not.toHaveBeenCalled();
@@ -248,7 +248,7 @@ describe("POST /api/auth/refresh", () => {
     fetchMock.mockResolvedValueOnce(
       googleResponse({ error: "invalid_grant", error_description: "Token has been expired or revoked." }, 400),
     );
-    const response = await refreshHandler(refreshRequest(cookie));
+    const response = await refreshHandler.fetch(refreshRequest(cookie));
     expect(response.status).toBe(401);
     expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
     expect(response.headers.get("cache-control")).toBe("no-store");
@@ -262,7 +262,7 @@ describe("POST /api/auth/refresh", () => {
     fetchMock.mockReset();
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     fetchMock.mockResolvedValueOnce(googleResponse({}, 503));
-    const response = await refreshHandler(refreshRequest(cookie));
+    const response = await refreshHandler.fetch(refreshRequest(cookie));
     expect(response.status).toBe(502);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(response.headers.get("set-cookie")).toBeNull();
@@ -274,7 +274,7 @@ describe("POST /api/auth/refresh", () => {
     fetchMock.mockReset();
     vi.stubEnv("GYDUST_SESSION_SECRET", "");
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const response = await refreshHandler(refreshRequest(cookie));
+    const response = await refreshHandler.fetch(refreshRequest(cookie));
     expect(response.status).toBe(503);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(response.headers.get("set-cookie")).toBeNull();
@@ -283,7 +283,7 @@ describe("POST /api/auth/refresh", () => {
   });
 
   it("menolak asal lain", async () => {
-    const response = await refreshHandler(
+    const response = await refreshHandler.fetch(
       refreshRequest(undefined, { Origin: "https://evil.example" }),
     );
     expect(response.status).toBe(403);
@@ -293,7 +293,7 @@ describe("POST /api/auth/refresh", () => {
 
 describe("POST /api/auth/logout", () => {
   it("menghapus cookie sesi dengan no-store", async () => {
-    const response = await logoutHandler(
+    const response = await logoutHandler.fetch(
       new Request(`${BASE}/api/auth/logout`, { method: "POST", headers: { Origin: BASE } }),
     );
     expect(response.status).toBe(200);
@@ -303,7 +303,7 @@ describe("POST /api/auth/logout", () => {
   });
 
   it("menolak metode lain", async () => {
-    const response = await logoutHandler(new Request(`${BASE}/api/auth/logout`));
+    const response = await logoutHandler.fetch(new Request(`${BASE}/api/auth/logout`));
     expect(response.status).toBe(405);
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
