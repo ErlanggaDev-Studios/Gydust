@@ -435,12 +435,8 @@ let pushTimer: ReturnType<typeof setTimeout> | null = null;
 let pollTimer: ReturnType<typeof setTimeout> | null = null;
 let running: Promise<void> | null = null;
 let active = false;
-/** Waktu terakhir mesin sendiri mengubah data; perubahan dalam 2 detik tidak dianggap perubahan pengguna. */
-let lastEngineWriteAt = 0;
-
-function markEngineWrite() {
-  lastEngineWriteAt = Date.now();
-}
+/** Naik setiap sinkron dimulai atau data cloud diterapkan; balasan polling yang basi dibuang. */
+let generation = 0;
 
 function lastEtag(): string {
   try {
@@ -507,6 +503,7 @@ async function runSync(userInitiated: boolean): Promise<void> {
     if (userInitiated) setState({ busy: true, message: "Menyinkronkan…", lastError: "" });
     return running;
   }
+  generation += 1;
   running = (async () => {
     const current = deps as EngineDeps;
     let announced = false;
@@ -520,22 +517,28 @@ async function runSync(userInitiated: boolean): Promise<void> {
     try {
       if (!state.connected) await refreshConnected();
       const remote = await readRemote();
-      let changed = false;
       let remoteData: AppData | null = null;
       if (remote) {
         remoteData = parseBackup(remote.text);
         if (state.pending || remote.etag !== lastEtag() || !lastEtag()) {
-          markEngineWrite();
-          const report = current.applySync(remote.text);
-          changed = report.changed;
+          current.applySync(remote.text);
           rememberEtag(remote.etag);
         }
       }
       const differs = !remoteData || contentSignature(current.getData()) !== contentSignature(remoteData);
-      const hadWork = !remote || state.pending || changed || differs;
+      // Antrean berarti ada isi lokal yang belum ada di Drive, jadi isinyalah yang menentukan.
+      const hadWork = !remote || differs;
       if (hadWork) {
         announce();
-        await pushWithCas(current);
+        // Edit yang masuk selama unggahan langsung dikirim di putaran berikutnya.
+        let dirty = true;
+        for (let round = 0; dirty && round < 3; round += 1) {
+          const sent = await pushWithCas(current);
+          dirty = contentSignature(current.getData()) !== sent;
+        }
+        writePending(dirty);
+        setState({ pending: dirty });
+      } else {
         writePending(false);
         setState({ pending: false });
       }
@@ -569,19 +572,20 @@ export function syncInBackground(): Promise<void> {
   return runSync(false);
 }
 
-async function pushWithCas(current: EngineDeps): Promise<void> {
+async function pushWithCas(current: EngineDeps): Promise<string> {
   for (let attempt = 1; attempt <= MAX_CAS_ATTEMPTS; attempt += 1) {
     const remote = await readRemote();
     if (remote) {
-      markEngineWrite();
       current.applySync(remote.text);
     }
-    const text = exportJson(current.getData());
+    const data = current.getData();
+    const sent = contentSignature(data);
+    const text = exportJson(data);
     const result = await writeRemote(text, remote);
     if (result === "ok") {
       const fresh = await readRemote().catch(() => null);
       if (fresh) rememberEtag(fresh.etag);
-      return;
+      return sent;
     }
     // 412: sisi lain menulis lebih dulu. Ulangi tarik → gabung → tulis.
   }
@@ -608,12 +612,8 @@ async function refreshConnected(): Promise<void> {
  * tab baru dimuat sebelum sesi pulih).
  */
 export function markLocalChange(): void {
-  // Tepat sesudah mesin menulis, perubahan ini bisa saja pantulan: jangan tandai antrean,
-  // tetapi tetap periksa. runSync hanya mengunggah bila isinya memang beda dari Drive.
-  if (Date.now() - lastEngineWriteAt >= 2_000) {
-    writePending(true);
-    setState({ pending: true });
-  }
+  writePending(true);
+  setState({ pending: true });
   if (!active) return;
   if (pushTimer) clearTimeout(pushTimer);
   pushTimer = setTimeout(() => {
@@ -643,7 +643,10 @@ export async function pollOnce(): Promise<void> {
   if (running) return;
   try {
     const current = deps;
+    const seen = generation;
     const remote = await readRemote();
+    // Sinkron lain sempat berjalan selama menunggu: balasan ini basi.
+    if (running || generation !== seen) return;
     if (!remote) {
       void syncInBackground();
       return;
@@ -658,7 +661,7 @@ export async function pollOnce(): Promise<void> {
       setState({ connected: true, lastSyncAt: stamp, lastError: "", message: "Tersinkron." });
       return;
     }
-    markEngineWrite();
+    generation += 1;
     const report = current.applySync(remote.text);
     rememberEtag(remote.etag);
     const stamp = Date.now();
@@ -729,7 +732,7 @@ export function resetEngineForTest(): void {
   running = null;
   active = false;
   deps = null;
-  lastEngineWriteAt = 0;
+  generation = 0;
   googleToken = null;
   tokenLoaded = false;
   loginInFlight = null;

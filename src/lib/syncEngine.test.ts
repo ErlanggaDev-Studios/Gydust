@@ -24,6 +24,7 @@ import {
   googleRedirectUri,
   isGoogleConnected,
   markLocalChange,
+  pollOnce,
   resetEngineForTest,
   setGoogleTokenForTest,
   startEngine,
@@ -746,3 +747,133 @@ function chapter2(): Chapter {
     deletedAt: null,
   };
 }
+
+describe("antrean saat sinkron berjalan", () => {
+  function scenario() {
+    const browser = installBrowser();
+    vi.useFakeTimers();
+    setGoogleTokenForTest("a");
+    const drive = {
+      text: exportJson(appData([chapter("awal", 5)])),
+      version: 0,
+      holdUpload: null as null | Promise<void>,
+      holdDownload: null as null | Promise<void>,
+    };
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/drive/v2/files?")) return json({ items: [{ id: "f1", etag: `e${drive.version}` }] });
+      if (url.includes("alt=media")) {
+        const text = drive.text;
+        const hold = drive.holdDownload;
+        drive.holdDownload = null;
+        if (hold) await hold;
+        return new Response(text, { status: 200 });
+      }
+      if (init?.method === "PUT") {
+        const body = String(init.body);
+        if (drive.holdUpload) await drive.holdUpload;
+        drive.text = body;
+        drive.version += 1;
+        return json({ id: "f1" });
+      }
+      throw new Error(`Tak terduga: ${url}`);
+    });
+    let data = appData([chapter("awal", 5)]);
+    let base: AppData | null = null;
+    const deps = {
+      getData: () => data,
+      applySync: (text: string) => {
+        const remote = parseBackup(text);
+        const merged = mergeDataWithConflicts(data, remote, Date.now(), base).data;
+        const report = mergeReport(data, merged);
+        base = remote;
+        data = merged;
+        return report;
+      },
+      updateSync: () => {},
+    };
+    return {
+      drive,
+      deps,
+      body: () => data.chapters[0].body,
+      edit: (body: string, at: number) => {
+        data = appData([chapter(body, at)]);
+        markLocalChange();
+      },
+      hide: () => {
+        browser.documentStub.visibilityState = "hidden";
+        browser.documentStub.dispatch("visibilitychange");
+      },
+    };
+  }
+
+  const gate = () => {
+    let release!: () => void;
+    const promise = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return { promise, release };
+  };
+
+  async function editDuringUpload() {
+    const s = scenario();
+    startEngine(s.deps);
+    await vi.advanceTimersByTimeAsync(0);
+    const upload = gate();
+    s.drive.holdUpload = upload.promise;
+    s.edit("edit-satu", 20);
+    await vi.advanceTimersByTimeAsync(5_000);
+    s.edit("edit-dua", 30);
+    const finish = async () => {
+      s.drive.holdUpload = null;
+      upload.release();
+      await vi.advanceTimersByTimeAsync(0);
+    };
+    return { s, finish };
+  }
+
+  it("tetap terkirim bila tab disembunyikan saat unggahan berjalan", async () => {
+    const { s, finish } = await editDuringUpload();
+    s.hide();
+    await finish();
+    expect(s.drive.text).toContain("edit-dua");
+  });
+
+  it("antrean tidak dihapus selama edit belum terkirim", async () => {
+    const { s, finish } = await editDuringUpload();
+    await finish();
+    expect(s.drive.text).toContain("edit-dua");
+    expect(engineState().pending).toBe(false);
+  });
+
+  it("edit tepat setelah unggahan tetap terkirim saat tab disembunyikan", async () => {
+    const s = scenario();
+    startEngine(s.deps);
+    await vi.advanceTimersByTimeAsync(0);
+    s.edit("edit-satu", 20);
+    await vi.advanceTimersByTimeAsync(2_500);
+    s.edit("edit-dua", 30);
+    expect(engineState().pending).toBe(true);
+    s.hide();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(s.drive.text).toContain("edit-dua");
+  });
+
+  it("balasan polling yang basi tidak menimpa data yang lebih baru", async () => {
+    const s = scenario();
+    startEngine(s.deps);
+    await vi.advanceTimersByTimeAsync(0);
+    s.drive.text = exportJson(appData([chapter("versi-satu", 20)]));
+    s.drive.version += 1;
+    const download = gate();
+    s.drive.holdDownload = download.promise;
+    const polling = pollOnce();
+    await vi.advanceTimersByTimeAsync(0);
+    s.drive.text = exportJson(appData([chapter("versi-dua", 30)]));
+    s.drive.version += 1;
+    await syncNow();
+    download.release();
+    await polling;
+    expect(s.body()).toBe("versi-dua");
+  });
+});
