@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Versi tampilan aplikasi; samakan dengan build.gradle.kts dan package.json. */
-internal const val GYDUST_VERSION = "1.7.3"
+internal const val GYDUST_VERSION = "1.7.4"
 
 @Composable
 fun SettingsScreen(
@@ -244,7 +244,7 @@ fun SettingsScreen(
                 backupDone = backupDone,
                 trashCount = trashCount,
                 onBackupJson = {
-                    backupText = store.exportJson()
+                    backupText = store.exportBackupJson()
                     backupLauncher.launch("libratamentum-cadangan.json")
                 },
                 onRestore = { importLauncher.launch(arrayOf("*/*")) },

@@ -287,6 +287,8 @@ class GydustStore(context: Context) {
 
     fun removePhrase(phrase: String) = settingsStore.removePhrase(phrase)
 
+    fun exportBackupJson(): String = backup.exportBackupJson()
+
     fun exportJson(): String = backup.exportJson()
 
     fun backupNow(): Boolean = backup.backupNow()

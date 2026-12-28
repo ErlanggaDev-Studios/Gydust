@@ -70,6 +70,11 @@ internal class StoreBackup(private val store: GydustStore) {
         sanitizeForExport(store.currentData()),
     )
 
+    fun exportBackupJson(): String {
+        val data = sanitizeForExport(store.currentData())
+        return store.json.encodeToString(AppData.serializer(), data.copy(books = embedCovers(store.appContext, data.books)))
+    }
+
     /**
      * Tulis cadangan ke folder SAF yang sudah dipilih.
      *
@@ -79,7 +84,8 @@ internal class StoreBackup(private val store: GydustStore) {
     fun backupNow(): Boolean {
         val settings = store.currentData().settings
         if (settings.backupFolder.isBlank()) return false
-        val json = exportJson()
+        val lean = exportJson()
+        val json = exportBackupJson()
         return synchronized(backupLock) {
             val known = setOf(settings.backupDocUri).filter { it.isNotBlank() }.toSet()
             val uri = runCatching {
@@ -89,7 +95,8 @@ internal class StoreBackup(private val store: GydustStore) {
                 lastBackupFailure = "Cadangan gagal ditulis. Periksa folder atau jaringan."
                 return@synchronized false
             }
-            lastBackupJson = json
+            runCatching { AutoBackup.writeDaily(store.appContext, settings.backupFolder, json) }
+            lastBackupJson = lean
             lastBackupFailure = ""
             store.updateSettings {
                 it.copy(lastBackupAt = System.currentTimeMillis(), backupDocUri = uri.toString())
@@ -165,7 +172,7 @@ internal class StoreBackup(private val store: GydustStore) {
             runCatching {
                 store.file.copyTo(File(store.file.parentFile, "libratamentum-sebelum-cadangan.json"), overwrite = true)
             }
-            store.adoptState(loaded.copy(schema = CURRENT_SCHEMA))
+            store.adoptState(extractCovers(store.appContext, loaded).copy(schema = CURRENT_SCHEMA))
             return
         }
     }
@@ -346,7 +353,7 @@ internal class StoreBackup(private val store: GydustStore) {
     }
 
     fun importJson(text: String): Result<Unit> = runCatching {
-        val data = parseBackup(text)
+        val data = extractCovers(store.appContext, parseBackup(text))
         store.saveNow(data)
         store.setCurrent(data)
     }

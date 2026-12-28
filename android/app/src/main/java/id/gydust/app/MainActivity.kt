@@ -26,6 +26,7 @@ class MainActivity : ComponentActivity() {
         // Sumber daya PdfBox untuk impor PDF; tanpa ini ekstraksi teks bisa gagal.
         runCatching { PDFBoxResourceLoader.init(applicationContext) }
         store = GydustStore(applicationContext)
+        BackupJob.schedule(applicationContext)
         SyncManager.host = java.lang.ref.WeakReference(this)
         store.onLocalChange = { SyncManager.notifyLocalChange(applicationContext, store) }
         val initialTheme = store.state.value.settings.theme

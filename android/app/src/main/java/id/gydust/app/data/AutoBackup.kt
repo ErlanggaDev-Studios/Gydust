@@ -30,6 +30,7 @@ object AutoBackup {
      * [source] dipakai bila isi kembaran lebih baru dan lebih lengkap; lihat
      * [GydustStore.backupNow].
      */
+    @Synchronized
     fun write(
         context: Context,
         treeUri: String,
@@ -71,6 +72,22 @@ object AutoBackup {
         return keep
     }
 
+    /** Riwayat 7 hari: satu berkas per hari dalam seminggu, ditulis sekali sehari. */
+    @Synchronized
+    fun writeDaily(context: Context, treeUri: String, json: String) {
+        val now = java.util.Calendar.getInstance()
+        val today = "$treeUri|${now.get(java.util.Calendar.YEAR)}-${now.get(java.util.Calendar.DAY_OF_YEAR)}"
+        val prefs = context.getSharedPreferences("cadangan", Context.MODE_PRIVATE)
+        if (prefs.getString("hari", "") == today) return
+        val name = "libratamentum-cadangan-hari-${now.get(java.util.Calendar.DAY_OF_WEEK)}.json"
+        val resolver = context.contentResolver
+        val tree = Uri.parse(treeUri)
+        val target = findEntries(resolver, tree, emptySet()) { it == name }.firstOrNull()?.uri
+            ?: DocumentsContract.createDocument(resolver, tree, "application/json", name)
+            ?: return
+        if (writeTo(resolver, target, json.toByteArray(Charsets.UTF_8))) prefs.edit().putString("hari", today).apply()
+    }
+
     /** Berkas cadangan yang sudah ada di [treeUri], untuk dipakai menimpa. */
     fun existing(context: Context, treeUri: String, known: Set<String> = emptySet()): Uri? {
         if (treeUri.isBlank()) return null
@@ -98,7 +115,7 @@ object AutoBackup {
     }
 
     /** Semua berkas cadangan di [tree], termasuk berkas tercatat walau namanya berubah. */
-    private fun findEntries(resolver: ContentResolver, tree: Uri, known: Set<String>): List<Entry> {
+    private fun findEntries(resolver: ContentResolver, tree: Uri, known: Set<String>, match: (String) -> Boolean = ::isBackupName): List<Entry> {
         val parent = runCatching { DocumentsContract.getTreeDocumentId(tree) }.getOrNull() ?: return emptyList()
         val children = runCatching {
             DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent)
@@ -114,7 +131,7 @@ object AutoBackup {
                     val id = cursor.getString(0) ?: continue
                     val name = cursor.getString(1) ?: continue
                     val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
-                    if (isBackupName(name) || uri.toString() in known) {
+                    if (match(name) || uri.toString() in known) {
                         entries += Entry(name, uri)
                     }
                 }

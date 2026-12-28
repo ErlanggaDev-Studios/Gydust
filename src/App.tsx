@@ -210,10 +210,13 @@ export default function App() {
       if (!(await hasFolderPermission("backup"))) {
         if (!backupPausedRef.current) {
           backupPausedRef.current = true;
-          toast(
-            "Cadangan otomatis dijeda: izin folder belum diberikan. Buka Setelan lalu tekan Cadangkan sekarang untuk memberi izin.",
-            "info",
-          );
+          // Browser baru mau meminta izin sesudah ada ketukan, jadi minta pada ketukan berikutnya.
+          window.addEventListener("click", () => {
+            void writeToFolder("backup", "libratamentum-cadangan.json", exportJson(getData())).then((written) => {
+              if (written) updateSettings({ lastBackupAt: Date.now(), backupDocUri: written });
+            });
+          }, { once: true });
+          toast("Izin folder cadangan perlu diperbarui. Ketuk layar lalu izinkan.", "info");
         }
         return;
       }

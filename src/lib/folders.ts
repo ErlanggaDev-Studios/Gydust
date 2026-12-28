@@ -123,6 +123,17 @@ export async function hasFolderPermission(slot: "backup" | "export"): Promise<bo
   return (await folderPermission(slot)) === "granted";
 }
 
+/** Riwayat 7 hari: satu berkas per hari dalam seminggu, ditulis sekali sehari. */
+async function writeDaily(handle: FileSystemDirectoryHandle, data: Blob | string): Promise<void> {
+  const now = new Date();
+  if (localStorage.getItem("gydust.cadangan.hari") === now.toDateString()) return;
+  const file = await handle.getFileHandle(`libratamentum-cadangan-hari-${now.getDay() + 1}.json`, { create: true });
+  const writable = await file.createWritable();
+  await writable.write(data);
+  await writable.close();
+  localStorage.setItem("gydust.cadangan.hari", now.toDateString());
+}
+
 /** Tulis berkas ke folder. Mengembalikan nama berkas atau null bila gagal. */
 export async function writeToFolder(
   slot: "backup" | "export",
@@ -140,6 +151,9 @@ export async function writeToFolder(
     const writable = await file.createWritable();
     await writable.write(typeof data === "string" ? new Blob([data], { type: "application/json" }) : data);
     await writable.close();
+    if (slot === "backup" && filename === "libratamentum-cadangan.json") {
+      await writeDaily(handle, data).catch(() => {});
+    }
     return filename;
   } catch {
     return null;

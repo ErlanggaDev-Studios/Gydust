@@ -33,6 +33,11 @@
                 <data android:scheme="libratamentum" android:host="oauth" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".BackupJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 
 </manifest>

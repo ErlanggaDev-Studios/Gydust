@@ -116,7 +116,7 @@ fun LibraryScreen(
                 Toast.LENGTH_LONG,
             ).show()
         } else {
-            backupText = store.exportJson()
+            backupText = store.exportBackupJson()
             backupLauncher.launch("libratamentum-cadangan.json")
         }
     }
