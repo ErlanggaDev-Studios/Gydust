@@ -61,11 +61,11 @@ export interface Snapshot {
   spans: StyleSpan[];
 }
 
-/** Penanda hapus permanen untuk buku atau bab, disimpan 90 hari di cloud. */
+/** Penanda hapus permanen untuk buku, bab, atau bagian, disimpan 90 hari di cloud. */
 export interface Tombstone {
   id: string;
-  /** "book" atau "chapter". */
-  kind: "book" | "chapter";
+  /** "book", "chapter", atau "volume". */
+  kind: "book" | "chapter" | "volume";
   deletedAt: number;
 }
 

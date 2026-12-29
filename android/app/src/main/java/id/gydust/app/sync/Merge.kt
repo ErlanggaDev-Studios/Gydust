@@ -81,8 +81,9 @@ object Merge {
         val tombstones = mergeTombstones(local.tombstones, remote.tombstones, now)
         val bookStones = tombstones.filter { it.kind == "book" }.associateBy { it.id }
         val chapterStones = tombstones.filter { it.kind == "chapter" }.associateBy { it.id }
+        val deletedVolumeIds = tombstones.filter { it.kind == "volume" }.map { it.id }.toSet()
 
-        val books = mergeBooks(local.books, remote.books).filter { book ->
+        val books = mergeBooks(local.books, remote.books, deletedVolumeIds).filter { book ->
             val stone = bookStones[book.id]
             stone == null || stone.deletedAt < latestActivity(book.updatedAt, book.deletedAt)
         }
@@ -173,23 +174,35 @@ object Merge {
         )
     }
 
-    private fun mergeBooks(local: List<Book>, remote: List<Book>): List<Book> {
+    private fun mergeBooks(
+        local: List<Book>,
+        remote: List<Book>,
+        deletedVolumeIds: Set<String> = emptySet(),
+    ): List<Book> {
         val merged = LinkedHashMap<String, Book>()
         local.forEach { merged[it.id] = it }
         remote.forEach { incoming ->
             val current = merged[incoming.id]
-            merged[incoming.id] = if (current == null) incoming else mergeBook(current, incoming)
+            merged[incoming.id] = if (current == null) incoming else mergeBook(current, incoming, deletedVolumeIds)
         }
-        return merged.values.toList()
+        return if (deletedVolumeIds.isEmpty()) merged.values.toList()
+        else merged.values.map { book ->
+            val filtered = book.volumes.filterNot { it.id in deletedVolumeIds }
+            if (filtered.size == book.volumes.size) book else book.copy(volumes = filtered)
+        }
     }
 
-    private fun mergeBook(local: Book, remote: Book): Book {
+    private fun mergeBook(
+        local: Book,
+        remote: Book,
+        deletedVolumeIds: Set<String> = emptySet(),
+    ): Book {
         val winner = chooseBook(local, remote)
         val loser = if (winner === remote) local else remote
         // Bagian digabung: urutan pemenang dulu, lalu bagian yang hanya ada di sisi lain.
         val volumes = LinkedHashMap<String, Volume>()
-        winner.volumes.forEach { volumes[it.id] = it }
-        loser.volumes.forEach { volumes.putIfAbsent(it.id, it) }
+        winner.volumes.forEach { if (it.id !in deletedVolumeIds) volumes[it.id] = it }
+        loser.volumes.forEach { if (it.id !in deletedVolumeIds) volumes.putIfAbsent(it.id, it) }
         return winner.copy(volumes = volumes.values.toList())
     }
 
@@ -257,7 +270,8 @@ object Merge {
     /** Isi bab sama, tanpa melihat cap waktu ubah. Dipakai untuk tahu sisi mana yang mengubah. */
     private fun sameChapterContent(a: Chapter, b: Chapter): Boolean =
         a.title == b.title && a.body == b.body && a.bookId == b.bookId &&
-            a.volumeId == b.volumeId && a.deletedAt == b.deletedAt && sameSpans(a.spans, b.spans)
+            a.volumeId == b.volumeId && a.order == b.order &&
+            a.deletedAt == b.deletedAt && sameSpans(a.spans, b.spans)
 
     private fun isBlankBody(chapter: Chapter): Boolean = chapter.body.isBlank()
 

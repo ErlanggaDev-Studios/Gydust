@@ -77,11 +77,45 @@ internal class StoreBackup(private val store: GydustStore) {
         return store.json.encodeToString(JsonObject.serializer(), withReader)
     }
 
+    private fun embedCoversForExport(books: List<Book>): List<Book> = books.map { book ->
+        val name = book.coverImage
+        if (name.isBlank() || name.startsWith("data:image/")) return@map book
+        val bytes = runCatching { CoverFiles.read(store.appContext, book.id, name) }.getOrNull()
+            ?: return@map book.copy(coverImage = "")
+        val mime = when (name.substringAfterLast('.', "").lowercase()) {
+            "png" -> "image/png"
+            "webp" -> "image/webp"
+            else -> "image/jpeg"
+        }
+        book.copy(
+            coverImage = "data:$mime;base64," +
+                android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP),
+        )
+    }
+
+    private fun extractRemoteCovers(local: AppData, remote: AppData): AppData {
+        val localById = local.books.associateBy { it.id }
+        return remote.copy(
+            books = remote.books.map { book ->
+                val image = book.coverImage
+                if (!image.startsWith("data:image/")) return@map book
+                val saved = runCatching {
+                    val separator = image.indexOf(',')
+                    if (separator < 0) return@runCatching null
+                    CoverFiles.save(store.appContext, book.id, decodeBase64(image.substring(separator + 1)))
+                }.getOrNull()
+                if (saved != null) book.copy(coverImage = saved)
+                else book.copy(coverImage = localById[book.id]?.coverImage.orEmpty())
+            },
+        )
+    }
+
     fun exportJson(): String {
         val current = store.currentData()
+        val withCovers = current.copy(books = embedCoversForExport(current.books))
         // Versi skema ikut di dalam berkas, supaya pemulihan lintas versi APK
         // bisa memilih migrasi yang benar.
-        return encodeExport(current, current.settings.lastDocId)
+        return encodeExport(withCovers, current.settings.lastDocId)
     }
 
     fun exportBackupJson(): String {
@@ -237,6 +271,7 @@ internal class StoreBackup(private val store: GydustStore) {
                     val separator = data.indexOf(',')
                     CoverFiles.save(store.appContext, id, decodeBase64(data.substring(separator + 1)))
                 }.getOrDefault(""),
+                coverSource = item.text("coverSource"),
                 volumes = (volumesByBook[id] ?: emptyList())
                     .sortedBy { it.number("order") }
                     .mapNotNull { volume ->
@@ -380,11 +415,12 @@ internal class StoreBackup(private val store: GydustStore) {
      * Tidak ada tulisan yang dihapus; hanya data yang lebih baru menimpa.
      */
     fun applySyncJson(text: String): Result<MergeReport> = runCatching {
-        val remote = parseBackup(text)
+        val parsed = parseBackup(text)
         synchronized(store.writeLock) {
             val local = store.currentData()
             val base = readSyncBase()
             val now = store.now()
+            val remote = extractRemoteCovers(local, parsed)
             val (merged, conflicts) = Merge.mergeWith(local, remote, now, base)
             val report = Merge.report(local, merged, conflicts)
             if (merged != local) store.saveNow(merged)

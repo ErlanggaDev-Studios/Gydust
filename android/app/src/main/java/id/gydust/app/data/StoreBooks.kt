@@ -161,17 +161,21 @@ internal class StoreBooks(private val store: GydustStore) {
     }
 
     fun deleteVolume(bookId: String, volumeId: String) {
+        val stamp = store.now()
         store.update { data ->
             data.copy(
                 books = data.books.map {
                     if (it.id == bookId) it.copy(
                         volumes = it.volumes.filterNot { volume -> volume.id == volumeId },
-                        updatedAt = store.now(),
+                        updatedAt = stamp,
                     ) else it
                 },
                 chapters = data.chapters.map {
-                    if (it.bookId == bookId && it.volumeId == volumeId) it.copy(volumeId = null) else it
+                    if (it.bookId == bookId && it.volumeId == volumeId) {
+                        it.copy(volumeId = null, updatedAt = stamp)
+                    } else it
                 },
+                tombstones = data.tombstones.put(volumeId, "volume", stamp, stamp),
             )
         }
     }

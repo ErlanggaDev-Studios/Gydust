@@ -20,6 +20,8 @@ data class Book(
     val cover: Int = 0,
     /** Nama berkas gambar sampul di folder `covers`, kosong berarti sampul warna. */
     val coverImage: String = "",
+    /** Sumber gambar sampul (mis. dari Web) agar tidak hilang saat sinkronisasi. */
+    val coverSource: String? = null,
     val volumes: List<Volume> = emptyList(),
     val createdAt: Long,
     val updatedAt: Long,
@@ -76,7 +78,7 @@ data class Snapshot(
 @Serializable
 data class Tombstone(
     val id: String,
-    /** "book" atau "chapter". */
+    /** "book", "chapter", atau "volume". */
     val kind: String,
     val deletedAt: Long,
 )

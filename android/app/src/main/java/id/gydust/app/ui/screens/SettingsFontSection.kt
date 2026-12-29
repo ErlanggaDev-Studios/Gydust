@@ -122,7 +122,12 @@ internal fun LazyListScope.settingsFontSection(
                             FilterChip(
                                 selected = settings.exportFont == font.key,
                                 onClick = {
-                                    store.updateSettings { it.copy(exportFont = font.key) }
+                                    store.updateSettings {
+                                        it.copy(
+                                            exportFont = font.key,
+                                            sync = it.sync.copy(portableUpdatedAt = System.currentTimeMillis()),
+                                        )
+                                    }
                                 },
                                 label = { Text(font.label) },
                                 colors = filterChipColors(),
@@ -168,7 +173,12 @@ internal fun LazyListScope.settingsFontSection(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
                                     .clickable {
-                                        store.updateSettings { it.copy(exportFont = font.key) }
+                                        store.updateSettings {
+                                            it.copy(
+                                                exportFont = font.key,
+                                                sync = it.sync.copy(portableUpdatedAt = System.currentTimeMillis()),
+                                            )
+                                        }
                                     }
                                     .padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -212,6 +222,7 @@ internal fun LazyListScope.settingsFontSection(
                             store.updateSettings {
                                 it.copy(
                                     exportFont = if (ask) ExportFonts.ASK else ExportFonts.defaultKey(),
+                                    sync = it.sync.copy(portableUpdatedAt = System.currentTimeMillis()),
                                 )
                             }
                         },

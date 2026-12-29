@@ -139,7 +139,7 @@ function normalizeTombstones(value: unknown, now: number): Tombstone[] {
       const id = text(item.id)?.trim();
       const kind = text(item.kind);
       const deletedAt = num(item.deletedAt);
-      if (!id || (kind !== "book" && kind !== "chapter") || deletedAt <= 0) return null;
+      if (!id || (kind !== "book" && kind !== "chapter" && kind !== "volume") || deletedAt <= 0) return null;
       return { id, kind, deletedAt };
     })
     .filter((item): item is Tombstone => item !== null && now - item.deletedAt < TOMBSTONE_TTL_MILLIS);
@@ -427,7 +427,7 @@ function chooseBook(local: Book, remote: Book): Book {
   return remoteDeleted! > local.updatedAt ? remote : local;
 }
 
-function mergeBooks(local: Book[], remote: Book[]): Book[] {
+function mergeBooks(local: Book[], remote: Book[], volumeStones: Map<string, Tombstone> = new Map()): Book[] {
   const merged = new Map<string, Book>();
   for (const book of local) merged.set(book.id, book);
   for (const incoming of remote) {
@@ -443,7 +443,10 @@ function mergeBooks(local: Book[], remote: Book[]): Book[] {
     for (const volume of loser.volumes) if (!volumes.has(volume.id)) volumes.set(volume.id, volume);
     merged.set(incoming.id, { ...winner, volumes: [...volumes.values()] });
   }
-  return [...merged.values()];
+  return [...merged.values()].map((book) => ({
+    ...book,
+    volumes: book.volumes.filter((volume) => !volumeStones.has(volume.id)),
+  }));
 }
 
 function mergeSnapshots(local: Snapshot[], remote: Snapshot[], conflicts: Snapshot[] = []): Snapshot[] {
@@ -520,6 +523,7 @@ function sameChapterContent(a: Chapter, b: Chapter): boolean {
     a.body === b.body &&
     a.bookId === b.bookId &&
     a.volumeId === b.volumeId &&
+    a.order === b.order &&
     a.deletedAt === b.deletedAt &&
     sameSpans(a.spans, b.spans)
   );
@@ -603,8 +607,9 @@ export function mergeDataWithConflicts(
   const tombstones = mergeTombstones(local.tombstones ?? [], remote.tombstones ?? [], now);
   const bookStones = new Map(tombstones.filter((item) => item.kind === "book").map((item) => [item.id, item]));
   const chapterStones = new Map(tombstones.filter((item) => item.kind === "chapter").map((item) => [item.id, item]));
+  const volumeStones = new Map(tombstones.filter((item) => item.kind === "volume").map((item) => [item.id, item]));
 
-  const books = mergeBooks(local.books, remote.books).filter((book) => {
+  const books = mergeBooks(local.books, remote.books, volumeStones).filter((book) => {
     const stone = bookStones.get(book.id);
     return !stone || stone.deletedAt < activityAt(book.updatedAt, book.deletedAt ?? null);
   });

@@ -50,10 +50,25 @@ function backupKey(data: ReturnType<ReturnType<typeof useStore>["getData"]>): st
   });
 }
 
+function syncContentSignature(data: ReturnType<ReturnType<typeof useStore>["getData"]>): string {
+  return JSON.stringify({
+    books: data.books,
+    chapters: data.chapters,
+    snapshots: data.snapshots,
+    daily: data.daily,
+    tombstones: data.tombstones ?? [],
+    profile: data.settings.profile,
+    phrases: data.settings.phrases,
+    dailyGoal: data.settings.dailyGoal,
+    exportFont: data.settings.exportFont,
+    portableUpdatedAt: data.settings.sync.portableUpdatedAt,
+  });
+}
+
 export default function App() {
   const route = useRoute();
   const store = useStore();
-  const { data, getData, updateSync, applySync, saveSyncBase, updateSettings } = store;
+  const { data, getData, updateSync, applySync, isFromSync, saveSyncBase, updateSettings } = store;
   const settings = data.settings;
   useDisplayMode();
   useScrollReveal(route.name);
@@ -208,16 +223,14 @@ export default function App() {
   // Beri tahu mesin sinkronisasi Google bila data lokal berubah (bukan dari mesin sendiri).
   useEffect(() => {
     if (!settings.sync.enabled || settings.sync.provider !== "drive") return;
-    const signature = exportJson({
-      ...data,
-      settings: { ...data.settings, lastBackupAt: 0, backupDocUri: "", sync: { ...data.settings.sync, lastSyncAt: 0, lastError: "" } },
-    });
+    const signature = syncContentSignature(data);
     const previous = syncSignatureRef.current;
     syncSignatureRef.current = signature;
+    if (isFromSync(data)) return;
     // Hanya perubahan isi yang benar-benar berbeda yang dianggap perubahan lokal;
-    // perubahan waktu sinkron atau pemantulan status tidak boleh memicu unggahan.
+    // perubahan setelan perangkat atau hasil tarik cloud tidak boleh memicu unggahan.
     if (previous !== "" && previous !== signature) markLocalChange();
-  }, [data, settings.sync.enabled, settings.sync.provider]);
+  }, [data, isFromSync, settings.sync.enabled, settings.sync.provider]);
 
   // Cadangan otomatis ke folder pilihan dengan jeda 30 detik. Izin folder hanya
   // dicek lewat queryPermission; prompt izin tidak pernah muncul saat halaman dimuat.

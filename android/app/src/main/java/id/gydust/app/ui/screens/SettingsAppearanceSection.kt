@@ -194,7 +194,12 @@ internal fun LazyListScope.settingsAppearanceSection(
                         valueFloat = settings.dailyGoal.toFloat(),
                         range = 100f..2000f,
                         onChange = { value ->
-                            store.updateSettings { it.copy(dailyGoal = (value / 50).toInt() * 50) }
+                            store.updateSettings {
+                                it.copy(
+                                    dailyGoal = (value / 50).toInt() * 50,
+                                    sync = it.sync.copy(portableUpdatedAt = System.currentTimeMillis()),
+                                )
+                            }
                         },
                     )
                     SettingSwitch(

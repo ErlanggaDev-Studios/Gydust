@@ -74,9 +74,11 @@ internal class StoreChapters(private val store: GydustStore) {
     }
 
     fun moveChapter(id: String, volumeId: String?) {
+        val stamp = store.now()
         store.update { data ->
             data.copy(chapters = data.chapters.map {
-                if (it.id == id) it.copy(volumeId = volumeId, updatedAt = store.now()) else it
+                if (it.id == id && it.volumeId != volumeId) it.copy(volumeId = volumeId, updatedAt = stamp)
+                else it
             })
         }
     }
@@ -84,6 +86,7 @@ internal class StoreChapters(private val store: GydustStore) {
     /** Urutan bab per buku. Id yang tidak disebut tetap di belakang, urut lama. */
     fun reorderChapters(bookId: String, orderedIds: List<String>) {
         if (orderedIds.isEmpty()) return
+        val stamp = store.now()
         store.update { data ->
             val index = orderedIds.withIndex().associate { (position, id) -> id to position }
             val live = data.chapters
@@ -96,7 +99,11 @@ internal class StoreChapters(private val store: GydustStore) {
             data.copy(
                 chapters = data.chapters.map { chapter ->
                     if (chapter.bookId != bookId || chapter.deletedAt != null) chapter
-                    else chapter.copy(order = index[chapter.id] ?: fallback[chapter.id] ?: chapter.order)
+                    else {
+                        val newOrder = index[chapter.id] ?: fallback[chapter.id] ?: chapter.order
+                        if (newOrder != chapter.order) chapter.copy(order = newOrder, updatedAt = stamp)
+                        else chapter
+                    }
                 }
             )
         }

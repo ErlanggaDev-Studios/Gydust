@@ -123,6 +123,7 @@ export interface StoreValue {
   removePhrase: (phrase: string) => void;
   importData: (text: string) => void;
   applySync: (text: string) => MergeReport;
+  isFromSync: (snapshot: AppData) => boolean;
   saveSyncBase: (data: AppData) => void;
   conflicts: WebConflict[];
   dismissConflicts: (id?: string) => void;
@@ -264,6 +265,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const dataRef = useRef(data);
   dataRef.current = data;
   const replaceUndoRef = useRef<ReplaceUndo | null>(null);
+  const lastSyncDataRef = useRef<AppData | null>(null);
   const firstSave = useRef(true);
 
   const saveNow = useCallback((next: AppData) => {
@@ -637,12 +639,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const draft = cloneData(dataRef.current);
       const book = draft.books.find((item) => item.id === bookId);
       if (!book) return;
+      const now = Date.now();
       book.volumes = book.volumes.filter((volume) => volume.id !== volumeId);
       draft.chapters = draft.chapters.map((chapter) =>
         chapter.bookId === bookId && chapter.volumeId === volumeId
-          ? { ...chapter, volumeId: null }
+          ? { ...chapter, volumeId: null, updatedAt: now }
           : chapter,
       );
+      draft.tombstones = withTombstone(draft.tombstones ?? [], volumeId, "volume", now);
       touchBook(draft, bookId);
       commit(draft);
     },
@@ -732,16 +736,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const index = list.findIndex((item) => item.id === chapterId);
       const target = index + direction;
       if (index < 0 || target < 0 || target >= list.length) return;
+      const now = Date.now();
       [list[index], list[target]] = [list[target], list[index]];
       list.forEach((item, position) => {
         const targetChapter = draft.chapters.find((entry) => entry.id === item.id);
-        if (targetChapter) targetChapter.order = position;
+        if (targetChapter && targetChapter.order !== position) {
+          targetChapter.order = position;
+          targetChapter.updatedAt = now;
+        }
       });
       const deleted = draft.chapters.filter(
         (item) => item.bookId === chapter.bookId && item.deletedAt !== null,
       );
       deleted.forEach((item, position) => {
-        item.order = list.length + position;
+        const nextOrder = list.length + position;
+        if (item.order !== nextOrder) {
+          item.order = nextOrder;
+          item.updatedAt = now;
+        }
       });
       touchBook(draft, chapter.bookId);
       commit(draft);
@@ -989,7 +1001,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         typeof patch === "function"
           ? patch(current.settings)
           : { ...current.settings, ...patch };
-      commit({ ...current, settings: next });
+      const phrasesChanged =
+        next.phrases.length !== current.settings.phrases.length ||
+        next.phrases.some((item, index) => item !== current.settings.phrases[index]);
+      const portableChanged =
+        next.dailyGoal !== current.settings.dailyGoal ||
+        next.exportFont !== current.settings.exportFont ||
+        phrasesChanged;
+      const settings = portableChanged
+        ? { ...next, sync: { ...next.sync, portableUpdatedAt: Date.now() } }
+        : next;
+      commit({ ...current, settings });
     },
     [commit],
   );
@@ -1028,7 +1050,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (current.settings.phrases.includes(value) || current.settings.phrases.length >= 20) return false;
       commit({
         ...current,
-        settings: { ...current.settings, phrases: [...current.settings.phrases, value] },
+        settings: {
+          ...current.settings,
+          phrases: [...current.settings.phrases, value],
+          sync: { ...current.settings.sync, portableUpdatedAt: Date.now() },
+        },
       });
       return true;
     },
@@ -1038,11 +1064,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const removePhrase = useCallback(
     (phrase: string) => {
       const current = dataRef.current;
+      const nextPhrases = current.settings.phrases.filter((item) => item !== phrase);
+      if (nextPhrases.length === current.settings.phrases.length) return;
       commit({
         ...current,
         settings: {
           ...current.settings,
-          phrases: current.settings.phrases.filter((item) => item !== phrase),
+          phrases: nextPhrases,
+          sync: { ...current.settings.sync, portableUpdatedAt: Date.now() },
         },
       });
     },
@@ -1068,6 +1097,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // Simpan keadaan cloud yang baru dibaca sebagai data dasar untuk gabung berikutnya.
       saveSyncBase(remote);
       if (report.changed || found.length > 0) {
+        lastSyncDataRef.current = merged;
         saveNow(merged);
         commit(merged);
       }
@@ -1117,6 +1147,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const isFromSync = useCallback((snapshot: AppData) => lastSyncDataRef.current === snapshot, []);
+
   const getData = useCallback(() => dataRef.current, []);
 
   const value = useMemo<StoreValue>(
@@ -1162,6 +1194,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       removePhrase,
       importData,
       applySync,
+      isFromSync,
       saveSyncBase,
       conflicts,
       dismissConflicts,
@@ -1210,6 +1243,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       removePhrase,
       importData,
       applySync,
+      isFromSync,
       saveSyncBase,
       conflicts,
       dismissConflicts,
