@@ -591,3 +591,14 @@ Penyebab: OAuth app masih berstatus Testing sehingga refresh token Google berumu
 | `src/lib/syncEngine.test.ts` | Test diubah ke alur PKCE + backend: redirect tanpa client secret, kirim code+verifier ke `/api/auth/token`, access token tidak masuk localStorage, state salah ditolak, 503 backend menampilkan pesan, pulih lewat `/api/auth/refresh`, 401 → sesi habis, logout memanggil `/api/auth/logout`; 26 test. |
 | `api/_tests/session.test.ts`, `api/_tests/auth.test.ts` | Baru. 23 test unit: enkripsi/dekripsi cookie, cookie rusak/kunci salah, atribut HttpOnly/Secure/SameSite, handler token/refresh/logout dengan jaringan Google tiruan, rotasi refresh token, 401/502/503, 405/403, tidak ada refresh token di balasan, `Cache-Control: no-store`. |
 | `RULE.md`, `INDEX.md` | Aturan sesi web dan peta file diperbarui untuk backend sesi Google. |
+
+## Tautan donasi Trakteer dan rilis 1.7.5
+
+| File | Ringkasan dan batas |
+|---|---|
+| `src/screens/Settings.tsx` | Kartu Tentang: blok "Dukung Gydust" dengan kalimat bahwa Gydust tetap gratis tanpa iklan dan tautan Trakteer yang terbuka di tab baru (`target="_blank" rel="noopener noreferrer"`), memakai gaya kartu yang ada; teks versi 1.7.5. |
+| `src/components/Shell.tsx` | Teks versi sidebar menjadi 1.7.5. |
+| `android/.../ui/screens/SettingsMoreSection.kt` | Kartu Tentang: blok "Dukung Gydust" dan tombol "Buka Trakteer" yang membuka tautan lewat `openUrl` (Intent `ACTION_VIEW` ke peramban, bukan WebView). |
+| `android/.../ui/screens/SettingsScreen.kt` | `GYDUST_VERSION` menjadi "1.7.5". |
+| `android/app/build.gradle.kts`, `package.json`, `package-lock.json` | Versi 1.7.5 dan `versionCode` 30; signing dan konfigurasi lain tidak berubah. |
+| `INDEX.md` | Tambah bagian tautan donasi Trakteer dan rilis 1.7.5. |

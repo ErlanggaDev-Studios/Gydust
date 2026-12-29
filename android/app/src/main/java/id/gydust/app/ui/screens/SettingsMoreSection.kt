@@ -240,6 +240,20 @@ internal fun LazyListScope.settingsMoreSection(
                         color = colors.muted,
                     )
                     Spacer(Modifier.height(12.dp))
+                    Text("Dukung Gydust", style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Gydust tetap gratis tanpa iklan. Kalau mau, kamu bisa memberi dukungan lewat Trakteer.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.muted,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    SecondaryButton(
+                        "Buka Trakteer",
+                        onClick = { openUrl(context, "https://trakteer.id/erlanggadev_studio/tip?open=true") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(12.dp))
                     LinkRow(
                         label = "GitHub",
                         value = "ErlanggaDev-Studios",

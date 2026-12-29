@@ -4,6 +4,7 @@ import {
   CloudUpload,
   FileText,
   FolderOpen,
+  Heart,
   Plus,
   Trash2,
   Upload,
@@ -44,6 +45,8 @@ import { useStore } from "../lib/store";
 import { downloadFile, formatNumber, relative } from "../lib/text";
 import { toast } from "../lib/toast";
 import type { Settings as SettingsModel, ThemeId } from "../lib/types";
+
+const SUPPORT_URL = "https://trakteer.id/erlanggadev_studio/tip?open=true";
 
 const THEMES: Array<{ id: ThemeId; label: string; bg: string; ink: string; accent: string }> = [
   { id: "kertas", label: "Kertas", bg: "#F4EFE4", ink: "#241F18", accent: "#1F6B5A" },
@@ -858,7 +861,7 @@ export function SettingsScreen() {
         </SettingsSection>
 
         <SettingsSection label="TENTANG" labelIndex={15} cardIndex={16} {...sectionProps}>
-          <h3 className="card-title">Gydust 1.7.4</h3>
+          <h3 className="card-title">Gydust 1.7.5</h3>
           <p className="card-text">
             Editor menulis untuk naskah panjang. Tulis buku, cerpen, puisi, atau catatan harian tanpa gangguan.
           </p>
@@ -875,6 +878,23 @@ export function SettingsScreen() {
             Data tidak dienkripsi dan tidak ada kunci aplikasi. Jangan simpan tulisan rahasia di perangkat yang tidak
             aman.
           </p>
+          <div className="divider" />
+          <h3 className="card-title">Dukung Gydust</h3>
+          <p className="card-text">
+            Gydust tetap gratis tanpa iklan. Kalau mau, kamu bisa memberi dukungan lewat Trakteer.
+          </p>
+          <div className="button-row">
+            <a
+              className="btn btn-secondary btn-sm"
+              href={SUPPORT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Heart size={15} />
+              Buka Trakteer
+            </a>
+          </div>
+          <div className="divider" />
           <div className="link-list">
             <a className="link-row" href="https://github.com/ErlanggaDev-Studios" target="_blank" rel="noreferrer">
               <span>
