@@ -602,3 +602,14 @@ Penyebab: OAuth app masih berstatus Testing sehingga refresh token Google berumu
 | `android/.../ui/screens/SettingsScreen.kt` | `GYDUST_VERSION` menjadi "1.7.5". |
 | `android/app/build.gradle.kts`, `package.json`, `package-lock.json` | Versi 1.7.5 dan `versionCode` 30; signing dan konfigurasi lain tidak berubah. |
 | `INDEX.md` | Tambah bagian tautan donasi Trakteer dan rilis 1.7.5. |
+
+## Perbaikan bug T1: perubahan cloud non-bab hilang di web (rilis 1.7.6)
+
+Penyebab: `mergeReport` hanya menghitung buku/bab/riwayat baru atau berubah. Perubahan lain dari cloud (penghapusan, statistik harian, setelan portabel, tombstone) tidak dianggap perubahan, sehingga `applySync` di `src/lib/store.tsx` tidak menyimpan hasil gabung dan dorongan berikutnya menimpa cloud.
+
+| File | Ringkasan dan batas |
+|---|---|
+| `src/lib/backup.ts` | `mergeReport` ikut menghitung item yang dihapus (buku/bab/riwayat), statistik harian, setelan portabel (profil, frasa, target, huruf ekspor, `portableUpdatedAt`), dan tombstone lewat `countRemoved`, `dailyKey`, `stoneKey`, `portableKey`; teks laporan menyebut jenis perubahan itu. Hanya logika laporan gabung; aturan gabung tidak berubah. |
+| `src/lib/backup.test.ts` | Tambah blok `mergeReport: perubahan selain bab dan buku` (setelan, statistik, tombstone dari cloud dianggap perubahan; data sama bukan perubahan). |
+| `android/app/build.gradle.kts`, `package.json`, `package-lock.json`, `src/screens/Settings.tsx`, `src/components/Shell.tsx`, `android/.../ui/screens/SettingsScreen.kt` | Versi 1.7.6 dan `versionCode` 31; signing dan konfigurasi lain tidak berubah. |
+| `INDEX.md` | Tambah bagian perbaikan bug T1 dan rilis 1.7.6. |

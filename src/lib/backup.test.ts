@@ -412,3 +412,21 @@ describe("ekspor", () => {
     expect(() => parseBackup(JSON.stringify({ schema: 4, chapters: [] }))).toThrow(/lebih baru/);
   });
 });
+
+describe("mergeReport: perubahan selain bab dan buku", () => {
+  const base = () => parseBackup(JSON.stringify({ schema: 1, books: [], chapters: [] }));
+
+  it("menandai setelan, statistik, dan tombstone dari cloud sebagai perubahan", () => {
+    const local = base();
+    const settings = {
+      ...local.settings,
+      dailyGoal: local.settings.dailyGoal + 100,
+      sync: { ...local.settings.sync, portableUpdatedAt: 5 },
+    };
+    expect(mergeReport(local, { ...local, settings }).changed).toBe(true);
+    expect(mergeReport(local, { ...local, daily: [{ date: "2026-01-01", words: 5 }] }).changed).toBe(true);
+    const tombstones = [{ kind: "book" as const, id: "x", deletedAt: Date.now() }];
+    expect(mergeReport(local, { ...local, tombstones }).changed).toBe(true);
+    expect(mergeReport(local, base()).changed).toBe(false);
+  });
+});

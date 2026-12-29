@@ -704,13 +704,30 @@ export function mergeReport(before: AppData, after: AppData): MergeReport {
     return old.updatedAt !== chapter.updatedAt || old.deletedAt !== chapter.deletedAt;
   }).length;
   const newSnapshots = after.snapshots.filter((snapshot) => !oldSnapshots.has(snapshot.id)).length;
-  const changed = newBooks + changedBooks + newChapters + changedChapters + newSnapshots > 0;
+  // Penghapusan, statistik, tombstone, dan setelan portabel juga harus ikut disimpan.
+  // Bila terlewat, data lokal lama terunggah lagi dan menimpa cloud.
+  const removed =
+    countRemoved(before.books, after.books) +
+    countRemoved(before.chapters, after.chapters) +
+    countRemoved(before.snapshots, after.snapshots);
+  const statsChanged = dailyKey(before) !== dailyKey(after);
+  const settingsChanged = portableKey(before.settings) !== portableKey(after.settings);
+  const stonesChanged = stoneKey(before) !== stoneKey(after);
+  const changed =
+    newBooks + changedBooks + newChapters + changedChapters + newSnapshots + removed > 0 ||
+    statsChanged ||
+    settingsChanged ||
+    stonesChanged;
   const parts: string[] = [];
   if (newBooks > 0) parts.push(`${newBooks} buku baru`);
   if (changedBooks > 0) parts.push(`${changedBooks} buku diperbarui`);
   if (newChapters > 0) parts.push(`${newChapters} bab baru`);
   if (changedChapters > 0) parts.push(`${changedChapters} bab diperbarui`);
   if (newSnapshots > 0) parts.push(`${newSnapshots} versi riwayat`);
+  if (removed > 0) parts.push(`${removed} item dihapus`);
+  if (statsChanged) parts.push("statistik diperbarui");
+  if (settingsChanged) parts.push("setelan diperbarui");
+  if (stonesChanged && parts.length === 0) parts.push("catatan hapus diperbarui");
   return {
     newBooks,
     changedBooks,
@@ -720,6 +737,24 @@ export function mergeReport(before: AppData, after: AppData): MergeReport {
     changed,
     text: changed ? `${parts.join(", ")}.` : "Sudah sama dengan cadangan di sana.",
   };
+}
+
+function countRemoved(before: { id: string }[], after: { id: string }[]): number {
+  const kept = new Set(after.map((item) => item.id));
+  return before.filter((item) => !kept.has(item.id)).length;
+}
+
+function dailyKey(data: AppData): string {
+  return data.daily.map((day) => `${day.date}:${day.words}`).sort().join("|");
+}
+
+function stoneKey(data: AppData): string {
+  return (data.tombstones ?? []).map((item) => `${item.kind}:${item.id}:${item.deletedAt}`).sort().join("|");
+}
+
+function portableKey(settings: Settings): string {
+  const { profile, phrases, dailyGoal, exportFont, sync } = settings;
+  return JSON.stringify([profile, phrases, dailyGoal, exportFont, sync.portableUpdatedAt]);
 }
 
 /** Buat cadangan baru tanpa mengubah data asli. */

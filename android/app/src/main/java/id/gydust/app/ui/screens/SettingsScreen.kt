@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Versi tampilan aplikasi; samakan dengan build.gradle.kts dan package.json. */
-internal const val GYDUST_VERSION = "1.7.5"
+internal const val GYDUST_VERSION = "1.7.6"
 
 @Composable
 fun SettingsScreen(
