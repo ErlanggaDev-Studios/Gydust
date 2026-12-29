@@ -17,6 +17,7 @@ internal interface EngineHost {
     fun exportJson(): String
     fun applySyncJson(text: String): MergeReport
     fun updateSync(patch: (SyncSettings) -> SyncSettings)
+    fun saveSyncBase(text: String) {}
     fun now(): Long
 }
 
@@ -171,15 +172,27 @@ internal class SyncEngine(
             }
             val text = host.exportJson()
             val fallback = store.get(KEY_FALLBACK) == "1"
-            val result = if (fallback) {
-                val own = files.firstOrNull { it.title == drive.deviceTitle(deviceId) }
+            val targetTitle = if (fallback) drive.deviceTitle(deviceId) else Providers.FILE_NAME
+            val outcome = if (fallback) {
+                val own = files.firstOrNull { it.title == targetTitle }
                 drive.writeDevice(deviceId, text, own)
             } else {
-                val canonical = files.firstOrNull { it.title == Providers.FILE_NAME }
+                val canonical = files.firstOrNull { it.title == targetTitle }
                 drive.writeCanonical(text, canonical)
             }
-            when (result) {
+            when (outcome.result) {
                 WriteResult.OK -> {
+                    host.saveSyncBase(text)
+                    if (outcome.id.isNotBlank() && outcome.etag.isNotBlank()) {
+                        store.put(etagKey(outcome.id), outcome.etag)
+                    } else {
+                        val fresh = runCatching {
+                            drive.listItems().firstOrNull { it.title == targetTitle }
+                        }.getOrNull()
+                        if (fresh != null && fresh.etag.isNotBlank()) {
+                            store.put(etagKey(fresh.id), fresh.etag)
+                        }
+                    }
                     return
                 }
                 WriteResult.CONFLICT -> {

@@ -145,8 +145,9 @@ class GydustStore(context: Context) {
     }
 
     fun update(transform: (AppData) -> AppData) {
-        val next = transform(_state.value)
-        _state.value = next
+        synchronized(writeLock) {
+            _state.value = transform(_state.value)
+        }
         scheduleSave()
         backup.scheduleBackup()
         onLocalChange?.invoke()
@@ -308,6 +309,8 @@ class GydustStore(context: Context) {
     fun dismissConflicts(id: String? = null) = backup.dismissConflicts(id)
 
     fun applySyncJson(text: String): Result<MergeReport> = backup.applySyncJson(text)
+
+    fun saveSyncBase(text: String) = backup.saveSyncBaseJson(text)
 
     fun resetAll() = backup.resetAll()
 }

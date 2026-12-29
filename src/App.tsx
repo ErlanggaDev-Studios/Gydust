@@ -53,7 +53,7 @@ function backupKey(data: ReturnType<ReturnType<typeof useStore>["getData"]>): st
 export default function App() {
   const route = useRoute();
   const store = useStore();
-  const { data, getData, updateSync, applySync, updateSettings } = store;
+  const { data, getData, updateSync, applySync, saveSyncBase, updateSettings } = store;
   const settings = data.settings;
   useDisplayMode();
   useScrollReveal(route.name);
@@ -143,12 +143,12 @@ export default function App() {
   // dari cookie sesi server di dalam mesin.
   useEffect(() => {
     if (!settings.sync.enabled || settings.sync.provider !== "drive") return;
-    stopEngine.current = startEngine({ getData, applySync, updateSync });
+    stopEngine.current = startEngine({ getData, applySync, updateSync, saveSyncBase });
     return () => {
       stopEngine.current?.();
       stopEngine.current = null;
     };
-  }, [settings.sync.enabled, settings.sync.provider, getData, applySync, updateSync]);
+  }, [settings.sync.enabled, settings.sync.provider, getData, applySync, updateSync, saveSyncBase]);
 
   // Tarik dan gabung saat aplikasi dibuka.
   useEffect(() => {

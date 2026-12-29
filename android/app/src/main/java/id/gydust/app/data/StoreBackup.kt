@@ -63,16 +63,33 @@ internal class StoreBackup(private val store: GydustStore) {
     /** Daftar konflik yang belum ditutup, untuk ikut berkas cloud (bukan cadangan lokal). */
     fun pendingConflicts(): List<ConflictItem> = conflicts()
 
-    fun exportJson(): String = store.json.encodeToString(
-        AppData.serializer(),
+    private fun encodeExport(data: AppData, readerLastDocId: String?): String {
+        val base = store.json.encodeToJsonElement(
+            AppData.serializer(),
+            sanitizeForExport(data),
+        ) as JsonObject
+        val docId = readerLastDocId?.trim().orEmpty()
+        val withReader = if (docId.isNotEmpty()) {
+            JsonObject(base + ("readerLastDocId" to JsonPrimitive(docId)))
+        } else {
+            base
+        }
+        return store.json.encodeToString(JsonObject.serializer(), withReader)
+    }
+
+    fun exportJson(): String {
+        val current = store.currentData()
         // Versi skema ikut di dalam berkas, supaya pemulihan lintas versi APK
         // bisa memilih migrasi yang benar.
-        sanitizeForExport(store.currentData()),
-    )
+        return encodeExport(current, current.settings.lastDocId)
+    }
 
     fun exportBackupJson(): String {
-        val data = sanitizeForExport(store.currentData())
-        return store.json.encodeToString(AppData.serializer(), data.copy(books = embedCovers(store.appContext, data.books)))
+        val current = store.currentData()
+        return encodeExport(
+            current.copy(books = embedCovers(store.appContext, current.books)),
+            current.settings.lastDocId,
+        )
     }
 
     /**
@@ -429,6 +446,15 @@ internal class StoreBackup(private val store: GydustStore) {
         val file = File(store.appContext.filesDir, SYNC_BASE_FILE)
         if (!file.exists()) return null
         return runCatching { parseBackup(file.readText()) }.getOrNull()
+    }
+
+    internal fun saveSyncBaseJson(text: String) {
+        runCatching {
+            val data = parseBackup(text)
+            synchronized(store.writeLock) {
+                writeSyncBase(data)
+            }
+        }
     }
 
     private fun writeSyncBase(data: AppData) {

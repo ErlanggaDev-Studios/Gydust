@@ -123,6 +123,7 @@ export interface StoreValue {
   removePhrase: (phrase: string) => void;
   importData: (text: string) => void;
   applySync: (text: string) => MergeReport;
+  saveSyncBase: (data: AppData) => void;
   conflicts: WebConflict[];
   dismissConflicts: (id?: string) => void;
   resetAll: () => void;
@@ -1161,6 +1162,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       removePhrase,
       importData,
       applySync,
+      saveSyncBase,
       conflicts,
       dismissConflicts,
       resetAll,
@@ -1208,6 +1210,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       removePhrase,
       importData,
       applySync,
+      saveSyncBase,
       conflicts,
       dismissConflicts,
       resetAll,

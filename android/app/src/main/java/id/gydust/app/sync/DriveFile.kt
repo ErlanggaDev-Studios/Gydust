@@ -34,6 +34,12 @@ internal data class RemoteState(
 
 internal enum class WriteResult { OK, CONFLICT, FALLBACK }
 
+internal data class WriteOutcome(
+    val result: WriteResult,
+    val id: String = "",
+    val etag: String = "",
+)
+
 /**
  * Klien Google Drive API v2 untuk berkas kanonik `libratamentum.json` di
  * `appDataFolder`. Drive API v2 dipakai karena menegakkan `If-Match`; bila
@@ -64,7 +70,7 @@ internal class DriveFile(
     }
 
     /** Tulis berkas kanonik tanpa salinan ganda. */
-    fun writeCanonical(text: String, current: RemoteState?): WriteResult {
+    fun writeCanonical(text: String, current: RemoteState?): WriteOutcome {
         if (current != null) {
             val response = call(
                 method = "PUT",
@@ -76,22 +82,23 @@ internal class DriveFile(
                 body = text.toByteArray(Charsets.UTF_8),
             )
             when {
-                response.code == 412 -> return WriteResult.CONFLICT
-                response.code == 400 || response.code == 405 || response.code == 501 -> return WriteResult.FALLBACK
+                response.code == 412 -> return WriteOutcome(WriteResult.CONFLICT)
+                response.code == 400 || response.code == 405 || response.code == 501 -> return WriteOutcome(WriteResult.FALLBACK)
                 !response.ok -> Net.fail(response, "Unggah ke Google Drive")
                 else -> {
                     deleteDuplicates(Providers.FILE_NAME, current.id)
-                    return WriteResult.OK
+                    val meta = parseFileMeta(response.text)
+                    return WriteOutcome(WriteResult.OK, meta.first.ifBlank { current.id }, meta.second)
                 }
             }
         }
-        val createdId = create(Providers.FILE_NAME, text)
-        if (createdId.isNotBlank()) deleteDuplicates(Providers.FILE_NAME, createdId)
-        return WriteResult.OK
+        val created = create(Providers.FILE_NAME, text)
+        if (created.first.isNotBlank()) deleteDuplicates(Providers.FILE_NAME, created.first)
+        return WriteOutcome(WriteResult.OK, created.first, created.second)
     }
 
     /** Tulis berkas milik perangkat ini saja, untuk rencana cadangan. */
-    fun writeDevice(deviceId: String, text: String, current: RemoteState?): WriteResult {
+    fun writeDevice(deviceId: String, text: String, current: RemoteState?): WriteOutcome {
         val title = deviceTitle(deviceId)
         if (current != null) {
             val response = call(
@@ -104,18 +111,24 @@ internal class DriveFile(
                 body = text.toByteArray(Charsets.UTF_8),
             )
             when {
-                response.code == 412 -> return WriteResult.CONFLICT
+                response.code == 412 -> return WriteOutcome(WriteResult.CONFLICT)
                 !response.ok -> Net.fail(response, "Unggah ke Google Drive")
                 else -> {
                     deleteDuplicates(title, current.id)
-                    return WriteResult.OK
+                    val meta = parseFileMeta(response.text)
+                    return WriteOutcome(WriteResult.OK, meta.first.ifBlank { current.id }, meta.second)
                 }
             }
         }
-        val createdId = create(title, text)
-        if (createdId.isNotBlank()) deleteDuplicates(title, createdId)
-        return WriteResult.OK
+        val created = create(title, text)
+        if (created.first.isNotBlank()) deleteDuplicates(title, created.first)
+        return WriteOutcome(WriteResult.OK, created.first, created.second)
     }
+
+    private fun parseFileMeta(responseText: String): Pair<String, String> = runCatching {
+        val obj = Json.parseToJsonElement(responseText) as? JsonObject
+        obj?.string("id").orEmpty() to obj?.string("etag").orEmpty()
+    }.getOrDefault("" to "")
 
     /** Sisakan satu berkas untuk judul itu supaya kedua perangkat membaca berkas yang sama. */
     private fun deleteDuplicates(title: String, keepId: String) {
@@ -126,7 +139,7 @@ internal class DriveFile(
         }
     }
 
-    private fun create(title: String, text: String): String {
+    private fun create(title: String, text: String): Pair<String, String> {
         val boundary = "libratamentum-${System.currentTimeMillis()}"
         val metadata = """{"title":"$title","parents":[{"id":"appDataFolder"}]}"""
         val prefix = "--$boundary\r\n" +
@@ -140,14 +153,12 @@ internal class DriveFile(
             suffix.toByteArray(Charsets.UTF_8)
         val response = call(
             method = "POST",
-            url = "$UPLOAD?uploadType=multipart&fields=id",
+            url = "$UPLOAD?uploadType=multipart&fields=id,etag",
             headers = mapOf("Content-Type" to "multipart/related; boundary=$boundary"),
             body = body,
         )
         if (!response.ok) Net.fail(response, "Unggah ke Google Drive")
-        return runCatching {
-            (Json.parseToJsonElement(response.text) as? JsonObject)?.string("id")
-        }.getOrNull().orEmpty()
+        return parseFileMeta(response.text)
     }
 
     private fun delete(id: String) {

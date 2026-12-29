@@ -75,6 +75,8 @@ object SyncManager {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
 
+    private val engineLock = Any()
+
     @Volatile private var engine: SyncEngine? = null
     @Volatile private var foreground = false
     private var pollJob: Job? = null
@@ -184,63 +186,72 @@ object SyncManager {
 
     private fun engineFor(context: Context, store: GydustStore): SyncEngine {
         val appContext = context.applicationContext
-        val prefs = prefsStore ?: PrefsStore(appContext, "libratamentum-drive").also { prefsStore = it }
-        if (deviceId.isBlank()) {
-            deviceId = prefs.get(KEY_DEVICE)?.takeIf { it.isNotBlank() }
-                ?: UUID.randomUUID().toString().replace("-", "").take(12).also { prefs.put(KEY_DEVICE, it) }
+        val (currentPrefs, currentDeviceId, existing) = synchronized(engineLock) {
+            val prefs = prefsStore ?: PrefsStore(appContext, "libratamentum-drive").also { prefsStore = it }
+            if (deviceId.isBlank()) {
+                deviceId = prefs.get(KEY_DEVICE)?.takeIf { it.isNotBlank() }
+                    ?: UUID.randomUUID().toString().replace("-", "").take(12).also { prefs.put(KEY_DEVICE, it) }
+            }
+            Triple(prefs, deviceId, engine)
         }
-        engine?.let { existing ->
+        if (existing != null) {
             migrateLegacyTokens(appContext, store)
             return existing
         }
+        // Migrasi token di luar engineLock karena updateSettings bisa memicu onLocalChange -> engineFor.
         migrateLegacyTokens(appContext, store)
-        // Migrasi token bisa memicu onLocalChange yang membuat mesin lain lebih dulu.
-        engine?.let { return it }
-        val vault = TokenStore(appContext)
-        val clientId = BuildConfig.GOOGLE_CLIENT_ID.trim()
-        val clientSecret = BuildConfig.GOOGLE_CLIENT_SECRET.trim()
-        val tokenSource = VaultTokenSource(
-            vault = vault,
-            refresh = { refreshToken ->
-                OAuth.refresh(
-                    provider = OAuthProvider.GOOGLE,
-                    clientId = clientId,
-                    clientSecret = clientSecret,
-                    refreshToken = refreshToken,
-                )
-            },
-        )
-        val drive = DriveFile(NetTransport, tokenSource)
-        val host = object : EngineHost {
-            override fun exportJson(): String = store.exportJson()
+        return synchronized(engineLock) {
+            engine?.let { return@synchronized it }
+            val vault = TokenStore(appContext)
+            val clientId = BuildConfig.GOOGLE_CLIENT_ID.trim()
+            val clientSecret = BuildConfig.GOOGLE_CLIENT_SECRET.trim()
+            val tokenSource = VaultTokenSource(
+                vault = vault,
+                refresh = { refreshToken ->
+                    OAuth.refresh(
+                        provider = OAuthProvider.GOOGLE,
+                        clientId = clientId,
+                        clientSecret = clientSecret,
+                        refreshToken = refreshToken,
+                    )
+                },
+            )
+            val drive = DriveFile(NetTransport, tokenSource)
+            val host = object : EngineHost {
+                override fun exportJson(): String = store.exportJson()
 
-            override fun applySyncJson(text: String): MergeReport =
-                store.applySyncJson(text).getOrThrow()
+                override fun applySyncJson(text: String): MergeReport =
+                    store.applySyncJson(text).getOrThrow()
 
-            override fun updateSync(patch: (SyncSettings) -> SyncSettings) {
-                store.updateSettings { it.copy(sync = patch(it.sync)) }
+                override fun updateSync(patch: (SyncSettings) -> SyncSettings) {
+                    store.updateSettings { it.copy(sync = patch(it.sync)) }
+                }
+
+                override fun saveSyncBase(text: String) {
+                    store.saveSyncBase(text)
+                }
+
+                override fun now(): Long = System.currentTimeMillis()
             }
-
-            override fun now(): Long = System.currentTimeMillis()
+            val created = SyncEngine(
+                host = host,
+                drive = drive,
+                deviceId = currentDeviceId,
+                store = currentPrefs,
+                onState = { state ->
+                    _status.value = Status(
+                        running = state.busy,
+                        message = state.message,
+                        lastSyncAt = state.lastSyncAt,
+                        connected = state.connected,
+                        pending = state.pending,
+                        lastError = state.lastError,
+                    )
+                },
+            )
+            engine = created
+            created
         }
-        val created = SyncEngine(
-            host = host,
-            drive = drive,
-            deviceId = deviceId,
-            store = prefs,
-            onState = { state ->
-                _status.value = Status(
-                    running = state.busy,
-                    message = state.message,
-                    lastSyncAt = state.lastSyncAt,
-                    connected = state.connected,
-                    pending = state.pending,
-                    lastError = state.lastError,
-                )
-            },
-        )
-        engine = created
-        return created
     }
 
     /** Token lama di `libratamentum.json` dipindah ke penyimpanan terenkripsi lalu dihapus dari JSON. */

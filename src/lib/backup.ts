@@ -383,6 +383,7 @@ export function parseBackup(rawText: string): AppData {
 
 /** JSON cadangan resmi: tanpa kata sandi/token dan tanpa penanda naskah terakhir. */
 export function exportJson(data: AppData): string {
+  const readerLastDocId = data.settings.lastDocId?.trim() || null;
   const safe: AppData = {
     ...data,
     schema: SCHEMA_VERSION,
@@ -403,7 +404,7 @@ export function exportJson(data: AppData): string {
       },
     },
   };
-  return JSON.stringify(safe, null, 2);
+  return JSON.stringify(readerLastDocId ? { ...safe, readerLastDocId } : safe, null, 2);
 }
 
 function activityAt(updatedAt: number, deletedAt: number | null): number {

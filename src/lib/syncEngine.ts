@@ -490,6 +490,7 @@ export interface EngineDeps {
   getData: () => AppData;
   applySync: (text: string) => MergeReport;
   updateSync: (patch: Partial<SyncSettings>) => void;
+  saveSyncBase?: (data: AppData) => void;
 }
 
 let state: EngineState = {
@@ -671,6 +672,7 @@ async function pushWithCas(current: EngineDeps): Promise<string> {
     const text = exportJson(data);
     const result = await writeRemote(text, remote);
     if (result === "ok") {
+      current.saveSyncBase?.(data);
       const fresh = await readRemote().catch(() => null);
       if (fresh) rememberEtag(fresh.etag);
       return sent;
