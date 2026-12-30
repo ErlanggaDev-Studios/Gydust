@@ -231,6 +231,8 @@ object SyncManager {
                     store.saveSyncBase(text)
                 }
 
+                override fun sameContent(text: String): Boolean = store.sameSyncContent(text)
+
                 override fun now(): Long = System.currentTimeMillis()
             }
             val created = SyncEngine(

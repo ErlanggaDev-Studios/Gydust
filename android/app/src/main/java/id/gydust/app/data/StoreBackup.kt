@@ -493,6 +493,34 @@ internal class StoreBackup(private val store: GydustStore) {
         }
     }
 
+    /** Apakah isi cadangan di cloud sudah sama dengan data sinkron lokal. */
+    internal fun sameSyncContent(text: String): Boolean = runCatching {
+        val local = store.currentData()
+        val remote = extractRemoteCovers(local, parseBackup(text))
+        syncSignature(local) == syncSignature(remote)
+    }.getOrDefault(false)
+
+    /** Sidik data yang ikut sinkron, tanpa setelan perangkat dan token. */
+    private fun syncSignature(data: AppData): String {
+        val safe = sanitizeForExport(data)
+        val normalized = AppData(
+            schema = CURRENT_SCHEMA,
+            books = embedCoversForExport(safe.books),
+            chapters = safe.chapters,
+            snapshots = safe.snapshots,
+            daily = safe.daily.sortedBy { it.date },
+            tombstones = safe.tombstones.sortedWith(compareBy({ it.kind }, { it.id }, { it.deletedAt })),
+            settings = Settings(
+                profile = safe.settings.profile,
+                phrases = safe.settings.phrases,
+                dailyGoal = safe.settings.dailyGoal,
+                exportFont = safe.settings.exportFont,
+                sync = SyncSettings(portableUpdatedAt = safe.settings.sync.portableUpdatedAt),
+            ),
+        )
+        return store.json.encodeToString(AppData.serializer(), normalized)
+    }
+
     private fun writeSyncBase(data: AppData) {
         val file = File(store.appContext.filesDir, SYNC_BASE_FILE)
         runCatching {

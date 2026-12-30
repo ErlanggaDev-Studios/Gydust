@@ -181,14 +181,15 @@ class SyncEngineTest {
                 remote.etag = "etag-luar"
             }
         }
-        val host = RealHost(json, data(chapter("c1", "lokal", 20L)))
+        // Lokal lebih baru, jadi hasil gabung berbeda dari Drive dan harus ditulis.
+        val host = RealHost(json, data(chapter("c1", "lokal", 60L)))
         val engine = engine(drive, host)
         engine.syncNow()
         val puts = drive.calls.count { it.first == "PUT" }
         assertEquals(2, puts)
         assertEquals("", engine.state.lastError)
         assertEquals(listOf("c1", "c2"), host.data.chapters.map { it.id }.sorted())
-        assertEquals("jauh", host.data.chapters.first { it.id == "c1" }.body)
+        assertEquals("lokal", host.data.chapters.first { it.id == "c1" }.body)
         assertTrue(remote.text.contains("\"c2\""))
     }
 

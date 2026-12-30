@@ -613,3 +613,15 @@ Penyebab: `mergeReport` hanya menghitung buku/bab/riwayat baru atau berubah. Per
 | `src/lib/backup.test.ts` | Tambah blok `mergeReport: perubahan selain bab dan buku` (setelan, statistik, tombstone dari cloud dianggap perubahan; data sama bukan perubahan). |
 | `android/app/build.gradle.kts`, `package.json`, `package-lock.json`, `src/screens/Settings.tsx`, `src/components/Shell.tsx`, `android/.../ui/screens/SettingsScreen.kt` | Versi 1.7.6 dan `versionCode` 31; signing dan konfigurasi lain tidak berubah. |
 | `INDEX.md` | Tambah bagian perbaikan bug T1 dan rilis 1.7.6. |
+
+## Perbaikan sinkron Drive Android: tulis hanya bila berbeda dan gagal 412 (rilis 1.7.7)
+
+Penyebab: `syncNow` berhenti mendorong saat `pending` false, sehingga data lokal yang lebih baru atau perubahan yang belum punya penanda antrean tidak pernah ditulis; sebaliknya, tanpa perbandingan isi, dorongan bisa menulis ulang berkas yang isinya sama. Sekarang `syncNow` selalu membaca dan menggabungkan isi Drive, lalu menulis hanya bila isi lokal hasil gabung berbeda dari berkas di Drive (atau berkas belum ada). Tulis tetap memakai `If-Match`, 412 diulang tarik -> gabung -> tulis maksimal 3 kali, dan rencana cadangan berkas per perangkat tetap berlaku bila `If-Match` tidak didukung.
+
+| File | Ringkasan dan batas |
+|---|---|
+| `android/.../sync/SyncEngine.kt` | `EngineHost.sameContent` (bawaan: bandingkan JSON), `syncNow` selalu memakai jalur baca-gabung-tulis, dan `pushWithCas` melewati tulis bila isi berkas target sudah sama dengan data lokal hasil gabung; batas: mesin Drive Android. |
+| `android/.../data/StoreBackup.kt`, `GydustStore.kt`, `sync/SyncManager.kt` | Tambah `sameSyncContent`/`syncSignature`: sidik data yang ikut sinkron (buku dengan sampul tertanam, bab, riwayat, statistik, tombstone, setelan portabel) tanpa setelan perangkat; dipakai `EngineHost.sameContent`; batas: perbandingan isi sebelum tulis. |
+| `android/app/src/test/java/id/gydust/app/sync/SyncEngineTest.kt` | Skenario 412 memakai bab lokal yang lebih baru supaya dorongan benar-benar terjadi; ekspektasi 2 PUT, hasil gabung, dan perlindungan data web tetap diuji. Batas: unit test JVM. |
+| `android/app/build.gradle.kts`, `package.json`, `package-lock.json`, `src/screens/Settings.tsx`, `src/components/Shell.tsx`, `android/.../ui/screens/SettingsScreen.kt` | Versi 1.7.7 dan `versionCode` 32; signing dan konfigurasi lain tidak berubah. |
+| `INDEX.md` | Tambah bagian perbaikan sinkron Drive Android dan rilis 1.7.7. |

@@ -312,5 +312,7 @@ class GydustStore(context: Context) {
 
     fun saveSyncBase(text: String) = backup.saveSyncBaseJson(text)
 
+    fun sameSyncContent(text: String): Boolean = backup.sameSyncContent(text)
+
     fun resetAll() = backup.resetAll()
 }

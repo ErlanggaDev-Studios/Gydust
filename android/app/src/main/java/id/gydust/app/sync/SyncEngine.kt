@@ -18,6 +18,8 @@ internal interface EngineHost {
     fun applySyncJson(text: String): MergeReport
     fun updateSync(patch: (SyncSettings) -> SyncSettings)
     fun saveSyncBase(text: String) {}
+    /** Apakah isi cadangan di cloud sudah sama dengan data sinkron lokal. */
+    fun sameContent(text: String): Boolean = exportJson() == text
     fun now(): Long
 }
 
@@ -90,11 +92,8 @@ internal class SyncEngine(
         val revisionAtStart = localRevision
         try {
             checkDeadline(startedAt)
-            pullFiles()
-            checkDeadline(startedAt)
-            if (state.pending) {
-                pushWithCas(startedAt)
-            }
+            // Selalu baca dan gabungkan isi Drive dulu, lalu tulis hanya bila berbeda.
+            pushWithCas(startedAt)
             val stamp = host.now()
             val changedMeanwhile = localRevision != revisionAtStart
             if (!changedMeanwhile) store.remove(KEY_PENDING)
@@ -172,15 +171,17 @@ internal class SyncEngine(
                 engineWrite { host.applySyncJson(file.text) }
                 store.put(etagKey(file.id), file.etag)
             }
-            val text = host.exportJson()
+            checkDeadline(startedAt)
             val fallback = store.get(KEY_FALLBACK) == "1"
             val targetTitle = if (fallback) drive.deviceTitle(deviceId) else Providers.FILE_NAME
+            val target = files.firstOrNull { it.title == targetTitle }
+            // Isi lokal yang sudah digabung sama dengan berkas di Drive: tidak perlu menulis.
+            if (target != null && host.sameContent(target.text)) return
+            val text = host.exportJson()
             val outcome = if (fallback) {
-                val own = files.firstOrNull { it.title == targetTitle }
-                drive.writeDevice(deviceId, text, own)
+                drive.writeDevice(deviceId, text, target)
             } else {
-                val canonical = files.firstOrNull { it.title == targetTitle }
-                drive.writeCanonical(text, canonical)
+                drive.writeCanonical(text, target)
             }
             when (outcome.result) {
                 WriteResult.OK -> {
