@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import java.time.OffsetDateTime
 
 /** Transport HTTP sempit supaya DriveFile bisa diuji dengan transport palsu. */
 internal fun interface HttpTransport {
@@ -203,8 +204,17 @@ internal class DriveFile(
             pageToken = next
         }
         // Urutkan dari modifiedDate terbaru supaya salinan kembar tidak salah dibaca.
-        return result.sortedByDescending { it.modifiedDate }
+        // Parse waktu RFC3339 agar offset zona waktu yang berbeda tetap terurut benar.
+        return result.sortedWith(
+            compareByDescending<Item> { modifiedAt(it) }
+                .thenByDescending { it.modifiedDate }
+                .thenByDescending { it.id },
+        )
     }
+
+    private fun modifiedAt(item: Item): Long = runCatching {
+        OffsetDateTime.parse(item.modifiedDate).toInstant().toEpochMilli()
+    }.getOrDefault(Long.MIN_VALUE)
 
     private fun isDataFile(title: String): Boolean =
         title == Providers.FILE_NAME || (title.startsWith(DEVICE_PREFIX) && title.endsWith(".json"))

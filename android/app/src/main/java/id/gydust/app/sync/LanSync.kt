@@ -13,6 +13,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -63,6 +64,8 @@ object LanSync {
     val state: StateFlow<ServerState> = _state.asStateFlow()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** Melindungi sesi server dan semua kolomnya dari start/stop/handle yang bersamaan. */
+    private val lock = Any()
     private var server: ServerSocket? = null
     private var discoveryManager: NsdManager? = null
     private var registration: NsdManager.RegistrationListener? = null
@@ -73,33 +76,39 @@ object LanSync {
 
     /** Mulai menjadi tuan rumah. Hasilnya kode pasangan di [state]. */
     fun start(context: Context, store: GydustStore): Result<Unit> = runCatching {
-        if (server != null) return@runCatching
-        val socket = openServer()
-        val manager = context.getSystemService(NsdManager::class.java)
-            ?: throw SyncException("Perangkat ini tidak mendukung pencarian layanan Wi-Fi.")
-        this.store = store
-        server = socket
-        pairingCode = code()
-        failedCodes.set(0)
-        acceptJob = scope.launch { acceptLoop(socket) }
-        register(manager, socket.localPort)
-        _state.value = ServerState(
-            running = true,
-            code = pairingCode,
-            port = socket.localPort,
-            message = "Menunggu perangkat lain di Wi-Fi yang sama.",
-        )
+        synchronized(lock) {
+            if (server != null) return@runCatching
+            val socket = openServer()
+            server = socket
+            val manager = context.getSystemService(NsdManager::class.java)
+                ?: throw SyncException("Perangkat ini tidak mendukung pencarian layanan Wi-Fi.")
+            this.store = store
+            pairingCode = code()
+            failedCodes.set(0)
+            register(manager, socket.localPort)
+            acceptJob = scope.launch { acceptLoop(socket) }
+            _state.value = ServerState(
+                running = true,
+                code = pairingCode,
+                port = socket.localPort,
+                message = "Menunggu perangkat lain di Wi-Fi yang sama.",
+            )
+        }
     }.onFailure { error ->
-        closeServer()
-        _state.value = ServerState(message = error.message ?: "Tidak bisa membuka jaringan.")
+        synchronized(lock) {
+            closeServerLocked()
+            _state.value = ServerState(message = error.message ?: "Tidak bisa membuka jaringan.")
+        }
     }
 
     fun stop() {
-        closeServer()
-        _state.value = ServerState()
+        synchronized(lock) {
+            closeServerLocked()
+            _state.value = ServerState()
+        }
     }
 
-    private fun closeServer() {
+    private fun closeServerLocked() {
         acceptJob?.cancel()
         acceptJob = null
         runCatching { server?.close() }
@@ -143,15 +152,23 @@ object LanSync {
         }
         val listener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(serviceInfo: NsdServiceInfo) {
-                _state.value = _state.value.copy(
-                    message = "Siap. Perangkat lain bisa menemukan Gydust di Wi-Fi ini.",
-                )
+                _state.update { current ->
+                    if (current.running) {
+                        current.copy(message = "Siap. Perangkat lain bisa menemukan Gydust di Wi-Fi ini.")
+                    } else {
+                        current
+                    }
+                }
             }
 
             override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-                _state.value = _state.value.copy(
-                    message = "Pengumuman Wi-Fi gagal ($errorCode). Coba mulai ulang.",
-                )
+                _state.update { current ->
+                    if (current.running) {
+                        current.copy(message = "Pengumuman Wi-Fi gagal ($errorCode). Coba mulai ulang.")
+                    } else {
+                        current
+                    }
+                }
             }
 
             override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) = Unit
@@ -195,7 +212,7 @@ object LanSync {
                 respond(connection, ok = false, error = "Kode pasangan salah.")
                 return
             }
-            val local = store
+            val local = synchronized(lock) { store }
             if (local == null) {
                 respond(connection, ok = false, error = "Server sedang berhenti.")
                 return
@@ -244,7 +261,7 @@ object LanSync {
     }
 
     private fun sameCode(value: String): Boolean {
-        val expected = pairingCode
+        val expected = synchronized(lock) { pairingCode }
         if (expected.isEmpty()) return false
         return MessageDigest.isEqual(
             expected.toByteArray(Charsets.UTF_8),

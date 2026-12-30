@@ -906,3 +906,59 @@ describe("antrean saat sinkron berjalan", () => {
     expect(s.body()).toBe("versi-dua");
   });
 });
+
+describe("polling melaporkan galat", () => {
+  function pollingScenario() {
+    installBrowser();
+    setGoogleTokenForTest("a");
+    const deps = engineDeps(appData([chapter("awal", 5)]));
+    const remoteText = exportJson(appData([chapter("awal", 5)]));
+    let failure: (() => Response | never) | null = null;
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (method === "GET" && url.includes("/drive/v2/files?")) {
+        if (failure) return failure();
+        return json({ items: [{ id: "f1", etag: "e1", modifiedDate: "2026-01-01T00:00:00Z" }] });
+      }
+      if (method === "GET" && url.includes("alt=media")) {
+        return new Response(remoteText, { status: 200 });
+      }
+      throw new Error(`Tak terduga: ${method} ${url}`);
+    });
+    return {
+      deps,
+      setFailure: (next: (() => Response | never) | null) => {
+        failure = next;
+      },
+    };
+  }
+
+  it("error jaringan saat polling dilaporkan dan polling berikutnya pulih", async () => {
+    const s = pollingScenario();
+    startEngine(s.deps.deps);
+    await syncNow();
+    s.deps.patches.length = 0;
+    s.setFailure(() => {
+      throw new TypeError("Failed to fetch");
+    });
+    await pollOnce();
+    expect(engineState().lastError).toBe("Failed to fetch");
+    expect(s.deps.patches.at(-1)?.lastError).toBe("Failed to fetch");
+    s.setFailure(null);
+    await pollOnce();
+    expect(engineState().lastError).toBe("");
+    expect(engineState().connected).toBe(true);
+  });
+
+  it("galat 5xx saat polling dilaporkan", async () => {
+    const s = pollingScenario();
+    startEngine(s.deps.deps);
+    await syncNow();
+    s.deps.patches.length = 0;
+    s.setFailure(() => new Response("server error", { status: 503 }));
+    await pollOnce();
+    expect(engineState().lastError).toContain("gagal (503)");
+    expect(s.deps.patches.at(-1)?.lastError).toContain("gagal (503)");
+  });
+});

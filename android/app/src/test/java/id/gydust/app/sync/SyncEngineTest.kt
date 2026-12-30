@@ -86,7 +86,13 @@ class SyncEngineTest {
     }
 
     private class FakeDrive {
-        data class File(val id: String, val title: String, var etag: String, var text: String)
+        data class File(
+            val id: String,
+            val title: String,
+            var etag: String,
+            var text: String,
+            var modifiedDate: String = "",
+        )
 
         val files = mutableListOf<File>()
         val calls = mutableListOf<Triple<String, String, Map<String, String>>>()
@@ -99,7 +105,8 @@ class SyncEngineTest {
             return when {
                 method == "GET" && url.contains("/drive/v2/files?") -> {
                     val items = files.joinToString(",") {
-                        "{\"id\":\"${it.id}\",\"title\":\"${it.title}\",\"etag\":\"${it.etag}\"}"
+                        "{\"id\":\"${it.id}\",\"title\":\"${it.title}\",\"etag\":\"${it.etag}\"," +
+                            "\"modifiedDate\":\"${it.modifiedDate}\"}"
                     }
                     response(200, "{\"items\":[$items]}")
                 }
@@ -339,6 +346,34 @@ class SyncEngineTest {
         assertEquals(20_000L, engine.state.lastSyncAt)
         assertEquals(20_000L, host.lastSyncAt)
         assertEquals("", engine.state.lastError)
+    }
+
+    @Test
+    fun `If-Match memilih berkas kanonik dengan modifiedDate terbaru`() {
+        val drive = FakeDrive()
+        val lama = FakeDrive.File(
+            "f1",
+            Providers.FILE_NAME,
+            "etag-lama",
+            jsonOf(data(chapter("c1", "jauh", 5L))),
+            "2026-01-01T01:00:00Z",
+        )
+        val baru = FakeDrive.File(
+            "f2",
+            Providers.FILE_NAME,
+            "etag-baru",
+            jsonOf(data(chapter("c1", "jauh", 5L))),
+            "2026-01-03T01:00:00Z",
+        )
+        drive.files += lama
+        drive.files += baru
+        val host = RealHost(json, data(chapter("c1", "lokal", 20L)))
+        val engine = engine(drive, host)
+        engine.syncNow()
+        assertEquals("", engine.state.lastError)
+        assertTrue(drive.calls.any { it.first == "PUT" && it.second.contains("/f2?") })
+        assertFalse(drive.calls.any { it.first == "PUT" && it.second.contains("/f1?") })
+        assertTrue(baru.text.contains("lokal"))
     }
 
     @Test

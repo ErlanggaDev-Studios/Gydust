@@ -625,3 +625,17 @@ Penyebab: `syncNow` berhenti mendorong saat `pending` false, sehingga data lokal
 | `android/app/src/test/java/id/gydust/app/sync/SyncEngineTest.kt` | Skenario 412 memakai bab lokal yang lebih baru supaya dorongan benar-benar terjadi; ekspektasi 2 PUT, hasil gabung, dan perlindungan data web tetap diuji. Batas: unit test JVM. |
 | `android/app/build.gradle.kts`, `package.json`, `package-lock.json`, `src/screens/Settings.tsx`, `src/components/Shell.tsx`, `android/.../ui/screens/SettingsScreen.kt` | Versi 1.7.7 dan `versionCode` 32; signing dan konfigurasi lain tidak berubah. |
 | `INDEX.md` | Tambah bagian perbaikan sinkron Drive Android dan rilis 1.7.7. |
+
+## Perbaikan bug tingkat sedang: urutan Drive, galat polling, kunci LAN, backup (rilis 1.7.8)
+
+Ringkasan: `DriveFile.listItems` mengurutkan berkas dengan waktu RFC3339 terbaru dan urutan itu dipakai saat memilih berkas kanonik; `pollOnce` web melaporkan galat jaringan/5xx/401 ke status; sesi `LanSync` dilindungi satu kunci untuk start/stop/handle tanpa menahan kunci saat kerja jaringan; `android:allowBackup="false"` tetap mematikan backup otomatis berkas sensitif (sudah dari 1.7.7, kini dicatat).
+
+| File | Ringkasan dan batas |
+|---|---|
+| `android/.../sync/DriveFile.kt` | `listItems` mengurutkan `Item` dari `modifiedDate` terbaru (parse RFC3339 agar offset zona waktu benar, tanggal kosong di belakang, tie-break stabil); `readAll`/pemilihan berkas kanonik memakai urutan itu. Batas: klien Drive Android. |
+| `android/app/src/test/java/id/gydust/app/sync/DriveFileTest.kt`, `SyncEngineTest.kt` | Tes urutan lintas halaman dan offset waktu, urutan `readAll`, serta pemilihan berkas kanonik terbaru untuk `If-Match`. Batas: unit test JVM. |
+| `src/lib/syncEngine.ts`, `src/lib/syncEngine.test.ts` | Perilaku `pollOnce` yang sudah melaporkan galat non-401 diuji: error jaringan dan 5xx masuk `lastError`/`updateSync`, lalu polling berikutnya pulih; batas: tes web. |
+| `android/.../sync/LanSync.kt` | Satu `lock` melindungi `server`, `store`, `pairingCode`, `discoveryManager`, `registration`, `acceptJob`, dan perubahan state saat start/stop/handle; callback mDNS memakai `_state.update` dan tidak menimpa state yang sudah berhenti; kunci dilepas sebelum kerja jaringan `applySyncJson`/`exportJson`. Batas: sesi server LAN. |
+| `android/app/src/main/AndroidManifest.xml` | Tidak diubah: `allowBackup="false"` sudah mematikan backup otomatis seluruh data aplikasi (termasuk token dan preferensi). Batas: manifest. |
+| `android/app/build.gradle.kts`, `package.json`, `package-lock.json`, `src/screens/Settings.tsx`, `src/components/Shell.tsx`, `android/.../ui/screens/SettingsScreen.kt` | Versi 1.7.8 dan `versionCode` 33; signing dan konfigurasi lain tidak berubah. |
+| `INDEX.md` | Tambah bagian perbaikan bug tingkat sedang dan rilis 1.7.8. |
