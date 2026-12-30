@@ -44,6 +44,7 @@ import { ImportError } from "./import/types";
 import { cleanBookTitle, normalizeChapters } from "./import/plain";
 import { seedData } from "./seed";
 import { toast } from "./toast";
+import { cleanupLegacyDropboxTokens } from "./tokens";
 
 export interface BookUndo {
   book: Book;
@@ -282,6 +283,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const commit = useCallback((next: AppData) => {
     dataRef.current = next;
     setData(next);
+  }, []);
+
+  useEffect(() => {
+    void cleanupLegacyDropboxTokens();
   }, []);
 
   useEffect(() => {
@@ -1019,10 +1024,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const updateSync = useCallback(
     (patch: Partial<SyncSettings>) => {
       const current = dataRef.current;
-      commit({
-        ...current,
-        settings: { ...current.settings, sync: { ...current.settings.sync, ...patch } },
-      });
+      const sync = { ...current.settings.sync, ...patch };
+      // Token OAuth lama (Dropbox) tidak boleh tertinggal saat penyedia lain dipakai.
+      if (sync.provider !== "dropbox") {
+        sync.accessToken = "";
+        sync.refreshToken = "";
+        sync.tokenExpiresAt = 0;
+      }
+      commit({ ...current, settings: { ...current.settings, sync } });
     },
     [commit],
   );

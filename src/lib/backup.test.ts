@@ -408,6 +408,26 @@ describe("ekspor", () => {
     expect(parsed.settings.sync.tokenExpiresAt).toBe(0);
   });
 
+  it("parseBackup menghapus token Dropbox lama saat migrasi ke penyedia lain tapi mempertahankannya bila Dropbox aktif", () => {
+    const legacy = (provider: string) => {
+      const value = data();
+      value.settings.sync.provider = provider as typeof value.settings.sync.provider;
+      value.settings.sync.accessToken = "akses";
+      value.settings.sync.refreshToken = "segar";
+      value.settings.sync.tokenExpiresAt = 123;
+      return JSON.stringify(value);
+    };
+    const migrated = parseBackup(legacy("drive"));
+    expect(migrated.books).toHaveLength(1);
+    expect(migrated.settings.sync.accessToken).toBe("");
+    expect(migrated.settings.sync.refreshToken).toBe("");
+    expect(migrated.settings.sync.tokenExpiresAt).toBe(0);
+    const active = parseBackup(legacy("dropbox"));
+    expect(active.settings.sync.accessToken).toBe("akses");
+    expect(active.settings.sync.refreshToken).toBe("segar");
+    expect(active.settings.sync.tokenExpiresAt).toBe(123);
+  });
+
   it("parseBackup menolak skema yang lebih baru", () => {
     expect(() => parseBackup(JSON.stringify({ schema: 4, chapters: [] }))).toThrow(/lebih baru/);
   });

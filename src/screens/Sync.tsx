@@ -500,7 +500,7 @@ export function SyncScreen() {
                 </div>
               )}
               <p className="hint">
-                Sambungan memakai PKCE dan dialihkan kembali ke halaman ini. Di web, token disimpan di localStorage
+                Sambungan memakai PKCE dan dialihkan kembali ke halaman ini. Di web, token Dropbox disimpan di perangkat ini
                 peramban ini.
               </p>
             </section>

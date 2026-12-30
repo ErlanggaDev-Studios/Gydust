@@ -6,6 +6,8 @@
  * ditulis ke IndexedDB. Fungsi di sini hanya menghapus salinan lama yang aman.
  */
 
+import { STORAGE_KEY } from "./defaults";
+
 export type TokenProvider = "google" | "dropbox";
 
 const DB_NAME = "libratamentum-tokens";
@@ -43,4 +45,38 @@ export async function clearTokens(provider: TokenProvider): Promise<void> {
   } catch {
     // Abaikan: token mungkin memang belum ada.
   }
+}
+
+/**
+ * Hapus token Dropbox lama yang tertinggal di `libratamentum.v1` (localStorage).
+ * Token hanya dipertahankan bila penyedia aktif masih Dropbox; data buku, bab,
+ * setelan, dan antrean sinkron tidak disentuh. Mengembalikan true bila ada yang dihapus.
+ */
+export function cleanupLegacyDropboxStorage(): boolean {
+  if (typeof localStorage === "undefined") return false;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const root = JSON.parse(raw) as { settings?: { sync?: Record<string, unknown> } };
+    const sync = root?.settings?.sync;
+    if (!sync || sync.provider === "dropbox") return false;
+    const hasToken = Boolean(sync.accessToken) || Boolean(sync.refreshToken) || Number(sync.tokenExpiresAt) > 0;
+    if (!hasToken) return false;
+    sync.accessToken = "";
+    sync.refreshToken = "";
+    sync.tokenExpiresAt = 0;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(root));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Bersihkan semua sisa token Dropbox lama: kunci lama di localStorage dan
+ * salinan IndexedDB `dropbox`. Token Google (cookie sesi) tidak disentuh.
+ */
+export async function cleanupLegacyDropboxTokens(): Promise<void> {
+  cleanupLegacyDropboxStorage();
+  await clearTokens("dropbox");
 }

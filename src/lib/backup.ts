@@ -89,9 +89,10 @@ function normalizeSync(value: unknown): SyncSettings {
     githubToken: text(raw.githubToken) ?? "",
     clientId: text(raw.clientId) ?? "",
     clientSecret: text(raw.clientSecret) ?? "",
-    accessToken: text(raw.accessToken) ?? "",
-    refreshToken: text(raw.refreshToken) ?? "",
-    tokenExpiresAt: num(raw.tokenExpiresAt),
+    // Token OAuth hanya untuk Dropbox lama; penyedia lain tidak boleh menyimpannya.
+    accessToken: provider === "dropbox" ? (text(raw.accessToken) ?? "") : "",
+    refreshToken: provider === "dropbox" ? (text(raw.refreshToken) ?? "") : "",
+    tokenExpiresAt: provider === "dropbox" ? num(raw.tokenExpiresAt) : 0,
     lastSyncAt: num(raw.lastSyncAt),
     lastError: text(raw.lastError) ?? "",
     portableUpdatedAt: num(raw.portableUpdatedAt),

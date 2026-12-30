@@ -212,6 +212,18 @@ class OAuthTest {
     }
 
     @Test
+    fun `loopback meng-escape HTML di halaman balasan`() {
+        val outcome = runLoopback(
+            "/?error=invalid_request&error_description=%3Cscript%3Ealert(%22x%22)%3C%2Fscript%3E%26%3Cb%3E'"
+        )
+        assertTrue(outcome.error is SyncException)
+        val html = outcome.browserResponse?.second.orEmpty()
+        assertFalse(html.contains("<script>alert"))
+        assertFalse(html.contains("<b>"))
+        assertTrue(html.contains("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;&amp;&lt;b&gt;&#39;"))
+    }
+
+    @Test
     fun `loopback menolak state yang tidak cocok`() {
         val outcome = runLoopback("/?code=abc&state=salah", expectedState = "benar")
         assertTrue(outcome.error is SyncException)

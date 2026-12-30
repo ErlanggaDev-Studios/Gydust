@@ -239,7 +239,7 @@ Web sekarang memakai model data skema 2 yang sama dengan Android 1.4.1+, disimpa
 
 | File | Ringkasan dan batas |
 |---|---|
-| `src/lib/tokens.ts` | Baru. Simpan/baca/hapus token OAuth di IndexedDB `libratamentum-tokens` (terpisah dari `libratamentum.v1`, tidak ikut ekspor); batas: token saja, tanpa logika OAuth. |
+| `src/lib/tokens.ts` | Pembersih token OAuth lama: `clearTokens` menghapus kunci di IndexedDB `libratamentum-tokens`, `cleanupLegacyDropboxStorage` menghapus token Dropbox lama di `libratamentum.v1` saat penyedia bukan Dropbox, `cleanupLegacyDropboxTokens` menjalankan keduanya saat aplikasi mulai tanpa menyentuh token Google atau data sinkron; batas: pembersihan saja, tanpa logika OAuth. |
 | `src/lib/syncEngine.ts` | Login Google Identity Services token model (`VITE_GOOGLE_CLIENT_ID`), access token di memori, tanpa refresh token, sinkron selama tab terbuka, login ulang saat sesi habis (rincian revisi di bawah); berkas kanonik `libratamentum.json` lewat Drive API v2 dengan `If-Match` dan ulang maks 3 kali saat 412, tarik tiap 8 detik + jeda acak saat tab terlihat, antrean dorong 2 detik, unggah saat tab disembunyikan, putuskan akun mencabut token; batas: hanya Google Drive, penyedia lain tetap di `sync.ts`. |
 | `src/App.tsx` | Menyelesaikan login Google (`?code=&state=`), menjalankan `startEngine` saat `provider === "drive"` dan `enabled`, memberi tahu mesin saat data lokal berubah; batas: orkestrasi saja. |
 | `src/screens/Sync.tsx` | Kartu utama Google Drive: "Masuk dengan Google", status "Tersambung"/"Menyinkronkan...", "Masuk ulang", "Putuskan akun", tombol sinkron manual; penyedia lain diberi judul "Pilihan lain (lanjutan)"; batas: daftar konflik dan dolongan penuh penyedia lain belum ada. |
@@ -639,3 +639,17 @@ Ringkasan: `DriveFile.listItems` mengurutkan berkas dengan waktu RFC3339 terbaru
 | `android/app/src/main/AndroidManifest.xml` | Tidak diubah: `allowBackup="false"` sudah mematikan backup otomatis seluruh data aplikasi (termasuk token dan preferensi). Batas: manifest. |
 | `android/app/build.gradle.kts`, `package.json`, `package-lock.json`, `src/screens/Settings.tsx`, `src/components/Shell.tsx`, `android/.../ui/screens/SettingsScreen.kt` | Versi 1.7.8 dan `versionCode` 33; signing dan konfigurasi lain tidak berubah. |
 | `INDEX.md` | Tambah bagian perbaikan bug tingkat sedang dan rilis 1.7.8. |
+
+## Perbaikan bug tingkat rendah: escaping halaman OAuth dan sisa token Dropbox (rilis 1.7.9)
+
+Ringkasan: halaman balasan login loopback OAuth sudah meng-escape semua nilai dinamis (`escapeHtml` untuk judul dan isi), dan kini ada tes regresi untuk masukan berisi HTML/script. Token Dropbox lama dihapus dari `libratamentum.v1` (localStorage) dan IndexedDB `libratamentum-tokens` saat aplikasi mulai, saat data dimuat/dimigrasi, dan saat penyedia diganti; token Google (cookie sesi) serta data sinkron tetap utuh.
+
+| File | Ringkasan dan batas |
+|---|---|
+| `android/.../sync/OAuth.kt`, `android/app/src/test/java/id/gydust/app/sync/OAuthTest.kt` | `escapeHtml` mengubah `&`, `<`, `>`, `"`, `'` untuk judul dan isi halaman balasan loopback; tes baru memastikan `error_description` berisi `<script>`, `<b>`, `&`, `"`, `'` tampil ter-escape dan tidak menjadi HTML. Batas: halaman balasan loopback. |
+| `src/lib/tokens.ts`, `src/lib/tokens.test.ts` | `cleanupLegacyDropboxStorage` menghapus `accessToken`, `refreshToken`, `tokenExpiresAt` di `libratamentum.v1` bila penyedia bukan Dropbox tanpa menyentuh buku, setelan, etag, antrean, atau cookie Google; `cleanupLegacyDropboxTokens` juga menghapus kunci `dropbox` di IndexedDB `libratamentum-tokens`; tes baru untuk hapus, pertahankan Dropbox aktif, dan data rusak. Batas: pembersihan token. |
+| `src/lib/backup.ts`, `src/lib/backup.test.ts` | `normalizeSync` mengosongkan token OAuth hasil migrasi bila penyedia bukan Dropbox dan mempertahankannya bila Dropbox aktif; tes migrasi `parseBackup`. Batas: normalisasi data. |
+| `src/lib/store.tsx` | Saat mulai memanggil `cleanupLegacyDropboxTokens`; `updateSync` mengosongkan token OAuth bila penyedia bukan Dropbox. Batas: orkestrasi penyimpanan web. |
+| `src/screens/Sync.tsx` | Teks bantuan Dropbox menyebut token disimpan di perangkat ini. Batas: teks tampilan. |
+| `android/app/build.gradle.kts`, `package.json`, `package-lock.json`, `src/screens/Settings.tsx`, `src/components/Shell.tsx`, `android/.../ui/screens/SettingsScreen.kt` | Versi 1.7.9 dan `versionCode` 34; signing dan konfigurasi lain tidak berubah. |
+| `INDEX.md` | Tambah bagian perbaikan bug tingkat rendah dan rilis 1.7.9. |
