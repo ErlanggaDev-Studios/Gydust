@@ -19,6 +19,7 @@ import { errorResponse, jsonResponse, rejectCrossOrigin, rejectNonPost } from ".
 import {
   importSessionKey,
   encryptRefreshToken,
+  isHttpsRequest,
   SessionConfigError,
   sessionCookieHeader,
 } from "../_lib/session.js";
@@ -105,7 +106,7 @@ async function handleToken(request: Request): Promise<Response> {
     return jsonResponse(
       { accessToken: tokens.accessToken, expiresAt },
       200,
-      { "Set-Cookie": sessionCookieHeader(cookieValue) },
+      { "Set-Cookie": sessionCookieHeader(cookieValue, undefined, isHttpsRequest(request)) },
     );
   } catch (error) {
     if (error instanceof GoogleRejectedError) {

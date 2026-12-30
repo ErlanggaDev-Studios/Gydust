@@ -95,12 +95,26 @@ export async function decryptRefreshToken(value: string, secret: string): Promis
   }
 }
 
-export function sessionCookieHeader(value: string, maxAge = SESSION_MAX_AGE_SECONDS): string {
-  return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+export function isHttpsRequest(request: Request): boolean {
+  try {
+    return new URL(request.url).protocol === "https:";
+  } catch {
+    return true;
+  }
 }
 
-export function clearSessionCookieHeader(): string {
-  return `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+export function sessionCookieHeader(
+  value: string,
+  maxAge = SESSION_MAX_AGE_SECONDS,
+  secure = true,
+): string {
+  const secureFlag = secure ? " Secure;" : "";
+  return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly;${secureFlag} SameSite=Lax; Max-Age=${maxAge}`;
+}
+
+export function clearSessionCookieHeader(secure = true): string {
+  const secureFlag = secure ? " Secure;" : "";
+  return `${SESSION_COOKIE}=; Path=/; HttpOnly;${secureFlag} SameSite=Lax; Max-Age=0`;
 }
 
 export function readCookie(request: Request, name = SESSION_COOKIE): string {

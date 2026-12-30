@@ -726,8 +726,8 @@ export async function pollOnce(): Promise<void> {
   if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
   if (typeof navigator !== "undefined" && navigator.onLine === false) return;
   if (running) return;
+  const current = deps;
   try {
-    const current = deps;
     const seen = generation;
     const remote = await readRemote();
     // Sinkron lain sempat berjalan selama menunggu: balasan ini basi.
@@ -758,8 +758,14 @@ export async function pollOnce(): Promise<void> {
       current.updateSync({ lastSyncAt: stamp, lastError: "" });
       setState({ connected: true, lastSyncAt: stamp, message: "Tersinkron.", lastError: "" });
     }
-  } catch {
-    // Galat jaringan saat polling latar diabaikan; coba lagi di putaran berikutnya.
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Sinkronisasi gagal.";
+    if (message === GOOGLE_SESSION_EXPIRED_MESSAGE) {
+      setState({ connected: false, lastError: message });
+    } else {
+      current.updateSync({ lastError: message });
+      setState({ lastError: message });
+    }
   }
 }
 

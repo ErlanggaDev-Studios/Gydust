@@ -92,7 +92,9 @@ internal class SyncEngine(
             checkDeadline(startedAt)
             pullFiles()
             checkDeadline(startedAt)
-            pushWithCas(startedAt)
+            if (state.pending) {
+                pushWithCas(startedAt)
+            }
             val stamp = host.now()
             val changedMeanwhile = localRevision != revisionAtStart
             if (!changedMeanwhile) store.remove(KEY_PENDING)

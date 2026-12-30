@@ -52,7 +52,12 @@ internal class DriveFile(
     private val transport: HttpTransport,
     private val tokens: TokenSource,
 ) {
-    data class Item(val id: String, val title: String, val etag: String)
+    data class Item(
+        val id: String,
+        val title: String,
+        val etag: String,
+        val modifiedDate: String = "",
+    )
 
     fun deviceTitle(deviceId: String): String = DEVICE_PREFIX + deviceId + ".json"
 
@@ -166,22 +171,39 @@ internal class DriveFile(
     }
 
     fun listItems(): List<Item> {
-        val fields = Net.encode("items(id,title,etag,modifiedDate)")
+        val fields = Net.encode("nextPageToken,items(id,title,etag,modifiedDate)")
         val query = Net.encode("trashed=false")
-        val response = call(
-            "GET",
-            "$FILES?spaces=appDataFolder&q=$query&maxResults=100&fields=$fields",
-        )
-        if (!response.ok) Net.fail(response, "Cari berkas di Google Drive")
-        val root = runCatching { Json.parseToJsonElement(response.text) as? JsonObject }.getOrNull()
-            ?: throw SyncException("Balasan Google Drive tidak bisa dibaca.")
-        val items = root["items"] as? JsonArray ?: return emptyList()
-        return items.mapNotNull { element ->
-            val item = element as? JsonObject ?: return@mapNotNull null
-            val id = item.string("id") ?: return@mapNotNull null
-            if (id.isBlank()) return@mapNotNull null
-            Item(id = id, title = item.string("title").orEmpty(), etag = item.string("etag").orEmpty())
+        val result = mutableListOf<Item>()
+        var pageToken: String? = null
+        while (true) {
+            val tokenQuery = if (pageToken.isNullOrBlank()) "" else "&pageToken=${Net.encode(pageToken)}"
+            val response = call(
+                "GET",
+                "$FILES?spaces=appDataFolder&q=$query&maxResults=100&fields=$fields$tokenQuery",
+            )
+            if (!response.ok) Net.fail(response, "Cari berkas di Google Drive")
+            val root = runCatching { Json.parseToJsonElement(response.text) as? JsonObject }.getOrNull()
+                ?: throw SyncException("Balasan Google Drive tidak bisa dibaca.")
+            val items = root["items"] as? JsonArray
+            if (items != null) {
+                result += items.mapNotNull { element ->
+                    val item = element as? JsonObject ?: return@mapNotNull null
+                    val id = item.string("id") ?: return@mapNotNull null
+                    if (id.isBlank()) return@mapNotNull null
+                    Item(
+                        id = id,
+                        title = item.string("title").orEmpty(),
+                        etag = item.string("etag").orEmpty(),
+                        modifiedDate = item.string("modifiedDate").orEmpty(),
+                    )
+                }
+            }
+            val next = root.string("nextPageToken").orEmpty()
+            if (next.isBlank() || next == pageToken) break
+            pageToken = next
         }
+        // Urutkan dari modifiedDate terbaru supaya salinan kembar tidak salah dibaca.
+        return result.sortedByDescending { it.modifiedDate }
     }
 
     private fun isDataFile(title: String): Boolean =

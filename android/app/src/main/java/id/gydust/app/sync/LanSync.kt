@@ -29,6 +29,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.concurrent.atomic.AtomicInteger
 
 data class LanDevice(val name: String, val host: String, val port: Int) {
     val label: String get() = "$name · $host:$port"
@@ -68,7 +69,7 @@ object LanSync {
     private var acceptJob: Job? = null
     private var store: GydustStore? = null
     private var pairingCode = ""
-    private var failedCodes = 0
+    private val failedCodes = AtomicInteger(0)
 
     /** Mulai menjadi tuan rumah. Hasilnya kode pasangan di [state]. */
     fun start(context: Context, store: GydustStore): Result<Unit> = runCatching {
@@ -79,7 +80,7 @@ object LanSync {
         this.store = store
         server = socket
         pairingCode = code()
-        failedCodes = 0
+        failedCodes.set(0)
         acceptJob = scope.launch { acceptLoop(socket) }
         register(manager, socket.localPort)
         _state.value = ServerState(
@@ -105,7 +106,7 @@ object LanSync {
         server = null
         store = null
         pairingCode = ""
-        failedCodes = 0
+        failedCodes.set(0)
         val manager = discoveryManager
         val listener = registration
         if (manager != null && listener != null) {
@@ -186,8 +187,7 @@ object LanSync {
             }
             val code = (request["code"] as? JsonPrimitive)?.contentOrNull.orEmpty()
             if (!sameCode(code)) {
-                failedCodes += 1
-                if (failedCodes >= MAX_FAILED_CODES) {
+                if (failedCodes.incrementAndGet() >= MAX_FAILED_CODES) {
                     respond(connection, ok = false, error = "Kode salah terlalu sering. Server dihentikan.")
                     stop()
                     return
@@ -268,22 +268,25 @@ object LanSync {
             onDone("Perangkat ini tidak mendukung pencarian layanan Wi-Fi.")
             return null
         }
+        val pending = ArrayDeque<NsdServiceInfo>()
+        val lock = Any()
         var resolving = false
-        val listener = object : NsdManager.DiscoveryListener {
-            override fun onDiscoveryStarted(serviceType: String) = Unit
-
-            override fun onServiceFound(info: NsdServiceInfo) {
+        fun resolveNext() {
+            val next = synchronized(lock) {
                 if (resolving) return
-                if (info.serviceType != SERVICE_TYPE) return
+                if (pending.isEmpty()) return
                 resolving = true
-                manager.resolveService(info, object : NsdManager.ResolveListener {
-                    override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-                        resolving = false
-                    }
+                pending.removeFirst()
+            }
+            manager.resolveService(next, object : NsdManager.ResolveListener {
+                override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                    synchronized(lock) { resolving = false }
+                    resolveNext()
+                }
 
-                    override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
-                        resolving = false
-                        val host = hostOf(serviceInfo) ?: return
+                override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
+                    synchronized(lock) { resolving = false }
+                    hostOf(serviceInfo)?.let { host ->
                         onFound(
                             LanDevice(
                                 name = serviceInfo.serviceName ?: "Perangkat Gydust",
@@ -292,7 +295,17 @@ object LanSync {
                             )
                         )
                     }
-                })
+                    resolveNext()
+                }
+            })
+        }
+        val listener = object : NsdManager.DiscoveryListener {
+            override fun onDiscoveryStarted(serviceType: String) = Unit
+
+            override fun onServiceFound(info: NsdServiceInfo) {
+                if (info.serviceType.orEmpty().trimEnd('.') != SERVICE_TYPE.trimEnd('.')) return
+                synchronized(lock) { pending.addLast(info) }
+                resolveNext()
             }
 
             override fun onServiceLost(info: NsdServiceInfo) = Unit

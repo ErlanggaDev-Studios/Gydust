@@ -241,19 +241,28 @@ object OAuth {
         return code
     }
 
+    private fun escapeHtml(value: String): String = value
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&#39;")
+
     private fun writePage(connection: Socket, title: String, body: String, autoClose: Boolean = false) {
         val script = if (autoClose) {
             "<script>setTimeout(function(){window.close();},1200);</script>"
         } else {
             ""
         }
+        val safeTitle = escapeHtml(title)
+        val safeBody = escapeHtml(body)
         val html = """
             <!doctype html><html lang="id"><meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>$title</title>
+            <title>$safeTitle</title>
             <body style="font-family:system-ui,sans-serif;background:#F4EFE4;color:#241F18;padding:40px">
-            <h1 style="font-size:22px">$title</h1>
-            <p style="font-size:15px">$body</p>
+            <h1 style="font-size:22px">$safeTitle</h1>
+            <p style="font-size:15px">$safeBody</p>
             <p><a href="libratamentum://oauth/done" style="font-size:15px;color:#2D5A3D;font-weight:600">Kembali ke Gydust</a></p>
             $script
             </body></html>

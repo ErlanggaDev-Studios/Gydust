@@ -24,7 +24,7 @@ class SyncException(message: String, val code: Int = 0) : IOException(message)
  */
 internal object Net {
     private const val USER_AGENT = "Gydust-Android (+https://github.com/ErlanggaDev-Studios/Libratamentum)"
-    private const val MAX_BYTES = 64 * 1024 * 1024
+    internal const val MAX_BYTES = 64 * 1024 * 1024
     private const val TIMEOUT_MS = 25_000
 
     data class Response(val code: Int, val bytes: ByteArray) {

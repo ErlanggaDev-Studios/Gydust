@@ -95,7 +95,7 @@ function decodeBase64Utf8(value: string): string {
 
 async function webdavDownload(sync: SyncSettings): Promise<string | null> {
   const url = ensureHttps(sync.webdavUrl, "Alamat WebDAV");
-  const auth = `Basic ${btoa(`${sync.webdavUser}:${sync.webdavPassword}`)}`;
+  const auth = `Basic ${base64Utf8(`${sync.webdavUser}:${sync.webdavPassword}`)}`;
   let response: Response;
   try {
     response = await fetch(url, { method: "GET", headers: { Authorization: auth }, cache: "no-store" });
@@ -112,7 +112,7 @@ async function webdavDownload(sync: SyncSettings): Promise<string | null> {
 
 async function webdavUpload(sync: SyncSettings, text: string): Promise<void> {
   const url = ensureHttps(sync.webdavUrl, "Alamat WebDAV");
-  const auth = `Basic ${btoa(`${sync.webdavUser}:${sync.webdavPassword}`)}`;
+  const auth = `Basic ${base64Utf8(`${sync.webdavUser}:${sync.webdavPassword}`)}`;
   let response: Response;
   try {
     response = await fetch(url, {
@@ -209,13 +209,7 @@ interface OAuthConfig {
   extraAuth: Record<string, string>;
 }
 
-const OAUTH: Record<"drive" | "dropbox", OAuthConfig> = {
-  drive: {
-    authEndpoint: "https://accounts.google.com/o/oauth2/v2/auth",
-    tokenEndpoint: "https://oauth2.googleapis.com/token",
-    scope: "https://www.googleapis.com/auth/drive.appdata",
-    extraAuth: { access_type: "offline", prompt: "consent" },
-  },
+const OAUTH: Record<"dropbox", OAuthConfig> = {
   dropbox: {
     authEndpoint: "https://www.dropbox.com/oauth2/authorize",
     tokenEndpoint: "https://api.dropboxapi.com/oauth2/token",
@@ -247,7 +241,7 @@ async function codeChallenge(verifier: string): Promise<string> {
 
 const OAUTH_STORAGE = "libratamentum.oauth";
 
-export async function startOAuth(provider: "drive" | "dropbox", sync: SyncSettings): Promise<void> {
+export async function startOAuth(provider: "dropbox", sync: SyncSettings): Promise<void> {
   if (!sync.clientId.trim()) throw new SyncError("Isi Client ID / App key dulu.");
   const config = OAUTH[provider];
   const verifier = randomToken();
@@ -278,7 +272,7 @@ function parseTokens(root: Record<string, unknown>) {
 }
 
 async function exchangeCode(
-  provider: "drive" | "dropbox",
+  provider: "dropbox",
   code: string,
   verifier: string,
   redirectUri: string,
@@ -303,7 +297,7 @@ async function exchangeCode(
 }
 
 async function refreshTokens(
-  provider: "drive" | "dropbox",
+  provider: "dropbox",
   sync: SyncSettings,
   updateSync: (patch: Partial<SyncSettings>) => void,
 ): Promise<string> {
@@ -336,7 +330,7 @@ async function refreshTokens(
 export async function completeOAuth(
   sync: SyncSettings,
   updateSync: (patch: Partial<SyncSettings>) => void,
-): Promise<"drive" | "dropbox" | null> {
+): Promise<"dropbox" | null> {
   const params = new URLSearchParams(window.location.search);
   const code = params.get("code");
   const state = params.get("state");
@@ -353,7 +347,7 @@ export async function completeOAuth(
     throw new SyncError("Balasan peramban tidak cocok. Coba sambungkan lagi.");
   }
   const saved = JSON.parse(raw) as {
-    provider: "drive" | "dropbox";
+    provider: "dropbox";
     verifier: string;
     state: string;
     redirectUri: string;
@@ -371,25 +365,15 @@ export async function completeOAuth(
   return saved.provider;
 }
 
-async function driveToken(
-  sync: SyncSettings,
-  updateSync: (patch: Partial<SyncSettings>) => void,
-  force: boolean,
-): Promise<string> {
-  if (!force && sync.accessToken && sync.tokenExpiresAt > Date.now() + 60_000) return sync.accessToken;
-  return refreshTokens("drive", sync, updateSync);
-}
-
-async function driveRequest(
-  provider: "drive" | "dropbox",
+async function dropboxRequest(
   sync: SyncSettings,
   updateSync: (patch: Partial<SyncSettings>) => void,
   run: (token: string) => Promise<Response>,
 ): Promise<Response> {
-  let token = await (provider === "drive" ? driveToken(sync, updateSync, false) : dropboxToken(sync, updateSync, false));
+  let token = await dropboxToken(sync, updateSync, false);
   let response = await run(token);
   if (response.status === 401) {
-    token = await (provider === "drive" ? driveToken(sync, updateSync, true) : dropboxToken(sync, updateSync, true));
+    token = await dropboxToken(sync, updateSync, true);
     response = await run(token);
   }
   return response;
@@ -404,81 +388,11 @@ async function dropboxToken(
   return refreshTokens("dropbox", sync, updateSync);
 }
 
-const DRIVE_API = "https://www.googleapis.com/drive/v3/files";
-const DRIVE_UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
-
-async function driveIds(
-  sync: SyncSettings,
-  updateSync: (patch: Partial<SyncSettings>) => void,
-): Promise<string[]> {
-  const query = encodeURIComponent(`name='${FILE_NAME}' and trashed=false`);
-  const response = await driveRequest("drive", sync, updateSync, (token) =>
-    fetch(
-      `${DRIVE_API}?spaces=appDataFolder&q=${query}&fields=${encodeURIComponent("files(id,modifiedTime)")}&orderBy=${encodeURIComponent("modifiedTime desc")}&pageSize=20`,
-      { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" },
-    ),
-  );
-  if (!response.ok) await describeFailure(response, "Cari berkas di Google Drive");
-  const root = (await response.json()) as { files?: { id?: string }[] };
-  return (root.files ?? []).map((file) => file.id).filter((id): id is string => Boolean(id));
-}
-
-async function driveDownload(
-  sync: SyncSettings,
-  updateSync: (patch: Partial<SyncSettings>) => void,
-): Promise<string | null> {
-  const ids = await driveIds(sync, updateSync);
-  if (ids.length === 0) return null;
-  const response = await driveRequest("drive", sync, updateSync, (token) =>
-    fetch(`${DRIVE_API}/${ids[0]}?alt=media`, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-    }),
-  );
-  if (response.status === 404) return null;
-  if (!response.ok) await describeFailure(response, "Unduh dari Google Drive");
-  return response.text();
-}
-
-async function driveUpload(
-  sync: SyncSettings,
-  updateSync: (patch: Partial<SyncSettings>) => void,
-  text: string,
-): Promise<void> {
-  const old = await driveIds(sync, updateSync);
-  const boundary = `libratamentum${Date.now()}`;
-  const metadata = JSON.stringify({ name: FILE_NAME, parents: ["appDataFolder"] });
-  const body =
-    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n` +
-    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${text}\r\n` +
-    `--${boundary}--\r\n`;
-  const response = await driveRequest("drive", sync, updateSync, (token) =>
-    fetch(`${DRIVE_UPLOAD}?uploadType=multipart&fields=id`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": `multipart/related; boundary=${boundary}`,
-      },
-      body,
-    }),
-  );
-  if (!response.ok) await describeFailure(response, "Unggah ke Google Drive");
-  for (const id of old) {
-    try {
-      await driveRequest("drive", sync, updateSync, (token) =>
-        fetch(`${DRIVE_API}/${id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } }),
-      );
-    } catch {
-      // Salinan lama dibersihkan pada unggahan berikutnya.
-    }
-  }
-}
-
 async function dropboxDownload(
   sync: SyncSettings,
   updateSync: (patch: Partial<SyncSettings>) => void,
 ): Promise<string | null> {
-  const response = await driveRequest("dropbox", sync, updateSync, (token) =>
+  const response = await dropboxRequest(sync, updateSync, (token) =>
     fetch("https://content.dropboxapi.com/2/files/download", {
       method: "POST",
       headers: {
@@ -497,7 +411,7 @@ async function dropboxUpload(
   updateSync: (patch: Partial<SyncSettings>) => void,
   text: string,
 ): Promise<void> {
-  const response = await driveRequest("dropbox", sync, updateSync, (token) =>
+  const response = await dropboxRequest(sync, updateSync, (token) =>
     fetch("https://content.dropboxapi.com/2/files/upload", {
       method: "POST",
       headers: {
@@ -532,11 +446,6 @@ export function remoteFor(
       return { download: () => webdavDownload(sync), upload: (text) => webdavUpload(sync, text) };
     case "github":
       return { download: () => githubDownload(sync), upload: (text) => githubUpload(sync, text) };
-    case "drive":
-      return {
-        download: () => driveDownload(sync, updateSync),
-        upload: (text) => driveUpload(sync, updateSync, text),
-      };
     case "dropbox":
       return {
         download: () => dropboxDownload(sync, updateSync),

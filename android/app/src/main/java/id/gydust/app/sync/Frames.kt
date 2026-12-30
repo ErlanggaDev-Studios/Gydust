@@ -10,7 +10,7 @@ import java.nio.ByteBuffer
  * lalu isi JSON. Tanpa HTTP dan tanpa TLS, karena hanya dipakai di jaringan rumah.
  */
 internal object Frames {
-    const val MAX_BYTES = 32 * 1024 * 1024
+    const val MAX_BYTES = Net.MAX_BYTES
 
     fun write(out: OutputStream, payload: ByteArray) {
         require(payload.size <= MAX_BYTES) { "Data terlalu besar untuk dikirim." }

@@ -16,18 +16,19 @@ import {
   decryptRefreshToken,
   encryptRefreshToken,
   importSessionKey,
+  isHttpsRequest,
   readCookie,
   SessionConfigError,
   SessionCookieError,
   sessionCookieHeader,
 } from "../_lib/session.js";
 
-function expired(): Response {
+function expired(request: Request): Response {
   return errorResponse(
     401,
     "session_expired",
     "Sesi Google habis, tekan Masuk ulang.",
-    { "Set-Cookie": clearSessionCookieHeader() },
+    { "Set-Cookie": clearSessionCookieHeader(isHttpsRequest(request)) },
   );
 }
 
@@ -69,13 +70,13 @@ async function handleRefresh(request: Request): Promise<Response> {
   }
 
   const cookieValue = readCookie(request);
-  if (!cookieValue) return expired();
+  if (!cookieValue) return expired(request);
 
   let refreshToken: string;
   try {
     refreshToken = await decryptRefreshToken(cookieValue, secret);
   } catch (error) {
-    if (error instanceof SessionCookieError) return expired();
+    if (error instanceof SessionCookieError) return expired(request);
     throw error;
   }
 
@@ -85,7 +86,11 @@ async function handleRefresh(request: Request): Promise<Response> {
     const headers: Record<string, string> = {};
     if (tokens.refreshToken) {
       // Google memutar refresh token: simpan penggantinya di cookie.
-      headers["Set-Cookie"] = sessionCookieHeader(await encryptRefreshToken(tokens.refreshToken, secret));
+      headers["Set-Cookie"] = sessionCookieHeader(
+        await encryptRefreshToken(tokens.refreshToken, secret),
+        undefined,
+        isHttpsRequest(request),
+      );
     }
     return jsonResponse({ accessToken: tokens.accessToken, expiresAt }, 200, headers);
   } catch (error) {
@@ -95,7 +100,7 @@ async function handleRefresh(request: Request): Promise<Response> {
         error_description: error.googleDescription,
       });
       if (error.status === 400 && error.googleError === "invalid_grant") {
-        return expired();
+        return expired(request);
       }
       return errorResponse(502, "google_rejected", "Google menolak sesi. Coba masuk ulang.");
     }
