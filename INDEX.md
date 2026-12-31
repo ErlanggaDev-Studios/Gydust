@@ -653,3 +653,12 @@ Ringkasan: halaman balasan login loopback OAuth sudah meng-escape semua nilai di
 | `src/screens/Sync.tsx` | Teks bantuan Dropbox menyebut token disimpan di perangkat ini. Batas: teks tampilan. |
 | `android/app/build.gradle.kts`, `package.json`, `package-lock.json`, `src/screens/Settings.tsx`, `src/components/Shell.tsx`, `android/.../ui/screens/SettingsScreen.kt` | Versi 1.7.9 dan `versionCode` 34; signing dan konfigurasi lain tidak berubah. |
 | `INDEX.md` | Tambah bagian perbaikan bug tingkat rendah dan rilis 1.7.9. |
+
+## Laporan audit kode (`Bug&issues.md`)
+
+Ringkasan: laporan audit read-only 6 area (API/OAuth, core lib & sinkronisasi, import/ekspor, UI React, Android, build/test/CI/dokumentasi) berisi temuan Kritis/Tinggi/Sedang/Rendah beserta lokasi berkas, bukti, dampak, dan saran. Tidak ada kode yang diubah.
+
+| File | Ringkasan dan batas |
+|---|---|
+| `Bug&issues.md` | Baru. Laporan audit kode Gydust 1.7.9: 2 Kritis, 22 Tinggi, 22 Sedang, 15 Rendah, plus hal yang sudah baik dan status test; batas: dokumen temuan, belum berisi perbaikan kode. |
+| `INDEX.md` | Tambah entri laporan audit `Bug&issues.md`. |
